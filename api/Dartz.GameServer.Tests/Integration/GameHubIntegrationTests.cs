@@ -44,6 +44,16 @@ public class GameHubIntegrationTests : IAsyncLifetime
         return tcs;
     }
 
+    // Like WaitFor, but ignores messages that don't match. Use this when an
+    // earlier broadcast (e.g. from StartGame) may still be in flight and would
+    // otherwise be mistaken for the one under test.
+    private static TaskCompletionSource<T> WaitFor<T>(HubConnection conn, string method, Func<T, bool> match)
+    {
+        var tcs = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
+        conn.On<T>(method, msg => { if (match(msg)) tcs.TrySetResult(msg); });
+        return tcs;
+    }
+
     private static async Task<T> WithTimeout<T>(Task<T> task, string what)
     {
         var completed = await Task.WhenAny(task, Task.Delay(WaitTimeout));
@@ -113,7 +123,10 @@ public class GameHubIntegrationTests : IAsyncLifetime
         await JoinLobbyAsync(p2, "SKIP", 2, "bob");
         await p1.InvokeAsync("StartGame", "SKIP");
 
-        var p2SeesDisconnect = WaitFor<ServerLobby>(p2, "LobbyUpdated");
+        // StartGame's own LobbyUpdated can still arrive after this point, so wait
+        // specifically for the update that reflects Alice's disconnect.
+        var p2SeesDisconnect = WaitFor<ServerLobby>(p2, "LobbyUpdated",
+            l => l.Players.Any(p => p.UserId == 1 && !p.Connected));
         await p1.StopAsync(); // simulates Alice's tab closing mid-turn
         var afterDisconnect = await WithTimeout(p2SeesDisconnect.Task, "disconnect LobbyUpdated");
         afterDisconnect.Players.Single(p => p.UserId == 1).Connected.Should().BeFalse();
