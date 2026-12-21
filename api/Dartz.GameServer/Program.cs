@@ -13,7 +13,8 @@ DotEnv.Load();
 
 builder.Services.AddSignalR(options =>
 {
-    options.EnableDetailedErrors = true;
+    // Exception details only in development; in production they leak internals.
+    options.EnableDetailedErrors = builder.Environment.IsDevelopment();
     options.KeepAliveInterval = TimeSpan.FromSeconds(15);
     options.ClientTimeoutInterval = TimeSpan.FromSeconds(30);
 });
@@ -109,14 +110,17 @@ if (!Uri.TryCreate(configuredApiBaseUrl, UriKind.Absolute, out var apiBaseUri))
 var gameServerApiKey = builder.Configuration["GAMESERVER_API_KEY"]
     ?? Environment.GetEnvironmentVariable("GAMESERVER_API_KEY");
 
-builder.Services.AddHttpClient<MatchSubmitter>(client =>
+void ConfigureApiClient(HttpClient client)
 {
     client.BaseAddress = apiBaseUri;
     if (!string.IsNullOrEmpty(gameServerApiKey))
     {
         client.DefaultRequestHeaders.Add("X-Service-Key", gameServerApiKey);
     }
-});
+}
+
+builder.Services.AddHttpClient<MatchSubmitter>(ConfigureApiClient);
+builder.Services.AddHttpClient<FriendshipClient>(ConfigureApiClient);
 
 var app = builder.Build();
 

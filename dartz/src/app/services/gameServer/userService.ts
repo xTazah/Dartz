@@ -44,6 +44,17 @@ export async function sendFriendRequest(
   await conn.invoke("SendFriendRequest", targetUserId, senderUserId, senderUsername);
 }
 
+export async function acceptFriendRequest(key: string): Promise<boolean> {
+  const conn = await ensureConnected();
+  return conn.invoke<boolean>("AcceptFriendRequest", key);
+}
+
+export function onFriendAdded(callback: (userId: number) => void): () => void {
+  const conn = getConnection();
+  conn.on("FriendAdded", callback);
+  return () => conn.off("FriendAdded", callback);
+}
+
 export async function clearFriendRequest(
   userId: number,
   key: string

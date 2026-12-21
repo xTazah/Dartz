@@ -14,6 +14,9 @@ namespace Dartz_API.Auth
     {
         private readonly JwtOptions _options;
 
+        /// <summary>How long an issued token stays valid.</summary>
+        public static readonly TimeSpan Lifetime = TimeSpan.FromDays(7);
+
         public JwtTokenService(JwtOptions options)
         {
             _options = options;
@@ -30,15 +33,17 @@ namespace Dartz_API.Auth
                 new Claim(ClaimTypes.NameIdentifier, playerId.ToString()),
                 new Claim(ClaimTypes.Name, username),
                 new Claim(JwtRegisteredClaimNames.Sub, playerId.ToString()),
+                // Unique token id so an individual token can be revoked on logout.
+                new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString("N")),
             };
 
             var token = new JwtSecurityToken(
                 issuer: _options.Issuer,
                 audience: _options.Audience,
                 claims: claims,
-                // Long-lived to match the previous "session that never expires" behaviour,
-                // but bounded so a leaked token does not live forever.
-                expires: DateTime.UtcNow.AddDays(30),
+                // The frontend re-issues a fresh token on every page load, so active
+                // users stay logged in; a leaked token is bounded to this window.
+                expires: DateTime.UtcNow.Add(Lifetime),
                 signingCredentials: creds);
 
             return new JwtSecurityTokenHandler().WriteToken(token);

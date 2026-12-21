@@ -93,18 +93,33 @@ logic and the history store stay consistent.
 Players authenticate with a username/password. On login/signup the REST API
 issues a signed **JWT** that is:
 
-- set as an `HttpOnly`, `Secure` cookie (`SessionId`) for REST calls — not
-  readable from JavaScript, so it can't be exfiltrated via XSS, and
+- set as an `HttpOnly`, `Secure` cookie (`SessionId`) for REST calls, and
 - returned in the response body so the SignalR client can present it to the
   Game Server via `accessTokenFactory` (browsers can't attach an
   `Authorization` header to the WebSocket handshake). The frontend keeps this
-  copy in memory only.
+  copy in memory only (never `localStorage`). Because script code can read
+  this copy, an XSS bug could still steal the token; the Content-Security-Policy
+  set in `next.config.mjs` is the main defence against that.
+
+Tokens are valid for 7 days and are re-issued on every page load. Logout
+revokes the token on the REST API (in-memory denylist keyed by `jti`). Login
+and signup are rate limited per client IP, and new passwords need at least 8
+characters.
 
 Both services validate the same token, so **`JWT_KEY` must be identical on the
 REST API and the Game Server**. All endpoints require a valid token and derive
-the acting user's identity from the token's claims — never from request bodies
-or client-supplied ids. The Game Server authenticates its server-to-server
-match submissions to the REST API with a shared `GAMESERVER_API_KEY`.
+the acting user's identity and display name from the token's claims — never
+from request bodies or client-supplied ids. Lobby settings and game start are
+restricted to the lobby owner, and an existing lobby code can never be reused.
+
+Some REST endpoints are server-to-server only and require the shared
+`GAMESERVER_API_KEY` in the `X-Service-Key` header:
+
+- `POST /match` — only the Game Server, as the authority on game state, may
+  historize matches and update stats.
+- `POST /friends/add` — the Game Server calls this after it verifies that the
+  recipient accepted a real pending friend request (`AcceptFriendRequest` hub
+  method), so nobody can add friends without consent.
 
 Required environment variables (set on each service / `.env`):
 

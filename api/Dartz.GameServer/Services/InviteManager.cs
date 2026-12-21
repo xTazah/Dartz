@@ -112,6 +112,18 @@ public class InviteManager
         }
     }
 
+    /// <summary>Removes and returns the pending request with this key, or null.</summary>
+    public FriendRequest? TakeFriendRequest(int userId, string key)
+    {
+        if (!_friendRequests.TryGetValue(userId, out var requests)) return null;
+        lock (requests)
+        {
+            var request = requests.FirstOrDefault(r => r.Key == key);
+            if (request != null) requests.Remove(request);
+            return request;
+        }
+    }
+
     public List<FriendRequest> GetFriendRequests(int userId)
     {
         if (!_friendRequests.TryGetValue(userId, out var requests))

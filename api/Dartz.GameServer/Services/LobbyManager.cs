@@ -7,7 +7,11 @@ public class LobbyManager
 {
     private readonly ConcurrentDictionary<string, ServerLobby> _lobbies = new();
 
-    public ServerLobby CreateLobby(string lobbyId, int ownerUserId, string ownerUsername,
+    /// <summary>
+    /// Creates a lobby. Returns null if a lobby with this id already exists so a
+    /// caller can never replace (and thereby hijack) another user's lobby.
+    /// </summary>
+    public ServerLobby? CreateLobby(string lobbyId, int ownerUserId, string ownerUsername,
         string gameModeKey)
     {
         var lobby = new ServerLobby
@@ -17,9 +21,10 @@ public class LobbyManager
             OwnerUsername = ownerUsername,
             GameModeKey = gameModeKey,
         };
-        _lobbies[lobbyId] = lobby;
-        return lobby;
+        return _lobbies.TryAdd(lobbyId, lobby) ? lobby : null;
     }
+
+    public int Count => _lobbies.Count;
 
     public ServerLobby? GetLobby(string lobbyId)
     {

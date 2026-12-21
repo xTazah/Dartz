@@ -19,13 +19,6 @@ class FriendsService extends ApiService {
     });
   }
 
-  async addFriend(
-    userId1: number,
-    userId2: number
-  ): Promise<ApiResponse<object>> {
-    return this.post(`add`, { userId1: userId1, userId2: userId2 });
-  }
-
   async removeFriend(
     userId1: number,
     userId2: number

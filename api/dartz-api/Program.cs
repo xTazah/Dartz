@@ -1,4 +1,5 @@
 using System.Text;
+using System.Threading.RateLimiting;
 using Dartz.Business;
 using Dartz.Business.Interfaces;
 using Dartz.Service;
@@ -6,6 +7,7 @@ using Dartz.Service.Interfaces;
 using Dartz_API.Auth;
 using dotenv.net;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 
@@ -39,6 +41,31 @@ var jwtOptions = JwtOptions.FromConfiguration(builder.Configuration);
 builder.Services.AddSingleton(jwtOptions);
 builder.Services.AddSingleton<JwtTokenService>();
 builder.Services.AddSingleton<ServiceKeyValidator>();
+builder.Services.AddSingleton<TokenRevocationService>();
+
+// The service runs behind a reverse proxy (Render); honour X-Forwarded-For so
+// rate limiting partitions on the real client address rather than the proxy.
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    options.KnownNetworks.Clear();
+    options.KnownProxies.Clear();
+});
+
+// Brute-force protection for login/signup: a small fixed window per client IP.
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy(AuthConstants.AuthRateLimitPolicy, httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 10,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+            }));
+});
 
 builder.Services
     .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
@@ -56,9 +83,9 @@ builder.Services
             ClockSkew = TimeSpan.FromMinutes(1),
         };
 
-        // The token is delivered in the HttpOnly "SessionId" cookie (not JS-readable),
-        // so it cannot be exfiltrated via XSS. Pull it out of the cookie into the
-        // bearer pipeline. An Authorization header is still honoured if present.
+        // The token is delivered in the HttpOnly "SessionId" cookie for REST calls.
+        // Pull it out of the cookie into the bearer pipeline. An Authorization
+        // header is still honoured if present.
         options.Events = new JwtBearerEvents
         {
             OnMessageReceived = context =>
@@ -67,6 +94,17 @@ builder.Services
                     context.Request.Cookies.TryGetValue(AuthConstants.TokenCookieName, out var cookieToken))
                 {
                     context.Token = cookieToken;
+                }
+                return Task.CompletedTask;
+            },
+            // Reject tokens that were explicitly revoked by logout.
+            OnTokenValidated = context =>
+            {
+                var revocation = context.HttpContext.RequestServices.GetRequiredService<TokenRevocationService>();
+                var jti = context.Principal?.FindFirst(System.IdentityModel.Tokens.Jwt.JwtRegisteredClaimNames.Jti)?.Value;
+                if (revocation.IsRevoked(jti))
+                {
+                    context.Fail("Token has been revoked");
                 }
                 return Task.CompletedTask;
             }
@@ -98,17 +136,19 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
+app.UseForwardedHeaders();
+
 // global cors policy
 app.UseCors(x => x
     .AllowAnyMethod()
     .AllowAnyHeader()
-    //.SetIsOriginAllowed(origin => true) // allow any origin
-    .WithOrigins("http://localhost:3000", "https://localhost:3000", "https://dartz.onrender.com", "https://dartz.finn-koehler.de", "https://dartz.finn-koehler.com", "dartz.finn-koehler.de", "dartz.finn-koehler.com", "finn-koehler.de", "finn-koehler.com") // Allow only this origin can also have multiple origins separated with comma
-    .AllowCredentials()// allow credentials
+    .WithOrigins("http://localhost:3000", "https://localhost:3000", "https://dartz.onrender.com", "https://dartz.finn-koehler.de", "https://dartz.finn-koehler.com")
+    .AllowCredentials()
     .WithExposedHeaders());
 
 app.UseHttpsRedirection();
 
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 

@@ -1,8 +1,11 @@
 using Dartz.Service.Interfaces;
 using Dartz.Model;
 using Dartz_API.Auth;
+using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace Dartz_API.Controllers
 {
@@ -16,13 +19,15 @@ namespace Dartz_API.Controllers
         private readonly IPlayerService _playerService;
         private readonly IPasswordService _passwordService;
         private readonly JwtTokenService _tokenService;
+        private readonly TokenRevocationService _revocation;
 
-        public PlayerController(ILogger<PlayerController> logger, IPlayerService playerService, IPasswordService passwordService, JwtTokenService tokenService)
+        public PlayerController(ILogger<PlayerController> logger, IPlayerService playerService, IPasswordService passwordService, JwtTokenService tokenService, TokenRevocationService revocation)
         {
             _logger = logger;
             _playerService = playerService;
             _passwordService = passwordService;
             _tokenService = tokenService;
+            _revocation = revocation;
         }
 
         // Issues the JWT into the HttpOnly cookie used for subsequent REST requests and
@@ -35,7 +40,7 @@ namespace Dartz_API.Controllers
                 HttpOnly = true,
                 Secure = true,
                 SameSite = SameSiteMode.None,
-                Expires = DateTimeOffset.UtcNow.AddDays(30),
+                Expires = DateTimeOffset.UtcNow.Add(JwtTokenService.Lifetime),
                 Path = "/"
             });
             return token;
@@ -73,15 +78,16 @@ namespace Dartz_API.Controllers
 
         [HttpPost("signup")]
         [AllowAnonymous]
+        [EnableRateLimiting(AuthConstants.AuthRateLimitPolicy)]
         public ActionResult<int> AddPlayer([FromBody] PlayerDTO p)
         {
             if (string.IsNullOrWhiteSpace(p.Username) || p.Username.Length > 32)
             {
                 return BadRequest("Username must be between 1 and 32 characters");
             }
-            if (string.IsNullOrEmpty(p.Password) || p.Password.Length > 128)
+            if (string.IsNullOrEmpty(p.Password) || p.Password.Length < AuthConstants.MinPasswordLength || p.Password.Length > 128)
             {
-                return BadRequest("Password must be between 1 and 128 characters");
+                return BadRequest($"Password must be between {AuthConstants.MinPasswordLength} and 128 characters");
             }
 
             var tmp = _playerService.GetPlayerByUsername(p.Username);
@@ -107,17 +113,27 @@ namespace Dartz_API.Controllers
 
         [HttpPost("login")]
         [AllowAnonymous]
+        [EnableRateLimiting(AuthConstants.AuthRateLimitPolicy)]
         public ActionResult<FrontendUser> LoginPlayer([FromBody] PlayerDTO p)
         {
+            // Same response for unknown user and wrong password so usernames
+            // cannot be enumerated through the login endpoint.
+            const string invalid = "Invalid username or password";
+
+            if (string.IsNullOrEmpty(p.Username) || string.IsNullOrEmpty(p.Password))
+            {
+                return Unauthorized(invalid);
+            }
+
             var user = _playerService.GetPlayerByUsername(p.Username);
             if (user == null)
             {
-                return BadRequest("User does not exist");
+                return Unauthorized(invalid);
             }
             var success = _passwordService.Verify(p.Password, user.PasswordHash);
             if (!success)
             {
-                return Unauthorized("Wrong password");
+                return Unauthorized(invalid);
             }
 
             var token = IssueAuthCookie(user.ID, user.Username);
@@ -195,6 +211,17 @@ namespace Dartz_API.Controllers
         [HttpPost("logout")]
         public ActionResult LogoutPlayer()
         {
+            // Revoke the presented token so it is rejected even if a copy was kept.
+            var jti = User.FindFirstValue(JwtRegisteredClaimNames.Jti);
+            var expRaw = User.FindFirstValue(JwtRegisteredClaimNames.Exp);
+            var expiresUtc = long.TryParse(expRaw, out var expSeconds)
+                ? DateTimeOffset.FromUnixTimeSeconds(expSeconds).UtcDateTime
+                : DateTime.UtcNow.Add(JwtTokenService.Lifetime);
+            if (!string.IsNullOrEmpty(jti))
+            {
+                _revocation.Revoke(jti, expiresUtc);
+            }
+
             Response.Cookies.Delete(AuthConstants.TokenCookieName, new CookieOptions
             {
                 HttpOnly = true,

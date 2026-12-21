@@ -1,5 +1,6 @@
 using Dartz.GameServer.Models;
 using FluentAssertions;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.AspNetCore.SignalR.Client;
 
 namespace Dartz.GameServer.Tests.Integration;
@@ -241,6 +242,76 @@ public class GameHubIntegrationTests : IAsyncLifetime
 
         removedKey.Should().Be(invite.Key);
     }
+
+    // ---------- authorization ----------
+
+    [Fact]
+    public async Task CreateLobby_with_an_existing_id_is_rejected_and_does_not_hijack()
+    {
+        var alice = await ConnectAsync(1, "alice");
+        await alice.InvokeAsync("CreateLobby", "TAKEN", 1, "alice", "501");
+
+        var mallory = await ConnectAsync(9, "mallory");
+        var act = async () => await mallory.InvokeAsync("CreateLobby", "TAKEN", 9, "mallory", "501");
+
+        await act.Should().ThrowAsync<HubException>();
+        var lobby = await JoinLobbyAsync(alice, "TAKEN", 1, "alice");
+        lobby!.OwnerUserId.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Non_owner_cannot_start_game_or_change_settings()
+    {
+        var alice = await ConnectAsync(1, "alice");
+        await alice.InvokeAsync("CreateLobby", "OWN", 1, "alice", "501");
+        await JoinLobbyAsync(alice, "OWN", 1, "alice");
+
+        var bob = await ConnectAsync(2, "bob");
+        await JoinLobbyAsync(bob, "OWN", 2, "bob");
+
+        await bob.InvokeAsync("ChangeGameMode", "OWN", "double-training");
+        await bob.InvokeAsync("ChangeSetsAndLegs", "OWN", 5, 5);
+        await bob.InvokeAsync("StartGame", "OWN");
+
+        var lobby = await JoinLobbyAsync(alice, "OWN", 1, "alice");
+        lobby!.GameStatus.Should().Be(GameStatus.Waiting);
+        lobby.GameModeKey.Should().Be("501");
+        lobby.TargetSets.Should().Be(0);
+        lobby.TargetLegs.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task JoinLobby_uses_the_username_from_the_token_not_the_argument()
+    {
+        var alice = await ConnectAsync(1, "alice");
+        await alice.InvokeAsync("CreateLobby", "NAME", 1, "alice", "501");
+
+        var mallory = await ConnectAsync(9, "mallory");
+        var lobby = await JoinLobbyAsync(mallory, "NAME", 9, "alice");
+
+        lobby!.Players.Should().ContainSingle(p => p.UserId == 9)
+            .Which.Username.Should().Be("mallory");
+    }
+
+    [Fact]
+    public async Task AcceptFriendRequest_requires_a_real_pending_request()
+    {
+        var alice = await ConnectAsync(1, "alice");
+        var bob = await ConnectAsync(2, "bob");
+
+        (await bob.InvokeAsync<bool>("AcceptFriendRequest", "made-up-key")).Should().BeFalse();
+
+        var received = WaitFor<FriendRequestPayload>(bob, "FriendRequestReceived");
+        await alice.InvokeAsync("SendFriendRequest", 2, 1, "not-alice");
+        var request = await WithTimeout(received.Task, "FriendRequestReceived");
+        request.SenderUsername.Should().Be("alice");
+
+        (await bob.InvokeAsync<bool>("AcceptFriendRequest", request.Key)).Should().BeTrue();
+        // The request is consumed, so it cannot be replayed.
+        (await bob.InvokeAsync<bool>("AcceptFriendRequest", request.Key)).Should().BeFalse();
+    }
+
+    private record FriendRequestPayload(string Key, int SenderUserId, string SenderUsername);
 
     // Mirrors the client's expected shape (camelCase → PascalCase via STJ default).
     private record LobbyInvitePayload(
