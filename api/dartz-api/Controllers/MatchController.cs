@@ -24,14 +24,14 @@ namespace Dartz_API.Controllers
 
         /// <summary>
         /// Submit a completed match for historization.
-        /// This mutates every listed player's lifetime stats, so it is only accepted from:
-        ///  - the trusted game server (presenting the X-Service-Key shared secret), which
-        ///    is the authoritative game-state owner, OR
-        ///  - an authenticated user who is themselves a participant in the submitted match.
-        /// This prevents anonymous clients from forging matches/stats for arbitrary players.
+        /// This mutates every listed player's lifetime stats, so it is ONLY accepted from
+        /// the trusted game server (presenting the X-Service-Key shared secret), which is
+        /// the authoritative owner of game state. End users can never submit matches
+        /// directly, otherwise they could forge their own stats and corrupt other
+        /// players' history by listing them as opponents.
         /// </summary>
         [HttpPost("")]
-        [AllowAnonymous] // auth is enforced manually below (service key OR participant JWT)
+        [AllowAnonymous] // auth is the service key, not a user JWT
         public async Task<ActionResult> SubmitMatch([FromBody] MatchSubmissionDto submission)
         {
             var fromGameServer = _serviceKey.IsValid(
@@ -39,16 +39,12 @@ namespace Dartz_API.Controllers
 
             if (!fromGameServer)
             {
-                var callerId = User.GetPlayerId();
-                if (callerId == null)
-                {
-                    return Unauthorized();
-                }
-                // A user may only submit a match they actually played in.
-                if (submission.Players == null || !submission.Players.Any(p => p.PlayerId == callerId.Value))
-                {
-                    return Forbid();
-                }
+                return Unauthorized();
+            }
+
+            if (submission.Players == null || submission.Players.Count == 0)
+            {
+                return BadRequest(new { error = "Match must contain at least one player" });
             }
 
             try

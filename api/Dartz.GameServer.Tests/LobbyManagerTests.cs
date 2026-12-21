@@ -7,7 +7,7 @@ namespace Dartz.GameServer.Tests;
 public class LobbyManagerTests
 {
     private static ServerLobby NewLobby(LobbyManager mgr, string id = "L1")
-        => mgr.CreateLobby(id, ownerUserId: 1, ownerUsername: "owner", gameModeKey: "501");
+        => mgr.CreateLobby(id, ownerUserId: 1, ownerUsername: "owner", gameModeKey: "501")!;
 
     [Fact]
     public void CreateLobby_registers_the_lobby()
@@ -18,6 +18,19 @@ public class LobbyManagerTests
 
         mgr.GetLobby("L1").Should().BeSameAs(lobby);
         lobby.GameStatus.Should().Be(GameStatus.Waiting);
+    }
+
+    [Fact]
+    public void CreateLobby_does_not_replace_an_existing_lobby()
+    {
+        var mgr = new LobbyManager();
+        var original = NewLobby(mgr);
+
+        var hijack = mgr.CreateLobby("L1", ownerUserId: 99, ownerUsername: "attacker", gameModeKey: "501");
+
+        hijack.Should().BeNull();
+        mgr.GetLobby("L1").Should().BeSameAs(original);
+        original.OwnerUserId.Should().Be(1);
     }
 
     [Fact]

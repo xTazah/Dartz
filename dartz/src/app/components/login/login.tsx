@@ -56,8 +56,8 @@ export const LoginPage = () => {
       setSignupError("Please fill in all fields");
       return;
     }
-    if (signupPassword.length < 4) {
-      setSignupError("Password must be at least 4 characters");
+    if (signupPassword.length < 8) {
+      setSignupError("Password must be at least 8 characters");
       return;
     }
     // Move to step 2

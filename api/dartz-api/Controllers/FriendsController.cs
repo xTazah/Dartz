@@ -14,11 +14,13 @@ namespace Dartz_API.Controllers
 
         private readonly ILogger<FriendsController> _logger;
         private readonly IFriendsService _friendsService;
+        private readonly ServiceKeyValidator _serviceKey;
 
-        public FriendsController(ILogger<FriendsController> logger, IFriendsService friendsService)
+        public FriendsController(ILogger<FriendsController> logger, IFriendsService friendsService, ServiceKeyValidator serviceKey)
         {
             _logger = logger;
             _friendsService = friendsService;
+            _serviceKey = serviceKey;
         }
 
         [HttpGet("{id}")]
@@ -27,13 +29,21 @@ namespace Dartz_API.Controllers
             return Ok(_friendsService.GetFriends(id));
         }
 
+        /// <summary>
+        /// Creates a friendship. Only the game server may call this (X-Service-Key),
+        /// after it has verified that the recipient actually accepted a pending
+        /// friend request from the sender. Letting users call this directly would
+        /// allow anyone to add themselves to anybody's friend list without consent.
+        /// </summary>
         [HttpPost("add")]
+        [AllowAnonymous] // auth is the service key, not a user JWT
         public ActionResult AddFriend([FromBody] Relationship rs)
         {
-            // The caller may only create/modify relationships they are part of.
-            var callerId = User.GetPlayerId();
-            if (callerId == null) return Unauthorized();
-            if (rs.userId1 != callerId.Value && rs.userId2 != callerId.Value) return Forbid();
+            var fromGameServer = _serviceKey.IsValid(
+                Request.Headers[AuthConstants.ServiceKeyHeader].FirstOrDefault());
+            if (!fromGameServer) return Unauthorized();
+
+            if (rs.userId1 == rs.userId2) return BadRequest("Cannot befriend yourself");
 
             var isFriend = _friendsService.CheckFriendship(rs.userId1, rs.userId2);
             if (!isFriend)

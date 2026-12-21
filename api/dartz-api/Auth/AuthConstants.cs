@@ -10,5 +10,11 @@ namespace Dartz_API.Auth
         /// match submissions. The value is a shared secret (GAMESERVER_API_KEY env var).
         /// </summary>
         public const string ServiceKeyHeader = "X-Service-Key";
+
+        /// <summary>Rate limiting policy applied to login/signup to slow brute force.</summary>
+        public const string AuthRateLimitPolicy = "auth";
+
+        /// <summary>Minimum accepted password length on signup.</summary>
+        public const int MinPasswordLength = 8;
     }
 }

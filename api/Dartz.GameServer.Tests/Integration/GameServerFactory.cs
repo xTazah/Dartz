@@ -34,6 +34,8 @@ public class GameServerFactory : WebApplicationFactory<Program>
             // matches to the REST API; we don't want tests hitting a real URL.
             services.AddHttpClient<Services.MatchSubmitter>()
                 .ConfigurePrimaryHttpMessageHandler(() => new StubHandler());
+            services.AddHttpClient<Services.FriendshipClient>()
+                .ConfigurePrimaryHttpMessageHandler(() => new StubHandler());
         });
     }
 

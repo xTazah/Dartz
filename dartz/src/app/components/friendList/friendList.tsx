@@ -37,6 +37,8 @@ import {
   onPendingFriendRequests,
   clearLobbyInvite,
   clearFriendRequest,
+  acceptFriendRequest,
+  onFriendAdded,
   sendFriendRequest as sendFriendRequestSignalR,
   inviteUserToLobby as inviteUserToLobbySignalR,
 } from "@/app/services/gameServer/userService";
@@ -52,7 +54,6 @@ import { BellIcon, UserPlusIcon, PlayIcon } from "@heroicons/react/24/solid";
 import Draggable from "../DragDrop/draggable";
 import { Tooltip } from "@nextui-org/react";
 import { useRouter } from "next/navigation";
-import FriendsService from "@/app/services/backend/friendsService";
 import {
   Popover,
   PopoverContent,
@@ -65,7 +66,6 @@ import { useFriendsStore } from "@/app/utils/globalStore";
 export default function FriendList() {
   const { user, inLobby } = useContext(UserContext)!;
 
-  const friendService = new FriendsService();
   const { friends, fetchFriends } = useFriendsStore();
 
   useEffect(() => {
@@ -99,6 +99,8 @@ export default function FriendList() {
         return next;
       });
     });
+    // The game server notifies both sides once a request has been accepted.
+    const unsubFriendAdded = onFriendAdded(() => fetchFriends(user!.id));
     const unsubRequests = onFriendRequestReceived((request: any) => {
       setFriendRequests((prev: any) => ({ ...prev, [request.key]: request }));
     });
@@ -113,16 +115,22 @@ export default function FriendList() {
       setFriendRequests(mapped);
     });
 
-    return () => { unsubInvites(); unsubRemoved(); unsubRequests(); unsubPending(); unsubPendingFR(); };
+    return () => { unsubInvites(); unsubRemoved(); unsubFriendAdded(); unsubRequests(); unsubPending(); unsubPendingFR(); };
   }, [user]);
 
-  const handleAcceptFriend = (key: string, userId2: number) => {
-    clearFriendRequest(user!.id, key);
-    const friendService = new FriendsService();
-    friendService
-      .addFriend(user!.id, userId2)
-      .then(() => fetchFriends(user!.id))
-      .catch(() => toast("You are already friends with this user"));
+  const handleAcceptFriend = (key: string) => {
+    // The game server verifies the pending request and persists the friendship.
+    acceptFriendRequest(key)
+      .then((ok) => {
+        if (ok) fetchFriends(user!.id);
+        else toast("This friend request is no longer valid");
+      })
+      .catch(() => toast("Failed to accept friend request"));
+    setFriendRequests((prev) => {
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
   };
 
   const handleDeclineFriend = (key: string) => {
@@ -214,7 +222,7 @@ export default function FriendList() {
                               </NextUiButton>
                               <NextUiButton
                                 onClick={() =>
-                                  handleAcceptFriend(key, friendRequest.userId)
+                                  handleAcceptFriend(key)
                                 }
                                 isIconOnly
                                 className="min-w-6 h-6 w-6 flex items-center gap-1 text-sm text-white rounded-full bg-[var(--primary)]"
