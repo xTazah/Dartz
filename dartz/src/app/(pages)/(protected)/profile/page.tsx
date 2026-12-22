@@ -6,27 +6,19 @@ import {
   FlameIcon,
   CircleUserRoundIcon as AvatarIcon,
   XIcon,
-  PlusIcon,
-  ChartPieIcon
 } from "lucide-react";
-//import ActivityGraph from "@/app/components/statistics/activityGraph";
 import styles from "@/app/styles/profile.module.scss";
 import { UserContext } from '@/app/components/userProvider/userProvider';
 import ActivityGraph from '@/app/components/statistics/activityGraph';
 import statisticsStyles from "@/app/styles/statistics.module.scss";
-import PlayerService from '@/app/services/backend/playerService';
+import PlayerService, { getApiErrorMessage } from '@/app/services/backend/playerService';
+import { formatCount, formatMemberSince, formatNumber, formatPercent, validateProfilePicture } from './format';
 import { toast } from 'sonner';
-import { Popover, PopoverContent, PopoverTrigger } from '@radix-ui/react-popover';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import MatchService from '@/app/services/backend/matchService';
 import { PlayerStatsResponse } from '@/app/utils/types';
 
-interface UserProfile {
-  id: string
-  username: string
-  profilePicture: string
-  bio: string
-  memberSince: Date
-}
+const BIO_MAX_LENGTH = 1000;
 
 export default function ProfilePage() {
   const context = useContext(UserContext);
@@ -37,6 +29,11 @@ export default function ProfilePage() {
   const [tempProfilePicture, setTempProfilePicture] = useState(user?.profilePicture || '')
   const [stats, setStats] = useState<PlayerStatsResponse | null>(null);
   const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [pictureBroken, setPictureBroken] = useState(false);
+  const [previewBroken, setPreviewBroken] = useState(false);
+
+  const pictureError = validateProfilePicture(tempProfilePicture);
 
   useEffect(() => {
     if (!user?.id) return;
@@ -53,7 +50,7 @@ export default function ProfilePage() {
       <div className={statisticsStyles.page}>
         <div className={styles.header}>
           <h1 className={styles.title}>Profile</h1>
-          <p className={statisticsStyles.subtitle}>Loading your profile data...</p>
+          <p className={statisticsStyles.subtitle}>Loading your profile data…</p>
         </div>
         <div className={statisticsStyles.grid}>
           {[1, 2, 3, 4].map((i) => <div key={i} className={statisticsStyles.skeleton} />)}
@@ -65,44 +62,58 @@ export default function ProfilePage() {
   if (!user) {
     return (
       <div className="flex items-center justify-center min-h-screen">
-        <div className="text-center text-gray-500">
+        <div className="text-center text-[var(--font-color-muted)]">
           <p>Please log in to view your profile.</p>
         </div>
       </div>
     )
   }
-    const handleSave = async () => {
-    if (!user?.id) return;
+  const startEditing = () => {
+    setTempUsername(user.username);
+    setTempBio(user.bio || '');
+    setTempProfilePicture(user.profilePicture || '');
+    setPreviewBroken(false);
+    setIsEditing(true);
+  };
 
+  const cancelEditing = () => {
+    setTempBio(user.bio || '');
+    setTempProfilePicture(user.profilePicture || '');
+    setIsEditing(false);
+  };
+
+  const handleSave = async () => {
+    if (!user?.id || pictureError) return;
+
+    setSaving(true);
     try {
+      const picture = tempProfilePicture.trim();
       const service = new PlayerService();
-      await service.updateUserProfile(user.id, tempUsername, tempProfilePicture, tempBio);
-      
+      await service.updateUserProfile(user.id, user.username, picture, tempBio);
 
       if (context?.setUser) {
         context.setUser({
           ...user,
-          username: tempUsername,
           bio: tempBio,
-          profilePicture: tempProfilePicture,
+          profilePicture: picture,
         });
       }
-      
-      toast.success("Profil aktualisiert");
-
+      setPictureBroken(false);
+      toast.success("Profile updated");
+      setIsEditing(false);
     } catch (error) {
-      toast.error("Failed to save settings");
+      toast.error(getApiErrorMessage(error, "Failed to save profile"));
       console.error(error);
     } finally {
-      setIsEditing(false)
+      setSaving(false);
     }
   };
 
   return (
-    <div >
+    <div>
       {/* Header */}
       <div className={styles.header}>
-        <h1 className={styles.title}>Profil</h1>
+        <h1 className={styles.title}>Profile</h1>
       </div>
 
       {/* Main Dashboard Grid */}
@@ -110,51 +121,87 @@ export default function ProfilePage() {
         
         {/* Profile Card - Full Width */}
         <div className={`${statisticsStyles.card}` +" row-span-2 col-span-2 lg:col-span-1 flex flex-col gap-5"}>
-          <div className={statisticsStyles.cardLabel}><AvatarIcon className="w-4 h-4" /> Your Profil</div>
+          <div className={statisticsStyles.cardLabel}><AvatarIcon className="w-4 h-4" /> Your Profile</div>
           
           {/* Avatar Section */}
           <div className={styles.avatarSection}>
             <div className={styles.avatarContainer}>
-              <img 
-                src={user.profilePicture} 
-                className={styles.avatarImage}
-              />
+              {(isEditing ? tempProfilePicture.trim() && !pictureError && !previewBroken : user.profilePicture && !pictureBroken) ? (
+                <img
+                  src={isEditing ? tempProfilePicture.trim() : user.profilePicture}
+                  alt={`${user.username}'s profile picture`}
+                  className={styles.avatarImage}
+                  onError={() => (isEditing ? setPreviewBroken(true) : setPictureBroken(true))}
+                />
+              ) : (
+                <div className={styles.avatarLetter} aria-hidden="true">
+                  {user.username?.charAt(0).toUpperCase() || "?"}
+                </div>
+              )}
               {isEditing && (
-                <button className={styles.editAvatarBtn}>            
-                  <div className="flex justify-between items-center z-10">
-                    <Popover>
-                      <PopoverTrigger asChild>
-                        <PencilIcon className="w-5 h-5" />
-                      </PopoverTrigger>
-                      <PopoverContent
-                        sideOffset={0}
-                        side="bottom"
-                        align="center"
-                        className="w-72 p-4 bg-[var(--component-background)] rounded-md shadow-lg outline outline-[var(--component-background-hover)]"
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <button
+                      type="button"
+                      className={styles.editAvatarBtn}
+                      aria-label="Change profile picture"
+                    >
+                      <PencilIcon className="w-5 h-5" aria-hidden="true" />
+                    </button>
+                  </PopoverTrigger>
+                  <PopoverContent
+                    sideOffset={8}
+                    side="bottom"
+                    align="center"
+                    className="w-72 p-4 bg-[var(--component-background)] rounded-md shadow-lg outline outline-[var(--component-background-hover)]"
+                  >
+                    <div className="grid gap-3">
+                      <label htmlFor="profile-picture-url" className="font-medium leading-none">
+                        Profile picture link
+                      </label>
+                      <input
+                        id="profile-picture-url"
+                        type="url"
+                        inputMode="url"
+                        autoComplete="off"
+                        value={tempProfilePicture}
+                        onChange={(e) => {
+                          setTempProfilePicture(e.target.value);
+                          setPreviewBroken(false);
+                        }}
+                        placeholder="https://example.com/me.png"
+                        aria-invalid={!!pictureError}
+                        aria-describedby="profile-picture-help"
+                        className="dz-input"
+                      />
+                      <p
+                        id="profile-picture-help"
+                        role={pictureError || previewBroken ? "alert" : undefined}
+                        className={`text-sm ${pictureError || previewBroken ? "text-[var(--danger)]" : "text-[var(--font-color-muted)]"}`}
                       >
-                        <div className="grid gap-4">
-                          <div className="space-y-2">
-                            <h4 className="font-medium leading-none text-white">Add Profile Picture URL</h4>
-                          </div>
-                          <div className="grid gap-2">
-                            <div className="items-center">
-                              <input
-                                type="text"
-                                value={tempProfilePicture}
-                                onChange={(e) => {
-                                  setTempProfilePicture(e.target.value);
-                                }}
-                                placeholder="URL of your profile picture"
-                                className="focus:outline outline-[var(--component-outline)] w-full col-span-2 h-8 text-white p-2 rounded bg-[var(--component-background-hover)] text-[var(--font-color)]"
-                              />
-                            </div>
-                          </div>
-                        </div>
-                      </PopoverContent>
-                    </Popover>
-                  </div>
-                </button>
-                
+                        {pictureError
+                          ? pictureError
+                          : previewBroken
+                          ? "Couldn't load an image from that link."
+                          : tempProfilePicture.trim()
+                          ? "The preview behind this box updates as you type."
+                          : "Paste an https:// link to an image. Leave empty to use your initial."}
+                      </p>
+                      {tempProfilePicture && (
+                        <button
+                          type="button"
+                          className="text-sm underline text-left text-[var(--font-color-muted)]"
+                          onClick={() => {
+                            setTempProfilePicture('');
+                            setPreviewBroken(false);
+                          }}
+                        >
+                          Remove picture
+                        </button>
+                      )}
+                    </div>
+                  </PopoverContent>
+                </Popover>
               )}
             </div>
           </div>
@@ -164,45 +211,56 @@ export default function ProfilePage() {
             {isEditing ? (
               <>
                 <h2 className={styles.username}>{user.username}</h2>
+                <label htmlFor="profile-bio" className={styles.bio}>Bio</label>
                 <textarea
+                  id="profile-bio"
                   value={tempBio}
                   onChange={(e) => setTempBio(e.target.value)}
                   className={styles.editTextarea}
-                  placeholder="Deine Bio..."
+                  placeholder="Tell others a bit about yourself…"
+                  maxLength={BIO_MAX_LENGTH}
                   rows={3}
                 />
+                <span className={styles.joinedDate} aria-live="polite">
+                  {tempBio.length}/{BIO_MAX_LENGTH}
+                </span>
+                {pictureError && (
+                  <p role="alert" className="text-sm text-[var(--danger)]">
+                    Profile picture: {pictureError}
+                  </p>
+                )}
                 <div className={styles.editActions}>
-                  <button 
-                    onClick={() => {
-                      handleSave();
-                    }}
+                  <button
+                    type="button"
+                    onClick={handleSave}
+                    disabled={saving || !!pictureError}
                     className={styles.saveBtn}
                   >
-                    <CheckIcon className="w-4 h-4" /> Save
+                    <CheckIcon className="w-4 h-4" aria-hidden="true" /> {saving ? "Saving…" : "Save"}
                   </button>
-                  <button 
-                    onClick={() => {
-                      setTempBio(user.bio)
-                      setIsEditing(false)
-                    }}
+                  <button
+                    type="button"
+                    onClick={cancelEditing}
+                    disabled={saving}
                     className={styles.cancelBtn}
                   >
-                    <XIcon className="w-4 h-4" /> Cancel
+                    <XIcon className="w-4 h-4" aria-hidden="true" /> Cancel
                   </button>
                 </div>
               </>
             ) : (
               <>
                 <h2 className={styles.username}>{user.username}</h2>
-                 <p className={styles.bio}>{user.bio || "No Bio yet."}</p>
-                <span className={styles.bio}>Member since: {user.memberSince ? new Date(user.memberSince).toLocaleDateString("de-de") : "Date not available"}</span>
-                
+                <p className={styles.bio}>{user.bio || "No bio yet."}</p>
+                <span className={styles.bio}>Member since: {formatMemberSince(user.memberSince)}</span>
+
                 {/* Edit Button */}
-                <button 
-                  onClick={() => setIsEditing(true)}
+                <button
+                  type="button"
+                  onClick={startEditing}
                   className={styles.editProfileBtn}
                 >
-                  <PencilIcon className="w-4 h-4" /> Edit Profile
+                  <PencilIcon className="w-4 h-4" aria-hidden="true" /> Edit Profile
                 </button>
               </>
             )}
@@ -213,19 +271,19 @@ export default function ProfilePage() {
           <div className={statisticsStyles.fullWidthCard }>
             <div className={styles.scoreWrapper}>
               <div className={styles.score}>180</div>
-              <div className={styles.scoreAmount}>{ stats?.count180s} Times</div>
+              <div className={styles.scoreAmount}>{formatCount(stats?.count180s)} Times</div>
             </div>
           </div>
           <div className={statisticsStyles.fullWidthCard }>
             <div className={styles.scoreWrapper}>
               <div className={styles.score}>140+</div>
-              <div className={styles.scoreAmount}>{ stats?.count140Plus} Times</div>
+              <div className={styles.scoreAmount}>{formatCount(stats?.count140Plus)} Times</div>
             </div>
           </div>        
           <div className={statisticsStyles.fullWidthCard }>
             <div className={styles.scoreWrapper}>
               <div className={styles.score}>100+</div>
-              <div className={styles.scoreAmount}>{ stats?.count100Plus} Times</div>
+              <div className={styles.scoreAmount}>{formatCount(stats?.count100Plus)} Times</div>
             </div>
           </div>
         </div>
@@ -241,15 +299,15 @@ export default function ProfilePage() {
             <div className={statisticsStyles.cardLabel}><FlameIcon className="w-4 h-4" /> Statistics</div>
             <div className={statisticsStyles.numberItem}>
               <span className={statisticsStyles.numberLabel}>Win Rate</span>
-              <span className={statisticsStyles.numberValue}>{stats?.winRate ?? "--"}%</span>
+              <span className={statisticsStyles.numberValue}>{formatPercent(stats?.winRate)}</span>
             </div>
             <div className={statisticsStyles.numberItem}>
               <span className={statisticsStyles.numberLabel}>Total Games</span>
-              <span className={statisticsStyles.numberValue}>{stats?.totalMatches ?? "--"}</span>
+              <span className={statisticsStyles.numberValue}>{formatCount(stats?.totalMatches)}</span>
             </div>
             <div className={statisticsStyles.numberItem}>
               <span className={statisticsStyles.numberLabel}>Wins</span>
-              <span className={statisticsStyles.numberValue}>{stats?.totalWins ?? "--"}</span>
+              <span className={statisticsStyles.numberValue}>{formatCount(stats?.totalWins)}</span>
             </div>
           </div>
 
@@ -260,14 +318,14 @@ export default function ProfilePage() {
               <div className={statisticsStyles.recordIcon}><SparklesIcon className="w-4 h-4" /></div>
               <div className={statisticsStyles.recordInfo}>
                 <span className={statisticsStyles.recordLabel}>Best Leg</span>
-                <span className={statisticsStyles.recordValue}>{stats?.bestLegDarts ?? "--"} darts</span>
+                <span className={statisticsStyles.recordValue}>{stats?.bestLegDarts != null ? `${stats.bestLegDarts} darts` : "--"}</span>
               </div>
             </div>
             <div className={statisticsStyles.recordRow}>
               <div className={statisticsStyles.recordIcon}><UsersIcon className="w-4 h-4" /></div>
               <div className={statisticsStyles.recordInfo}>
                 <span className={statisticsStyles.recordLabel}>Average</span>
-                <span className={statisticsStyles.recordValue}>{stats?.overallAverage ?? "--"}</span>
+                <span className={statisticsStyles.recordValue}>{formatNumber(stats?.overallAverage)}</span>
               </div>
             </div>
           </div>

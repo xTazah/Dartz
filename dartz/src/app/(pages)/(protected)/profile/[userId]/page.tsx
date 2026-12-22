@@ -1,6 +1,6 @@
 "use client";
 
-import { useContext, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { CalendarDaysIcon, TrophyIcon, UsersIcon, SparklesIcon } from '@heroicons/react/24/outline'
 import {
   FlameIcon,
@@ -10,10 +10,10 @@ import styles from "@/app/styles/profile.module.scss";
 import ActivityGraph from '@/app/components/statistics/activityGraph';
 import statisticsStyles from "@/app/styles/statistics.module.scss";
 import PlayerService from '@/app/services/backend/playerService';
+import { formatCount, formatMemberSince, formatNumber, formatPercent } from '../format';
 import { toast } from 'sonner';
 import MatchService from '@/app/services/backend/matchService';
 import { PlayerStatsResponse } from '@/app/utils/types';
-import { UserContext } from '@/app/components/userProvider/userProvider';
 
 interface UserProfile {
   id: string
@@ -30,11 +30,11 @@ interface Props {
 }
 
 export default function FriendProfilePage({ params }: Props) {
-  const context = useContext(UserContext);
   const [user, setUser] = useState<UserProfile | null>(null);
   const [stats, setStats] = useState<PlayerStatsResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [pictureBroken, setPictureBroken] = useState(false);
 
   useEffect(() => {
     const fetchFriendProfile = async () => {
@@ -77,7 +77,7 @@ export default function FriendProfilePage({ params }: Props) {
       <div className={statisticsStyles.page}>
         <div className={styles.header}>
           <h1 className={styles.title}>Profile</h1>
-          <p className={statisticsStyles.subtitle}>Loading profile data...</p>
+          <p className={statisticsStyles.subtitle}>Loading profile data…</p>
         </div>
         <div className={statisticsStyles.grid}>
           {[1, 2, 3, 4].map((i) => <div key={i} className={statisticsStyles.skeleton} />)}
@@ -89,7 +89,7 @@ export default function FriendProfilePage({ params }: Props) {
   if (error || !user) {
     return (
       <div className="flex items-center justify-center min-h-screen">
-        <div className="text-center text-gray-500">
+        <div className="text-center text-[var(--font-color-muted)]">
           <p>{error || "User profile not found."}</p>
         </div>
       </div>
@@ -100,7 +100,7 @@ export default function FriendProfilePage({ params }: Props) {
     <div>
       {/* Header */}
       <div className={styles.header}>
-        <h1 className={styles.title}>Profil</h1>
+        <h1 className={styles.title}>Profile</h1>
       </div>
 
       {/* Main Dashboard Grid */}
@@ -108,15 +108,15 @@ export default function FriendProfilePage({ params }: Props) {
         
         {/* Profile Card - Full Width */}
         <div className={`${statisticsStyles.card}` +" row-span-2 col-span-2 lg:col-span-1 flex flex-col gap-5"}>
-          <div className={statisticsStyles.cardLabel}><AvatarIcon className="w-4 h-4" /> Profil</div>
+          <div className={statisticsStyles.cardLabel}><AvatarIcon className="w-4 h-4" /> Profile</div>
           
           {/* Avatar Section */}
           <div className={styles.avatarSection}>
             <div className={styles.avatarContainer}>
-              {user.profilePicture ? (
-                <img src={user.profilePicture} alt={user.username} className={styles.avatarImage} />
+              {user.profilePicture && !pictureBroken ? (
+                <img src={user.profilePicture} alt={`${user.username}'s profile picture`} className={styles.avatarImage} onError={() => setPictureBroken(true)} />
               ) : (
-                <div className={styles.avatarLetter}>
+                <div className={styles.avatarLetter} aria-hidden="true">
                   {user.username?.charAt(0) || "?"}
                 </div>
               )}
@@ -126,8 +126,8 @@ export default function FriendProfilePage({ params }: Props) {
           {/* User Info */}
           <div className={styles.userInfoSection}>
             <h2 className={styles.username}>{user.username}</h2>
-            <p className={styles.bio}>{user.bio || "No Bio."}</p>
-            <span className={styles.bio}>Member since: {user.memberSince ? new Date(user.memberSince).toLocaleDateString("de-de") : "Date not available"}</span>
+            <p className={styles.bio}>{user.bio || "No bio yet."}</p>
+            <span className={styles.bio}>Member since: {formatMemberSince(user.memberSince)}</span>
           </div>
         </div>
 
@@ -135,19 +135,19 @@ export default function FriendProfilePage({ params }: Props) {
           <div className={statisticsStyles.fullWidthCard }>
             <div className={styles.scoreWrapper}>
               <div className={styles.score}>180</div>
-              <div className={styles.scoreAmount}>{ stats?.count180s} Times</div>
+              <div className={styles.scoreAmount}>{formatCount(stats?.count180s)} Times</div>
             </div>
           </div>
           <div className={statisticsStyles.fullWidthCard }>
             <div className={styles.scoreWrapper}>
               <div className={styles.score}>140+</div>
-              <div className={styles.scoreAmount}>{ stats?.count140Plus} Times</div>
+              <div className={styles.scoreAmount}>{formatCount(stats?.count140Plus)} Times</div>
             </div>
           </div>        
           <div className={statisticsStyles.fullWidthCard }>
             <div className={styles.scoreWrapper}>
               <div className={styles.score}>100+</div>
-              <div className={styles.scoreAmount}>{ stats?.count100Plus} Times</div>
+              <div className={styles.scoreAmount}>{formatCount(stats?.count100Plus)} Times</div>
             </div>
           </div>
         </div>
@@ -163,15 +163,15 @@ export default function FriendProfilePage({ params }: Props) {
             <div className={statisticsStyles.cardLabel}><FlameIcon className="w-4 h-4" /> Statistics</div>
             <div className={statisticsStyles.numberItem}>
               <span className={statisticsStyles.numberLabel}>Win Rate</span>
-              <span className={statisticsStyles.numberValue}>{stats?.winRate ?? "--"}%</span>
+              <span className={statisticsStyles.numberValue}>{formatPercent(stats?.winRate)}</span>
             </div>
             <div className={statisticsStyles.numberItem}>
               <span className={statisticsStyles.numberLabel}>Total Games</span>
-              <span className={statisticsStyles.numberValue}>{stats?.totalMatches ?? "--"}</span>
+              <span className={statisticsStyles.numberValue}>{formatCount(stats?.totalMatches)}</span>
             </div>
             <div className={statisticsStyles.numberItem}>
               <span className={statisticsStyles.numberLabel}>Wins</span>
-              <span className={statisticsStyles.numberValue}>{stats?.totalWins ?? "--"}</span>
+              <span className={statisticsStyles.numberValue}>{formatCount(stats?.totalWins)}</span>
             </div>
           </div>
 
@@ -182,14 +182,14 @@ export default function FriendProfilePage({ params }: Props) {
               <div className={statisticsStyles.recordIcon}><SparklesIcon className="w-4 h-4" /></div>
               <div className={statisticsStyles.recordInfo}>
                 <span className={statisticsStyles.recordLabel}>Best Leg</span>
-                <span className={statisticsStyles.recordValue}>{stats?.bestLegDarts ?? "--"} darts</span>
+                <span className={statisticsStyles.recordValue}>{stats?.bestLegDarts != null ? `${stats.bestLegDarts} darts` : "--"}</span>
               </div>
             </div>
             <div className={statisticsStyles.recordRow}>
               <div className={statisticsStyles.recordIcon}><UsersIcon className="w-4 h-4" /></div>
               <div className={statisticsStyles.recordInfo}>
                 <span className={statisticsStyles.recordLabel}>Average</span>
-                <span className={statisticsStyles.recordValue}>{stats?.overallAverage ?? "--"}</span>
+                <span className={statisticsStyles.recordValue}>{formatNumber(stats?.overallAverage)}</span>
               </div>
             </div>
           </div>
