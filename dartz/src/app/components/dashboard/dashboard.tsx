@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useContext, useState, useEffect } from "react";
+import React, { useContext, useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import styles from "../../styles/dashboard.module.scss";
 import HistoryList from "../matchHistory/historyList";
@@ -27,6 +27,7 @@ export default function Dashboard() {
   const { user } = context!;
 
   const [lobbyKey, setLobbyKey] = useState("");
+  const codeInputRef = useRef<HTMLInputElement>(null);
   const [isLobbyLoading, setIsLobbyLoading] = useState(false);
   const [dashStats, setDashStats] = useState<PlayerStatsResponse | null>(null);
 
@@ -53,6 +54,8 @@ export default function Dashboard() {
     } catch {
       toast.error("Could not read the clipboard. Paste the code manually.");
     }
+    // Focus would otherwise stay on the Paste button, so Enter would paste again.
+    codeInputRef.current?.focus();
   };
 
   const handleLobbyJoin = async () => {
@@ -117,6 +120,7 @@ export default function Dashboard() {
           >
             <div className="relative">
               <input
+                ref={codeInputRef}
                 type="text"
                 value={lobbyKey}
                 onChange={(e) => setLobbyKey(normalizeCode(e.target.value))}
