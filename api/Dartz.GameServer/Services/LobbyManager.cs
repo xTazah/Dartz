@@ -10,6 +10,8 @@ public class LobbyManager
     private readonly ConcurrentDictionary<string, ServerLobby> _lobbies =
         new(StringComparer.OrdinalIgnoreCase);
 
+    public PasswordThrottle PasswordThrottle { get; } = new();
+
     /// <summary>
     /// Creates a lobby. Returns null if a lobby with this id already exists so a
     /// caller can never replace (and thereby hijack) another user's lobby.
@@ -53,6 +55,7 @@ public class LobbyManager
             existing.Connected = true;
             existing.ConnectionId = connectionId;
             SyncLocalPlayers(lobby);
+            TrackAbandonment(lobby);
             return existing;
         }
 
@@ -71,6 +74,7 @@ public class LobbyManager
             ConnectionId = connectionId,
         };
         lobby.Players.Add(player);
+        TrackAbandonment(lobby);
         return player;
     }
 
@@ -82,6 +86,7 @@ public class LobbyManager
         {
             existing.Connected = true;
             existing.ConnectionId = connectionId;
+            TrackAbandonment(lobby);
             return existing;
         }
 
@@ -95,6 +100,7 @@ public class LobbyManager
             ConnectionId = connectionId,
         };
         lobby.Spectators.Add(spectator);
+        TrackAbandonment(lobby);
         return spectator;
     }
 
@@ -135,6 +141,7 @@ public class LobbyManager
                 spectator.Connected = false;
                 spectator.ConnectionId = null;
             }
+            TrackAbandonment(lobby);
         }
     }
 
@@ -179,6 +186,7 @@ public class LobbyManager
                     spectator.ConnectionId = null;
                 }
                 if (changed) SyncLocalPlayers(lobby);
+                TrackAbandonment(lobby);
             }
         }
     }
@@ -231,6 +239,7 @@ public class LobbyManager
                 lobby.SkipVotes.Clear();
 
             lobby.UndoHistory.Clear();
+            TrackAbandonment(lobby);
         }
     }
 
@@ -246,23 +255,77 @@ public class LobbyManager
     public void RemoveSpectator(ServerLobby lobby, int userId)
     {
         lock (lobby.SyncRoot)
+        {
             lobby.Spectators.RemoveAll(s => s.UserId == userId);
+            TrackAbandonment(lobby);
+        }
     }
 
-    public List<string> CleanupStaleLobbies(TimeSpan timeout)
+    /// <summary>
+    /// The most recently created running lobby in which the user has a seat of
+    /// their own (not one played on someone else's device), or null.
+    /// </summary>
+    public ActiveLobbySummary? FindActiveLobby(int userId)
     {
-        var stale = new List<string>();
-        foreach (var (id, lobby) in _lobbies)
+        ActiveLobbySummary? newest = null;
+        var newestCreatedAt = DateTime.MinValue;
+        foreach (var lobby in _lobbies.Values)
         {
-            bool allDisconnected = lobby.Players.All(p => !p.Connected)
-                && lobby.Spectators.All(s => !s.Connected);
-            if (allDisconnected && DateTime.UtcNow - lobby.CreatedAt > timeout)
+            lock (lobby.SyncRoot)
             {
-                stale.Add(id);
+                if (lobby.GameStatus != GameStatus.Running) continue;
+                if (newest != null && lobby.CreatedAt <= newestCreatedAt) continue;
+                if (!lobby.Players.Any(p => p.UserId == userId && p.ControlledByUserId == null)) continue;
+                newest = new ActiveLobbySummary(lobby.Id, lobby.GameModeKey,
+                    lobby.Players.Select(p => p.Username).ToList(), lobby.GameStatus);
+                newestCreatedAt = lobby.CreatedAt;
             }
         }
-        foreach (var id in stale)
-            _lobbies.TryRemove(id, out _);
-        return stale;
+        return newest;
+    }
+
+    /// <summary>
+    /// Records since when no human is connected. Bots always count as connected,
+    /// so they must not keep a lobby alive.
+    /// </summary>
+    private static void TrackAbandonment(ServerLobby lobby)
+    {
+        lock (lobby.SyncRoot)
+        {
+            bool humanConnected = lobby.Players.Any(p => !p.IsBot && p.Connected)
+                || lobby.Spectators.Any(s => s.Connected);
+            if (humanConnected)
+                lobby.AbandonedSince = null;
+            else if (lobby.Players.Count > 0 || lobby.Spectators.Count > 0)
+                lobby.AbandonedSince ??= DateTime.UtcNow;
+            else
+                lobby.AbandonedSince ??= lobby.CreatedAt; // nobody ever joined
+        }
+    }
+
+    /// <summary>
+    /// Removes lobbies without any connected human for longer than the timeout.
+    /// Running games can be given a longer one so players have time to rejoin.
+    /// </summary>
+    public List<string> CleanupStaleLobbies(TimeSpan timeout, TimeSpan? runningTimeout = null)
+    {
+        var removed = new List<string>();
+        foreach (var entry in _lobbies)
+        {
+            var lobby = entry.Value;
+            // Joins take the same lock and then check the lobby still exists, so a
+            // rejoin either lands before this check or finds the lobby gone.
+            lock (lobby.SyncRoot)
+            {
+                TrackAbandonment(lobby);
+                var limit = lobby.GameStatus == GameStatus.Running ? runningTimeout ?? timeout : timeout;
+                if (lobby.AbandonedSince is { } since && DateTime.UtcNow - since > limit
+                    && _lobbies.TryRemove(entry))
+                {
+                    removed.Add(lobby.Id);
+                }
+            }
+        }
+        return removed;
     }
 }

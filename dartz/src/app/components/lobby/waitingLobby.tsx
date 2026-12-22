@@ -15,6 +15,7 @@ import SortablePlayerGrid from "./waiting/SortablePlayerGrid";
 import AddPlayerPopover from "./waiting/AddPlayerPopover";
 import ModeSettings from "./waiting/ModeSettings";
 import MatchFormatSettings from "./waiting/MatchFormatSettings";
+import LobbyPasswordSettings from "./waiting/LobbyPasswordSettings";
 
 interface WaitingLobbyProps {
   lobby: Lobby;
@@ -112,6 +113,7 @@ const WaitingLobby = ({ lobby }: WaitingLobbyProps) => {
         <div className={styles.settings}>
           <ModeSettings lobby={lobby} isOwner={isOwner} />
           <MatchFormatSettings lobby={lobby} isOwner={isOwner} />
+          <LobbyPasswordSettings lobby={lobby} isOwner={isOwner} />
         </div>
       </section>
 

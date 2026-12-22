@@ -14,6 +14,9 @@ import Game from "@/app/components/lobby/game";
 import LobbyCodeBadge from "@/app/components/lobby/waiting/LobbyCodeBadge";
 import { toast } from "sonner";
 import { getHubErrorMessage } from "@/app/utils/hubError";
+import LobbyPasswordPrompt from "@/app/components/lobby/LobbyPasswordPrompt";
+import { isPasswordRequired } from "@/app/services/gameServer/accessService";
+import { onReconnected } from "@/app/services/gameServer/signalRClient";
 import WinnerScreen from "@/app/components/lobby/winnerScreen";
 import InviteDropZone from "@/app/components/DragDrop/inviteDropZone";
 import { useInviteFromUrl } from "@/app/components/DragDrop/useInviteFromUrl";
@@ -40,6 +43,8 @@ export default function LobbyPage() {
   const router = useRouter();
   const { user, setInLobby } = React.useContext(UserContext)!;
   const [lobby, setLobby] = useState<Lobby | null>(null);
+  /** Lobby that is waiting for its password to be entered. */
+  const [lockedLobbyId, setLockedLobbyId] = useState<string | null>(null);
   const lobbyRef = useRef<Lobby | null>(null);
   const userRef = useRef<User | null>(null);
   const unsubscribeRef = useRef<(() => void) | null>(null);
@@ -61,6 +66,51 @@ export default function LobbyPage() {
     setLobby(mapServerLobbyToLobby(serverLobby));
   }, []);
 
+  const enterLobby = useCallback((joined: Lobby, requestedId: string) => {
+    activeLobbyIdRef.current = joined.id || requestedId;
+    setLockedLobbyId(null);
+    setLobby(joined);
+    setInLobby(true);
+    // Codes are case-insensitive on the server; keep its canonical id in the URL.
+    if (joined.id && joined.id !== requestedId) {
+      history.replaceState(null, "", `/lobby?id=${joined.id}`);
+    }
+  }, [setInLobby]);
+
+  const lobbyGone = useCallback(() => {
+    toast.error("Lobby not found or no longer exists.");
+    router.push("/");
+  }, [router]);
+
+  const submitPassword = async (password: string) => {
+    if (!lockedLobbyId) return;
+    const joined = await LobbyHandler.joinLobbyWithPassword(lockedLobbyId, user, password);
+    if (!sameLobby(lockedLobbyId, activeLobbyIdRef.current)) {
+      // Cancelled or moved on while joining: don't stay behind as connected.
+      if (joined && user) disconnectFromLobby(joined.id, user.id).catch(() => {});
+      return;
+    }
+    if (joined) enterLobby(joined, lockedLobbyId);
+    else lobbyGone();
+  };
+
+  // The server only knows the old connection after a drop: take the seat back.
+  useEffect(
+    () =>
+      onReconnected(() => {
+        const current = lobbyRef.current;
+        if (!current || !userRef.current || !sameLobby(current.id, activeLobbyIdRef.current)) return;
+        LobbyHandler.joinLobby(current.id, userRef.current)
+          .then((joined) => {
+            if (!sameLobby(current.id, activeLobbyIdRef.current)) return;
+            if (joined) setLobby(joined);
+            else lobbyGone();
+          })
+          .catch((err) => console.error("Failed to rejoin after reconnect:", err));
+      }),
+    [lobbyGone]
+  );
+
   useEffect(() => {
     let cancelled = false;
 
@@ -76,6 +126,7 @@ export default function LobbyPage() {
       activeLobbyIdRef.current = null;
       if (previous && currentUser) disconnectFromLobby(previous, currentUser.id).catch(() => {});
       setLobby(null);
+      setLockedLobbyId(null);
     };
 
     const init = async () => {
@@ -124,20 +175,16 @@ export default function LobbyPage() {
           if (cancelled) return;
 
           if (joinedLobby) {
-            activeLobbyIdRef.current = joinedLobby.id || id;
-            setLobby(joinedLobby);
-            setInLobby(true);
-            // Codes are case-insensitive on the server; keep its canonical id in the URL.
-            if (joinedLobby.id && joinedLobby.id !== id) {
-              history.replaceState(null, "", `/lobby?id=${joinedLobby.id}`);
-            }
+            enterLobby(joinedLobby, id);
           } else {
-            // Lobby doesn't exist
-            toast.error("Lobby not found or no longer exists.");
-            router.push("/");
+            lobbyGone();
           }
         }
       } catch (err) {
+        if (id && isPasswordRequired(err)) {
+          if (sameLobby(id, activeLobbyIdRef.current)) setLockedLobbyId(id);
+          return;
+        }
         console.error("Failed to join lobby:", err);
         if (!cancelled) {
           // e.g. "Lobby is full" from the server, or a network failure.
@@ -149,7 +196,7 @@ export default function LobbyPage() {
     init();
 
     return () => { cancelled = true; };
-  }, [id, paramMode, gameMode, user, setInLobby, handleLobbyUpdate, router]);
+  }, [id, paramMode, gameMode, user, setInLobby, handleLobbyUpdate, router, enterLobby, lobbyGone]);
 
   useEffect(() => {
     return () => {
@@ -162,6 +209,7 @@ export default function LobbyPage() {
         // and the user can reconnect later
         disconnectFromLobby(currentLobby.id, currentUser.id);
       }
+      activeLobbyIdRef.current = null;
       unsubscribeRef.current?.();
     };
   }, [setInLobby]);
@@ -186,6 +234,16 @@ export default function LobbyPage() {
           case GameStatus.Finished:
             return <WinnerScreen lobby={lobby} />;
           default:
+            if (lockedLobbyId) {
+              return (
+                <LobbyPasswordPrompt
+                  key={lockedLobbyId}
+                  lobbyId={lockedLobbyId}
+                  onSubmit={submitPassword}
+                  onCancel={() => router.push("/")}
+                />
+              );
+            }
             return <p className="text-center text-[var(--font-color-muted)]">Connecting to lobby…</p>;
         }
       })()}

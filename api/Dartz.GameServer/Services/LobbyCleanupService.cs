@@ -11,6 +11,7 @@ public class LobbyCleanupService : BackgroundService
     private readonly ILogger<LobbyCleanupService> _logger;
     private static readonly TimeSpan CleanupInterval = TimeSpan.FromSeconds(60);
     private static readonly TimeSpan StaleTimeout = TimeSpan.FromMinutes(5);
+    private static readonly TimeSpan RunningStaleTimeout = TimeSpan.FromMinutes(30);
 
     public LobbyCleanupService(LobbyManager lobbies, InviteManager invites,
         IHubContext<GameHub> hub, ILogger<LobbyCleanupService> logger)
@@ -27,7 +28,7 @@ public class LobbyCleanupService : BackgroundService
         {
             await Task.Delay(CleanupInterval, stoppingToken);
 
-            var removed = _lobbies.CleanupStaleLobbies(StaleTimeout);
+            var removed = _lobbies.CleanupStaleLobbies(StaleTimeout, RunningStaleTimeout);
             if (removed.Count > 0)
             {
                 _logger.LogInformation("Cleaned up {Count} stale lobbies: {Ids}",

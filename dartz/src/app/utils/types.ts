@@ -76,6 +76,8 @@ export type Lobby = {
   /** User id of the player whose turn was submitted last (null = nothing to undo). */
   lastTurnUserId: number | null;
   winnerUserId: number | null;
+  /** Joining needs a password (the password itself never reaches clients). */
+  hasPassword?: boolean;
   customData?: Record<string, any>; // game-specific data
 };
 

@@ -38,6 +38,9 @@ Test it live at [dartz.finn-koehler.com](https://dartz.finn-koehler.com).
 
 - **Shareable lobby codes** so friends can join by code or by clicking an
   invite in their notifications.
+- **Lobby passwords** — the owner can lock a lobby before the game starts.
+  Players and spectators then need the password, except invited friends and
+  anyone already in the lobby. Only a salted hash is kept, in memory.
 - **Spectator fallback** — joining a lobby where the game has already started
   drops you in as a spectator who still sees live score and dart-position
   updates.
@@ -47,9 +50,12 @@ Test it live at [dartz.finn-koehler.com](https://dartz.finn-koehler.com).
   "disconnected" so you can reconnect without losing your score.
 - **Throwing order** — before the game, the host drags player cards (or uses
   the arrow buttons) to decide who throws when.
+- **Rejoin** — the dashboard offers the way back into a running game you still
+  have a seat in, or lets you leave it for good.
 - **Skip-vote** — when a player goes offline mid-turn, the remaining connected
   players can vote to skip their turn instead of waiting them out.
-- **Automatic cleanup** of fully-abandoned lobbies after an idle timeout.
+- **Automatic cleanup** once every human has been disconnected for 5 minutes
+  (30 minutes while a game is running).
 
 - **Emotes** — players and spectators react with animated, darts-flavoured
   emotes that pop up for everyone in the lobby. Rate limited, and can be muted
