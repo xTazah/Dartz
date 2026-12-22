@@ -146,6 +146,30 @@ public class LobbyManager
     }
 
     /// <summary>
+    /// Turns a finished match back into a waiting lobby once the last human has
+    /// left it, so the code opens a fresh lobby (bots and settings kept) instead of
+    /// the old result. Only for leaving on purpose: after a page refresh or a lost
+    /// connection the result is still shown. Seats of people who left are dropped,
+    /// otherwise the next game would have to wait for them.
+    /// </summary>
+    public static void ReopenIfDeserted(ServerLobby lobby)
+    {
+        lock (lobby.SyncRoot)
+        {
+            if (lobby.GameStatus != GameStatus.Finished) return;
+            if (lobby.Players.Any(p => !p.IsBot && p.Connected) || lobby.Spectators.Any(s => s.Connected))
+                return;
+
+            lobby.Players.RemoveAll(p => !p.IsBot);
+            lobby.Spectators.Clear();
+            GameModeLogic.Initialize(lobby);
+            lobby.GameStatus = GameStatus.Waiting;
+            lobby.SkipVotes.Clear();
+            lobby.CurrentTurnDarts = null;
+        }
+    }
+
+    /// <summary>
     /// Removes a user (as player, with their local players, and as spectator) and
     /// drops the lobby if no human is left in it. Done under the lobby lock so a
     /// concurrent join cannot land in a lobby that is being removed.
