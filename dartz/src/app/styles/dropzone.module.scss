@@ -1,16 +1,31 @@
+/* Highlight over a zone that accepts the dragged item. */
 .dropzone {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 8px;
+  border: 2px dashed var(--primary);
+  border-radius: 16px;
+  pointer-events: none;
   transition: background-color 0.2s ease;
 
-  &.dragging {
-    outline: 2px dashed #ccc;
-    border-radius: 8px;
-
-    &.valid {
-      background-color: #63bcf787;
-    }
-
-    &.invalid {
-      background-color: #f7636387;
-    }
+  &.over {
+    border-style: solid;
+    background-color: rgba(var(--primary-rgb), 0.18);
+    box-shadow: 0 0 10px var(--primary);
   }
+}
+
+.hint {
+  max-width: 100%;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--primary);
+  color: var(--on-primary);
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-align: center;
 }

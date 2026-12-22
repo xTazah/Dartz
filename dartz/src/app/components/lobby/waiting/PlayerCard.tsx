@@ -14,9 +14,12 @@ interface PlayerCardProps {
   /** Whether the player is connected; local players follow their controller. */
   connected: boolean;
   onRemove: (player: Player) => void;
+  /** Extra attributes for the card element (used for reordering). */
+  itemProps?: React.ComponentPropsWithRef<"li">;
+  children?: React.ReactNode;
 }
 
-export default function PlayerCard({ lobby, player, currentUserId, connected, onRemove }: PlayerCardProps) {
+export default function PlayerCard({ lobby, player, currentUserId, connected, onRemove, itemProps, children }: PlayerCardProps) {
   const name = player.user?.username || "Unknown";
   const isCurrentUser = !isLocalPlayer(player) && player.user?.id === currentUserId;
   const isOwnerCard = !isLocalPlayer(player) && player.user?.id === lobby.owner?.id;
@@ -31,7 +34,7 @@ export default function PlayerCard({ lobby, player, currentUserId, connected, on
   const canRemove = isLocal && (currentUserId === lobby.owner?.id || currentUserId === player.controlledByUserId);
 
   return (
-    <li className={cn(styles.playerCard, isCurrentUser && styles.currentUser)}>
+    <li {...itemProps} className={cn(styles.playerCard, isCurrentUser && styles.currentUser, itemProps?.className)}>
       <div className={styles.badges}>
         {isCurrentUser && (
           <span className={cn(styles.badge, styles.badgeYou)}>
@@ -78,6 +81,7 @@ export default function PlayerCard({ lobby, player, currentUserId, connected, on
           Remove
         </button>
       )}
+      {children}
     </li>
   );
 }

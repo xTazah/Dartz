@@ -45,6 +45,8 @@ Test it live at [dartz.finn-koehler.com](https://dartz.finn-koehler.com).
   see the darts land on the board in real time (not just the final score).
 - **Disconnect handling** — leaving the tab keeps you in the lobby as
   "disconnected" so you can reconnect without losing your score.
+- **Throwing order** — before the game, the host drags player cards (or uses
+  the arrow buttons) to decide who throws when.
 - **Skip-vote** — when a player goes offline mid-turn, the remaining connected
   players can vote to skip their turn instead of waiting them out.
 - **Automatic cleanup** of fully-abandoned lobbies after an idle timeout.
@@ -58,6 +60,9 @@ Test it live at [dartz.finn-koehler.com](https://dartz.finn-koehler.com).
 - **Lobby invites** — invite friends directly from the friend list; invites
   clear automatically when the lobby is deleted or the invite is accepted,
   kept in sync across open tabs.
+- **Drag and drop** — drop a friend on the lobby to invite them, on a game mode
+  tile to create that lobby and invite them, or on a running game to invite
+  them to watch. The same actions are in each friend's options menu.
 
 ### Profile and history
 

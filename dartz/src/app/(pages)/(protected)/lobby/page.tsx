@@ -15,6 +15,8 @@ import LobbyCodeBadge from "@/app/components/lobby/waiting/LobbyCodeBadge";
 import { toast } from "sonner";
 import { getHubErrorMessage } from "@/app/utils/hubError";
 import WinnerScreen from "@/app/components/lobby/winnerScreen";
+import InviteDropZone from "@/app/components/DragDrop/inviteDropZone";
+import { useInviteFromUrl } from "@/app/components/DragDrop/useInviteFromUrl";
 
 /** `?mode=x01` means "X01 with the user's preferred starting score". */
 function resolveGameMode(paramMode: string | null): GameMode | undefined {
@@ -43,6 +45,7 @@ export default function LobbyPage() {
 
   useEffect(() => { lobbyRef.current = lobby; }, [lobby]);
   useEffect(() => { userRef.current = user; }, [user]);
+  useInviteFromUrl(lobby);
 
   /**
    * Canonical id of the lobby this page is in. Updates for any other lobby are
@@ -174,7 +177,11 @@ export default function LobbyPage() {
           case GameStatus.Waiting:
             return <WaitingLobby lobby={lobby} />;
           case GameStatus.Running:
-            return <Game lobby={lobby} />;
+            return (
+              <InviteDropZone lobby={lobby}>
+                <Game lobby={lobby} />
+              </InviteDropZone>
+            );
           case GameStatus.Finished:
             return <WinnerScreen lobby={lobby} />;
           default:
