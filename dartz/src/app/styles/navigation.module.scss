@@ -1,8 +1,10 @@
 .navigation
 {
     width:100%;
-    min-height:100vh;
     height: 100%;
+    overflow-x: hidden;
+    overflow-y: auto;
+    scrollbar-width: thin;
     background:var(--component-background);
     padding:20px;
 }
