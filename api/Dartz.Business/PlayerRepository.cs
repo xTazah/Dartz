@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -97,6 +97,14 @@ namespace Dartz.Business
                 existing.Bio = player.Bio;
             }
 
+            dataContext.SaveChanges();
+        }
+
+        public void UpdatePasswordHash(int playerId, string passwordHash)
+        {
+            var existing = dataContext.Players.FirstOrDefault(x => x.ID == playerId);
+            if (existing == null) return;
+            existing.PasswordHash = passwordHash;
             dataContext.SaveChanges();
         }
 

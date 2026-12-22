@@ -20,9 +20,15 @@ namespace Dartz_API.Controllers
         private readonly IPasswordService _passwordService;
         private readonly JwtTokenService _tokenService;
         private readonly TokenRevocationService _revocation;
+        private readonly IFriendsService _friendsService;
+        private readonly ServiceKeyValidator _serviceKey;
+        private readonly PasswordAttemptLimiter _attemptLimiter;
 
-        public PlayerController(ILogger<PlayerController> logger, IPlayerService playerService, IPasswordService passwordService, JwtTokenService tokenService, TokenRevocationService revocation)
+        public PlayerController(ILogger<PlayerController> logger, IPlayerService playerService, IPasswordService passwordService, JwtTokenService tokenService, TokenRevocationService revocation, IFriendsService friendsService, ServiceKeyValidator serviceKey, PasswordAttemptLimiter attemptLimiter)
         {
+            _friendsService = friendsService;
+            _serviceKey = serviceKey;
+            _attemptLimiter = attemptLimiter;
             _logger = logger;
             _playerService = playerService;
             _passwordService = passwordService;
@@ -208,6 +214,85 @@ namespace Dartz_API.Controllers
             return Ok(new FrontendUser { Id = user.ID, Initial = user.Initial, Username = user.Username, ProfilePicture=user.ProfilePicture, Bio=user.Bio, MemberSince=user.MemberSince, DartColor = dartColor, AllowNoAuth = settings?.AllowNoAuth ?? false, Token = token });
         }
 
+        /// <summary>
+        /// Changes the caller's password. On success every previously issued token
+        /// of this user is revoked and a fresh one is issued for this session.
+        /// </summary>
+        [HttpPut("password")]
+        [EnableRateLimiting(AuthConstants.AuthRateLimitPolicy)]
+        public ActionResult ChangePassword([FromBody] ChangePasswordDTO dto)
+        {
+            var callerId = User.GetPlayerId();
+            if (callerId == null) return Unauthorized();
+
+            var user = _playerService.GetPlayerById(callerId.Value);
+            if (user == null) return Unauthorized();
+
+            if (string.IsNullOrEmpty(dto.NewPassword) || dto.NewPassword.Length < AuthConstants.MinPasswordLength || dto.NewPassword.Length > 128)
+            {
+                return BadRequest($"New password must be between {AuthConstants.MinPasswordLength} and 128 characters");
+            }
+            if (string.IsNullOrEmpty(dto.CurrentPassword) || dto.CurrentPassword.Length > 128
+                || !_passwordService.Verify(dto.CurrentPassword, user.PasswordHash))
+            {
+                return BadRequest("Current password is incorrect");
+            }
+
+            _playerService.SetPassword(user.ID, dto.NewPassword);
+            _revocation.RevokeAllForUser(user.ID, DateTime.UtcNow);
+            var token = IssueAuthCookie(user.ID, user.Username);
+            return Ok(new { token });
+        }
+
+        /// <summary>
+        /// Game server only (X-Service-Key): may <c>callerUserId</c> add
+        /// <c>targetUserId</c> as a local player on their device? Allowed if the
+        /// target is a friend of the caller with AllowNoAuth enabled, or if the
+        /// supplied password is the target's password. Returns the target's public
+        /// profile so the game server never takes display data from a client.
+        /// Failed password attempts are limited per caller and per target.
+        /// </summary>
+        [HttpPost("local-player/verify")]
+        [AllowAnonymous] // auth is the service key, not a user JWT
+        public ActionResult VerifyLocalPlayer([FromBody] LocalPlayerVerifyDTO dto)
+        {
+            var fromGameServer = _serviceKey.IsValid(
+                Request.Headers[AuthConstants.ServiceKeyHeader].FirstOrDefault());
+            if (!fromGameServer) return Unauthorized();
+
+            if (dto.CallerUserId == dto.TargetUserId)
+                return BadRequest("You cannot add yourself as a local player");
+
+            var target = _playerService.GetPlayerById(dto.TargetUserId);
+            if (target == null) return BadRequest("Player not found");
+
+            var settings = _playerService.GetPlayerSettings(target.ID);
+            bool authorised = settings?.AllowNoAuth == true
+                && _friendsService.CheckFriendship(dto.CallerUserId, target.ID);
+
+            if (!authorised)
+            {
+                if (string.IsNullOrEmpty(dto.Password))
+                    return BadRequest("This player has to enter their password");
+                if (_attemptLimiter.IsBlocked(dto.CallerUserId, target.ID))
+                    return StatusCode(StatusCodes.Status429TooManyRequests, "Too many wrong passwords, try again later");
+                if (dto.Password.Length > 128 || !_passwordService.Verify(dto.Password, target.PasswordHash))
+                {
+                    _attemptLimiter.RecordFailure(dto.CallerUserId, target.ID);
+                    return BadRequest("Incorrect password");
+                }
+            }
+
+            return Ok(new
+            {
+                id = target.ID,
+                username = target.Username,
+                initial = target.Initial,
+                profilePicture = target.ProfilePicture,
+                dartColor = _playerService.GetDartColor(target.ID),
+            });
+        }
+
         [HttpPost("logout")]
         public ActionResult LogoutPlayer()
         {
@@ -320,6 +405,19 @@ namespace Dartz_API.Controllers
     {
         public int PlayerId { get; set; }
         public string DartColor { get; set; }
+    }
+
+    public class ChangePasswordDTO
+    {
+        public string? CurrentPassword { get; set; }
+        public string? NewPassword { get; set; }
+    }
+
+    public class LocalPlayerVerifyDTO
+    {
+        public int CallerUserId { get; set; }
+        public int TargetUserId { get; set; }
+        public string? Password { get; set; }
     }
 
     public class UserSettingsDTO

@@ -42,6 +42,7 @@ builder.Services.AddSingleton(jwtOptions);
 builder.Services.AddSingleton<JwtTokenService>();
 builder.Services.AddSingleton<ServiceKeyValidator>();
 builder.Services.AddSingleton<TokenRevocationService>();
+builder.Services.AddSingleton<PasswordAttemptLimiter>();
 
 // The service runs behind a reverse proxy (Render); honour X-Forwarded-For so
 // rate limiting partitions on the real client address rather than the proxy.
@@ -103,6 +104,20 @@ builder.Services
                 var revocation = context.HttpContext.RequestServices.GetRequiredService<TokenRevocationService>();
                 var jti = context.Principal?.FindFirst(System.IdentityModel.Tokens.Jwt.JwtRegisteredClaimNames.Jti)?.Value;
                 if (revocation.IsRevoked(jti))
+                {
+                    context.Fail("Token has been revoked");
+                    return Task.CompletedTask;
+                }
+
+                // Reject tokens issued before the user's last password change.
+                var userId = context.Principal?.GetPlayerId();
+                DateTime? issuedAt = context.SecurityToken switch
+                {
+                    Microsoft.IdentityModel.JsonWebTokens.JsonWebToken jwt when jwt.IssuedAt != DateTime.MinValue => jwt.IssuedAt,
+                    System.IdentityModel.Tokens.Jwt.JwtSecurityToken jst when jst.IssuedAt != DateTime.MinValue => jst.IssuedAt,
+                    _ => null,
+                };
+                if (revocation.IsRevokedForUser(userId, issuedAt))
                 {
                     context.Fail("Token has been revoked");
                 }

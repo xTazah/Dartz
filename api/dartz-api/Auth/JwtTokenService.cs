@@ -35,6 +35,8 @@ namespace Dartz_API.Auth
                 new Claim(JwtRegisteredClaimNames.Sub, playerId.ToString()),
                 // Unique token id so an individual token can be revoked on logout.
                 new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString("N")),
+                // Issue time, so all tokens issued before a password change can be revoked.
+                new Claim(JwtRegisteredClaimNames.Iat, DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString(), ClaimValueTypes.Integer64),
             };
 
             var token = new JwtSecurityToken(

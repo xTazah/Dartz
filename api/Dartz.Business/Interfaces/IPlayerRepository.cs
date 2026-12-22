@@ -1,4 +1,4 @@
-﻿
+
 
 using Dartz.Model;
 
@@ -8,6 +8,7 @@ namespace Dartz.Business.Interfaces
     {
         int AddPlayer(Player player);
         void UpdatePlayer(Player player);
+        void UpdatePasswordHash(int playerId, string passwordHash);
         Player GetPlayerByUsername(string username);
         Player GetPlayerById(int id);
         Player GetPlayerWithFriends(int id);

@@ -1,4 +1,4 @@
-﻿using Dartz.Model;
+using Dartz.Model;
 
 namespace Dartz.Service.Interfaces
 {
@@ -6,6 +6,8 @@ namespace Dartz.Service.Interfaces
     {
         int AddPlayer(Player player, string? dartColor = null);
         void UpdatePlayer(Player player);
+        /// <summary>Hashes and stores a new password for the player.</summary>
+        void SetPassword(int playerId, string newPassword);
         Player GetPlayerByUsername(string username);
         Player GetPlayerById(int id);
         Player GetPlayerWithFriends(int id);

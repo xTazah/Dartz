@@ -32,6 +32,27 @@ namespace Dartz_API.Auth
             return true;
         }
 
+        // userId -> unix seconds; tokens of that user issued before this are rejected.
+        private readonly ConcurrentDictionary<int, long> _userCutoffs = new();
+
+        /// <summary>
+        /// Revokes every token of a user issued before <paramref name="nowUtc"/>
+        /// (e.g. after a password change). A token issued in the same second or
+        /// later stays valid, so the caller can immediately issue a fresh one.
+        /// </summary>
+        public void RevokeAllForUser(int userId, DateTime nowUtc)
+        {
+            _userCutoffs[userId] = new DateTimeOffset(nowUtc).ToUnixTimeSeconds();
+        }
+
+        /// <param name="issuedAtUtc">The token's iat, or null if it has none (legacy tokens).</param>
+        public bool IsRevokedForUser(int? userId, DateTime? issuedAtUtc)
+        {
+            if (userId == null || !_userCutoffs.TryGetValue(userId.Value, out var cutoff)) return false;
+            if (issuedAtUtc == null) return true;
+            return new DateTimeOffset(DateTime.SpecifyKind(issuedAtUtc.Value, DateTimeKind.Utc)).ToUnixTimeSeconds() < cutoff;
+        }
+
         private void PruneIfDue()
         {
             var now = DateTime.UtcNow;
