@@ -17,6 +17,7 @@ import { getHubErrorMessage } from "@/app/utils/hubError";
 import WinnerScreen from "@/app/components/lobby/winnerScreen";
 import InviteDropZone from "@/app/components/DragDrop/inviteDropZone";
 import { useInviteFromUrl } from "@/app/components/DragDrop/useInviteFromUrl";
+import EmoteLayer from "@/app/components/lobby/emotes/EmoteLayer";
 
 /** `?mode=x01` means "X01 with the user's preferred starting score". */
 function resolveGameMode(paramMode: string | null): GameMode | undefined {
@@ -188,6 +189,8 @@ export default function LobbyPage() {
             return <p className="text-center text-[var(--font-color-muted)]">Connecting to lobby…</p>;
         }
       })()}
+
+      {lobby && <EmoteLayer lobby={lobby} />}
     </>
   );
 }

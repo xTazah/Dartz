@@ -23,6 +23,8 @@ export interface Preferences {
   /** Vibration feedback on devices that support it. */
   hapticsEnabled: boolean;
   showCheckoutHints: boolean;
+  /** Emote button and emote bubbles in lobbies. */
+  showEmotes: boolean;
   /** Defaults applied when the user creates a new lobby. */
   defaultMatchFormat: MatchFormatType;
   defaultLegs: number;
@@ -38,6 +40,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   callerEnabled: false,
   hapticsEnabled: true,
   showCheckoutHints: true,
+  showEmotes: true,
   defaultMatchFormat: "single",
   defaultLegs: 3,
   defaultSets: 1,

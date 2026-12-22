@@ -51,6 +51,10 @@ Test it live at [dartz.finn-koehler.com](https://dartz.finn-koehler.com).
   players can vote to skip their turn instead of waiting them out.
 - **Automatic cleanup** of fully-abandoned lobbies after an idle timeout.
 
+- **Emotes** — players and spectators react with animated, darts-flavoured
+  emotes that pop up for everyone in the lobby. Rate limited, and can be muted
+  in Settings.
+
 ### Friends and social
 
 - **Friend requests** with accept/decline from an in-app notifications
