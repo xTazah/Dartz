@@ -1,37 +1,41 @@
-'use client'
-import { useState, useEffect } from "react";
-import { SunIcon, MoonIcon } from "@heroicons/react/24/solid";
-import { Button, Tooltip } from "@nextui-org/react";
+"use client";
+
 import React from "react";
+import {
+  SunIcon,
+  MoonIcon,
+  ComputerDesktopIcon,
+} from "@heroicons/react/24/solid";
+import { usePreferences, ThemePreference } from "@/app/utils/preferencesStore";
 
-export default function ThemeSwitcher () {
-  const [darkMode, setDarkMode] = useState<boolean>();
+const ORDER: ThemePreference[] = ["system", "light", "dark"];
+const LABEL: Record<ThemePreference, string> = {
+  system: "System",
+  light: "Light",
+  dark: "Dark",
+};
 
-  const toggleDarkMode = () => setDarkMode(!darkMode);
+/**
+ * Quick theme toggle: cycles System -> Light -> Dark. The full control with
+ * explicit options lives on the settings page.
+ */
+export default function ThemeSwitcher({ className = "" }: { className?: string }) {
+  const theme = usePreferences((s) => s.theme);
+  const setPreference = usePreferences((s) => s.setPreference);
+
+  const next = ORDER[(ORDER.indexOf(theme) + 1) % ORDER.length];
+  const Icon =
+    theme === "light" ? SunIcon : theme === "dark" ? MoonIcon : ComputerDesktopIcon;
 
   return (
-    <Tooltip
-      showArrow={true}
-      placement="bottom-end"
-      content={
-        <div className="text-small">
-          Switch to {!darkMode ? "Dark" : "Light"} Mode
-        </div>
-      }
+    <button
+      type="button"
+      onClick={() => setPreference("theme", next)}
+      aria-label={`Theme: ${LABEL[theme]}. Switch to ${LABEL[next]}`}
+      title={`Theme: ${LABEL[theme]} (click for ${LABEL[next]})`}
+      className={`p-1 rounded hover:bg-[var(--component-background-hover)] transition-colors ${className}`}
     >
-      <Button
-        data-hover="true"
-        isIconOnly
-        onClick={toggleDarkMode}
-        color="secondary"
-        aria-label="Toggle theme"
-      >
-        {darkMode ? (
-          <SunIcon className="w-6 h-6" />
-        ) : (
-          <MoonIcon className="w-6 h-6" />
-        )}
-      </Button>
-    </Tooltip>
+      <Icon className="size-5" color="#6F7172" aria-hidden="true" />
+    </button>
   );
-};
+}

@@ -108,7 +108,7 @@
 
 .playerInitialWinner {
   background: var(--primary);
-  color: white;
+  color: var(--on-primary);
 }
 
 .playerInfo {
@@ -219,7 +219,7 @@
 }
 
 .turnRowBust {
-  color: #ef4444;
+  color: var(--danger);
   opacity: 0.7;
 }
 
@@ -269,12 +269,12 @@
 
 .dartChipDouble {
   background: rgba(76, 175, 80, 0.15);
-  color: #4caf50;
+  color: var(--primary);
 }
 
 .dartChipTriple {
   background: rgba(244, 67, 54, 0.15);
-  color: #f44336;
+  color: var(--danger);
 }
 
 .dartChipMiss {
@@ -286,7 +286,7 @@
 .bustTag {
   font-size: 0.65rem;
   font-weight: 600;
-  color: #ef4444;
+  color: var(--danger);
   background: rgba(239, 68, 68, 0.1);
   padding: 1px 5px;
   border-radius: 4px;

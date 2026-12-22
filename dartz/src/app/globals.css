@@ -2,7 +2,13 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ===== Theme tokens =====
+   Dark is the base palette. `html.light` (set by the theme applier / the inline
+   script in the root layout) overrides it. Components should always use these
+   variables instead of hard-coded colours so both themes keep working. */
 :root {
+  color-scheme: dark;
+
   --foreground-rgb: 255, 255, 255;
   --background-start-rgb: 0, 0, 0;
   --background-end-rgb: 0, 0, 0;
@@ -11,22 +17,91 @@
   --component-background-low-opacity: #222325eb;
   --component-background-hover: #343537;
   --component-outline: #4b4b4b;
+  --border-color: var(--component-outline);
   --background: #17181a;
 
   --font-color: #797a7c;
+  --font-color-muted: #8b8d90;
+  --font-muted: var(--font-color-muted);
 
   --primary: rgb(3, 176, 118);
+  --primary-rgb: 3, 176, 118;
+  --primary-hover: #02966a;
+  --success-hover: var(--primary-hover);
+  --on-primary: #ffffff;
   --secondary: #6f7172;
+  --danger: #f87171;
+  --warning: #f59e0b;
 
   --nextui-primary: 160 97% 35%;
   --nextui-default-100: 220 4% 14%;
   --nextui-foreground: 220 1% 48%;
 }
 
+:root.light {
+  color-scheme: light;
+
+  --foreground-rgb: 17, 24, 39;
+
+  --component-background: #ffffff;
+  --component-background-low-opacity: #ffffffeb;
+  --component-background-hover: #eceef1;
+  --component-outline: #cfd3d9;
+  --background: #f1f3f5;
+
+  --font-color: #374151;
+  --font-color-muted: #5f6877;
+
+  --primary: rgb(2, 132, 90);
+  --primary-rgb: 2, 132, 90;
+  --primary-hover: #016b49;
+  --secondary: #6b7280;
+  --danger: #dc2626;
+  --warning: #b45309;
+
+  --nextui-primary: 160 97% 27%;
+  --nextui-default-100: 220 14% 94%;
+  --nextui-foreground: 220 9% 26%;
+}
+
 body {
   min-height: 100vh;
   color: rgb(var(--foreground-rgb));
   background: var(--background);
+}
+
+/* Keyboard focus: always visible, never for plain mouse clicks. */
+:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Shared text input used by the login, friend list and settings forms. */
+.dz-input {
+  width: 100%;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--component-outline);
+  background: var(--component-background-hover);
+  color: rgb(var(--foreground-rgb));
+}
+.dz-input::placeholder {
+  color: var(--font-color-muted);
+}
+.dz-input:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
 }
 
 @layer utilities {

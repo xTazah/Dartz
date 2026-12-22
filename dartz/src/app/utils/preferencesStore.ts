@@ -1,0 +1,65 @@
+"use client";
+
+import { create } from "zustand";
+import { persist } from "zustand/middleware";
+
+// Per-device user preferences, persisted in localStorage.
+// Account-level settings (dart colour, allow-no-auth) live on the server instead.
+
+export type ThemePreference = "light" | "dark" | "system";
+export type InputModePreference = "dartboard" | "manual";
+export type MatchFormatType = "single" | "legs" | "sets";
+export type OutMode = "double" | "straight" | "master";
+export type X01Start = 301 | 501 | 701;
+
+export interface Preferences {
+  theme: ThemePreference;
+  /** Input mode the game screen opens with. */
+  inputMode: InputModePreference;
+  /** Short sound effects (dart hit, bust, leg won). */
+  soundEnabled: boolean;
+  /** Spoken score caller ("one hundred and eighty"). */
+  callerEnabled: boolean;
+  /** Vibration feedback on devices that support it. */
+  hapticsEnabled: boolean;
+  showCheckoutHints: boolean;
+  /** Defaults applied when the user creates a new lobby. */
+  defaultMatchFormat: MatchFormatType;
+  defaultLegs: number;
+  defaultSets: number;
+  defaultOutMode: OutMode;
+  defaultX01Start: X01Start;
+}
+
+export const DEFAULT_PREFERENCES: Preferences = {
+  theme: "system",
+  inputMode: "dartboard",
+  soundEnabled: true,
+  callerEnabled: false,
+  hapticsEnabled: true,
+  showCheckoutHints: true,
+  defaultMatchFormat: "single",
+  defaultLegs: 3,
+  defaultSets: 1,
+  defaultOutMode: "double",
+  defaultX01Start: 501,
+};
+
+interface PreferencesState extends Preferences {
+  setPreference: <K extends keyof Preferences>(key: K, value: Preferences[K]) => void;
+  resetPreferences: () => void;
+}
+
+export const usePreferences = create<PreferencesState>()(
+  persist(
+    (set) => ({
+      ...DEFAULT_PREFERENCES,
+      setPreference: (key, value) => set({ [key]: value } as Partial<PreferencesState>),
+      resetPreferences: () => set({ ...DEFAULT_PREFERENCES }),
+    }),
+    { name: "dartz-preferences", version: 1 }
+  )
+);
+
+/** Non-reactive read for code outside React (sound helpers, event handlers). */
+export const getPreferences = (): Preferences => usePreferences.getState();
