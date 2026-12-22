@@ -72,24 +72,20 @@ function ProtectedLayout({
       >
         Skip to content
       </a>
-      <div className="grid grid-cols-12 gap-7 relative min-h-screen">
-        <div
-          className={
-            collapsed
-              ? "hidden lg:block lg:col-span-1"
-              : "hidden lg:block lg:col-span-2"
-          }
-        >
+      {/* Desktop: both sidebars are sticky at viewport height and scroll on
+          their own, so only the middle column moves with the page. */}
+      <div
+        className={`grid grid-cols-1 gap-7 relative min-h-screen ${
+          collapsed
+            ? "lg:grid-cols-[auto_minmax(0,1fr)_minmax(13rem,0.22fr)]"
+            : "lg:grid-cols-[minmax(10rem,0.25fr)_minmax(0,1fr)_minmax(13rem,0.25fr)]"
+        }`}
+      >
+        <div className="hidden lg:block lg:sticky lg:top-0 lg:self-start lg:h-screen">
           <Navigation collapsed={collapsed} setCollapsed={setCollapsed} />
         </div>
 
-        <div
-          className={
-            collapsed
-              ? "pt-20 pb-24 p-8 lg:p-0 col-span-12 lg:col-span-9 relative "
-              : "pt-20 pb-24 p-8 lg:p-0 col-span-12 lg:col-span-8 relative"
-          }
-        >
+        <div className="min-w-0 pt-20 pb-24 p-8 lg:p-0 relative">
           <main id="main-content" tabIndex={-1} className={`${inter.className} mt-4 outline-none`}>
             {children}
           </main>
@@ -104,13 +100,13 @@ function ProtectedLayout({
           />
         )}
 
-        {/* Friend list: slide-over on mobile, static column on desktop */}
+        {/* Friend list: slide-over on mobile, sticky column on desktop */}
         <aside
           id={FRIEND_PANEL_ID}
           aria-label="Friends and notifications"
-          className={`fixed inset-y-0 right-0 z-50 w-[85vw] max-w-sm overflow-y-auto bg-[var(--component-background)] shadow-2xl transition-[transform,visibility] duration-200 ${
+          className={`fixed inset-y-0 right-0 z-50 w-[85vw] max-w-sm overflow-y-auto overflow-x-hidden bg-[var(--component-background)] shadow-2xl transition-[transform,visibility] duration-200 ${
             friendListOpen ? "translate-x-0 visible" : "translate-x-full invisible"
-          } lg:static lg:z-auto lg:w-auto lg:max-w-none lg:transform-none lg:visible lg:shadow-none lg:overflow-visible lg:col-span-2 lg:self-stretch`}
+          } lg:sticky lg:top-0 lg:bottom-auto lg:right-auto lg:self-start lg:h-screen lg:z-auto lg:w-auto lg:min-w-0 lg:max-w-none lg:transform-none lg:visible lg:shadow-none`}
         >
           <div className="lg:hidden flex items-center justify-between px-5 pt-4">
             <span className="font-semibold">Friends</span>

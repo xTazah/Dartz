@@ -219,10 +219,10 @@ export default function FriendList() {
 
   return (
     <div
-      className="w-full min-h-full lg:min-h-screen p-5 pt-3 lg:pt-5 bg-[var(--component-background)]"
+      className="w-full min-h-full p-5 pt-3 lg:pt-5 bg-[var(--component-background)]"
     >
       <div className={styles.userProfile}>
-        <div className="flex flex-row items-center gap-3">
+        <div className="flex flex-row items-center gap-3 min-w-0">
         <div className={`${styles.circle}`}>
         {user?.profilePicture ? (
           <img src={user.profilePicture} alt="" className={`${styles.friendListImage}`} />
@@ -364,7 +364,7 @@ export default function FriendList() {
             </PopoverContent>
           </Popover>
 
-          <div>{user?.username}</div>
+          <div className="truncate">{user?.username}</div>
         </div>
         <div className="flex items-center gap-1">
           <ThemeSwitcher />
