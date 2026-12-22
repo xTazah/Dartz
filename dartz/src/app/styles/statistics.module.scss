@@ -44,7 +44,7 @@
 .title {
   font-size: 1.25rem;
   font-weight: 700;
-  color: white;
+  color: rgb(var(--foreground-rgb));
   margin: 0;
   display: flex;
   align-items: center;
@@ -91,8 +91,8 @@
 }
 
 .ringCard:hover {
-  border-color: rgba(3, 176, 118, 0.35);
-  box-shadow: 0 0 20px rgba(3, 176, 118, 0.08);
+  border-color: rgba(var(--primary-rgb), 0.35);
+  box-shadow: 0 0 20px rgba(var(--primary-rgb), 0.08);
 }
 
 .ringWrapper {
@@ -110,7 +110,7 @@
   position: absolute;
   top: 0;
   left: 0;
-  filter: drop-shadow(0 0 8px rgba(3, 176, 118, 0.25));
+  filter: drop-shadow(0 0 8px rgba(var(--primary-rgb), 0.25));
 }
 
 .ringProgress {
@@ -151,7 +151,7 @@
 
 .ringWins { color: var(--primary); }
 .ringDivider { color: var(--font-color); }
-.ringLosses { color: #ef4444; }
+.ringLosses { color: var(--danger); }
 
 /* ========== Numbers Card ========== */
 .numbersCard {
@@ -167,7 +167,7 @@
 }
 
 .numbersCard:hover {
-  border-color: rgba(255, 255, 255, 0.12);
+  border-color: rgba(var(--foreground-rgb), 0.12);
   box-shadow: 0 4px 24px rgba(0, 0, 0, 0.2);
 }
 
@@ -189,7 +189,7 @@
 .numberValue {
   font-size: 1.3rem;
   font-weight: 700;
-  color: white;
+  color: rgb(var(--foreground-rgb));
   line-height: 1;
 }
 
@@ -217,7 +217,7 @@
 }
 
 .card:hover {
-  border-color: rgba(255, 255, 255, 0.12);
+  border-color: rgba(var(--foreground-rgb), 0.12);
   box-shadow: 0 4px 24px rgba(0, 0, 0, 0.2);
 }
 
@@ -245,7 +245,7 @@
 }
 
 .fullWidthCard:hover {
-  border-color: rgba(255, 255, 255, 0.12);
+  border-color: rgba(var(--foreground-rgb), 0.12);
   box-shadow: 0 4px 24px rgba(0, 0, 0, 0.2);
 }
 
@@ -276,39 +276,39 @@
 .scoreBarLabel {
   font-size: 0.85rem;
   font-weight: 600;
-  color: white;
+  color: rgb(var(--foreground-rgb));
   transition: color 0.2s ease;
 }
 
 .scoreBarLabelGlow {
   color: var(--primary);
-  text-shadow: 0 0 6px rgba(3, 176, 118, 0.4);
+  text-shadow: 0 0 6px rgba(var(--primary-rgb), 0.4);
 }
 
 .scoreBarValue {
   font-size: 0.9rem;
   font-weight: 700;
-  color: white;
+  color: rgb(var(--foreground-rgb));
 }
 
 .scoreBarTrack {
   height: 8px;
-  background: rgba(255, 255, 255, 0.06);
+  background: rgba(var(--foreground-rgb), 0.06);
   border-radius: 4px;
   overflow: hidden;
 }
 
 .scoreBarFill {
   height: 100%;
-  background: rgba(255, 255, 255, 0.15);
+  background: rgba(var(--foreground-rgb), 0.15);
   border-radius: 4px;
   transition: width 0.8s cubic-bezier(0.22, 1, 0.36, 1);
   min-width: 6px;
 }
 
 .scoreBarFillGlow {
-  background: linear-gradient(90deg, var(--primary) 0%, rgba(3, 176, 118, 0.7) 100%);
-  box-shadow: 0 0 10px rgba(3, 176, 118, 0.35);
+  background: linear-gradient(90deg, var(--primary) 0%, rgba(var(--primary-rgb), 0.7) 100%);
+  box-shadow: 0 0 10px rgba(var(--primary-rgb), 0.35);
 }
 
 /* ========== Records ========== */
@@ -322,7 +322,7 @@
 }
 
 .recordRow:hover {
-  background: rgba(255, 255, 255, 0.02);
+  background: rgba(var(--foreground-rgb), 0.02);
 }
 
 .recordRow + .recordRow {
@@ -365,7 +365,7 @@
 .recordValue {
   font-size: 1rem;
   font-weight: 700;
-  color: white;
+  color: rgb(var(--foreground-rgb));
 }
 
 /* ========== Mini Grid ========== */
@@ -388,7 +388,7 @@
 }
 
 .miniStat:hover {
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(var(--foreground-rgb), 0.08);
   transform: translateY(-1px);
 }
 
@@ -404,7 +404,7 @@
 .miniValue {
   font-size: 1rem;
   font-weight: 700;
-  color: white;
+  color: rgb(var(--foreground-rgb));
 }
 
 /* ========== Activity Heatmap ========== */
@@ -429,15 +429,15 @@
 }
 
 .heatmapContainer :global(.heatmap-l1) {
-  fill: rgba(3, 176, 118, 0.3);
+  fill: rgba(var(--primary-rgb), 0.3);
 }
 
 .heatmapContainer :global(.heatmap-l2) {
-  fill: rgba(3, 176, 118, 0.5);
+  fill: rgba(var(--primary-rgb), 0.5);
 }
 
 .heatmapContainer :global(.heatmap-l3) {
-  fill: rgba(3, 176, 118, 0.75);
+  fill: rgba(var(--primary-rgb), 0.75);
 }
 
 .heatmapContainer :global(.heatmap-l4) {
@@ -452,6 +452,15 @@
 .heatmapContainer :global(.react-calendar-heatmap rect) {
   rx: 3;
   transition: opacity 0.15s ease;
+}
+
+/* react-tooltip renders inline, so it can follow the theme tokens. */
+.heatmapContainer :global(.react-tooltip) {
+  background: var(--component-background-hover);
+  color: rgb(var(--foreground-rgb));
+  border: 1px solid var(--component-outline);
+  font-size: 0.75rem;
+  z-index: 10;
 }
 
 /* ========== Empty State ========== */
@@ -477,7 +486,7 @@
 .emptyTitle {
   font-size: 1.15rem;
   font-weight: 600;
-  color: white;
+  color: rgb(var(--foreground-rgb));
 }
 
 .emptySubtitle {
@@ -536,7 +545,7 @@
 }
 
 .statCard:hover {
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(var(--foreground-rgb), 0.08);
   transform: translateY(-1px);
 }
 
@@ -551,7 +560,7 @@
 .statValueSmall {
   font-size: 1.2rem;
   font-weight: 700;
-  color: white;
+  color: rgb(var(--foreground-rgb));
 }
 
 /* ========== Responsive ========== */
