@@ -41,10 +41,15 @@ export function SettingsDropdown() {
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <button className="p-1 rounded hover:bg-[var(--component-background-hover)] transition-colors">
+        <button
+          type="button"
+          aria-label="Account menu"
+          className="p-1 rounded hover:bg-[var(--component-background-hover)] transition-colors"
+        >
           <Cog6ToothIcon
             className={`size-5 ${iconStyles.icon}`}
             color="#6F7172"
+            aria-hidden="true"
           />
         </button>
       </PopoverTrigger>
@@ -60,28 +65,31 @@ export function SettingsDropdown() {
           </h4>
           
           <button
+            type="button"
             onClick={() => handleNavigation("/profile")}
             className="flex items-center gap-3 w-full px-2 py-2 rounded-md text-sm text-[var(--font-color)] hover:bg-[var(--component-background-hover)] transition-colors text-left"
           >
-            <UserIcon className="size-4" color="#6F7172" />
+            <UserIcon className="size-4" color="#6F7172" aria-hidden="true" />
             Profile
           </button>
           
           <button
+            type="button"
             onClick={() => handleNavigation("/settings")}
             className="flex items-center gap-3 w-full px-2 py-2 rounded-md text-sm text-[var(--font-color)] hover:bg-[var(--component-background-hover)] transition-colors text-left"
           >
-            <Cog6ToothIcon className="size-4" color="#6F7172" />
+            <Cog6ToothIcon className="size-4" color="#6F7172" aria-hidden="true" />
             Settings
           </button>
           
           <div className="h-px bg-[var(--component-background-hover)] my-1" />
           
           <button
+            type="button"
             onClick={handleLogout}
-            className="flex items-center gap-3 w-full px-2 py-2 rounded-md text-sm text-red-400 hover:bg-[var(--component-background-hover)] transition-colors text-left"
+            className="flex items-center gap-3 w-full px-2 py-2 rounded-md text-sm text-[var(--danger)] hover:bg-[var(--component-background-hover)] transition-colors text-left"
           >
-            <ArrowLeftEndOnRectangleIcon className="size-4" />
+            <ArrowLeftEndOnRectangleIcon className="size-4" aria-hidden="true" />
             Log out
           </button>
         </div>

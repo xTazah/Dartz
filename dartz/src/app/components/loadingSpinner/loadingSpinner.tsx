@@ -8,7 +8,7 @@ export const LoadingSpinner = ({
 }) => {
   return (
     <>
-      <Spinner color="success" label={label} />
+      <Spinner color="success" label={label} aria-label={label} />
     </>
   );
 };

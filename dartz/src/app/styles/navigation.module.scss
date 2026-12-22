@@ -22,6 +22,7 @@
     gap:10px;
     margin-top:20px;
     font-weight: bold;
+    text-align:left;
     transition:0.3s;
 
     &:hover{
@@ -32,26 +33,47 @@
 
 .phoneNavigationButton
 {
-    aspect-ratio: 1 / 1;
-    width:55px;
-    padding:10px;
-    border-radius: 15px;
+    width:100%;
+    padding:6px 2px;
+    border-radius: 12px;
     display:flex;
+    flex-direction: column;
     justify-content: center;
     align-items: center;
-    gap:10px;
-    font-weight: bold;
+    gap:2px;
+    font-size: 0.68rem;
+    font-weight: 600;
+    line-height: 1.1;
     transition:0.3s;
 
     &:hover{
         background-color:var(--component-background-hover);
     }
+}
 
+.phoneNavList
+{
+    display:flex;
+    gap:4px;
+    margin:0;
+    padding:0;
+    list-style:none;
+}
+
+.phoneTopButton
+{
+    padding:6px;
+    border-radius: 10px;
+
+    &:hover{
+        background-color:var(--component-background-hover);
+    }
 }
 
 .selected{
     background-color: var(--primary) !important;
     box-shadow: 0px 0px 10px var(--primary);
+    color: var(--on-primary);
 
     svg{
         fill:white ;

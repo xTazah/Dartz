@@ -4,25 +4,74 @@ import { Inter } from "next/font/google";
 import "../../globals.css";
 import Navigation from "../../components/navigation/navigation";
 import FriendList from "../../components/friendList/friendList";
-import BackNavigation from "../../components/backNavigation/backNavigation";
 import { withAuth } from "@/app/components/withAuth";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
 import { DndContext } from "@dnd-kit/core";
+import { XMarkIcon } from "@heroicons/react/24/solid";
 import PhoneNavigation from "@/app/components/navigation/phoneNavigation";
 
 const inter = Inter({ subsets: ["latin"] });
+
+const FRIEND_PANEL_ID = "friend-panel";
 
 function ProtectedLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const pathname = usePathname();
   const [collapsed, setCollapsed] = useState(false);
 
-  const [friendListCollapsed, setFriendListCollapsed] = useState(false);
+  // Mobile only: whether the friend list slide-over is open.
+  const [friendListOpen, setFriendListOpen] = useState(false);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const returnFocusRef = useRef<HTMLElement | null>(null);
+
+  const openFriendList = () => {
+    returnFocusRef.current = document.activeElement as HTMLElement | null;
+    setFriendListOpen(true);
+  };
+  const closeFriendList = () => {
+    setFriendListOpen(false);
+    returnFocusRef.current?.focus();
+    returnFocusRef.current = null;
+  };
+
+  // Close when the user navigates somewhere.
+  useEffect(() => {
+    setFriendListOpen(false);
+  }, [pathname]);
+
+  // While open: Escape closes, the page behind does not scroll, focus moves in.
+  useEffect(() => {
+    if (!friendListOpen) return;
+    closeButtonRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") closeFriendList();
+    };
+    const onResize = () => {
+      if (window.innerWidth >= 1024) setFriendListOpen(false);
+    };
+    document.addEventListener("keydown", onKey);
+    window.addEventListener("resize", onResize);
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      window.removeEventListener("resize", onResize);
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [friendListOpen]);
 
   return (
     <DndContext>
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-3 focus:py-2 focus:rounded-md focus:bg-[var(--primary)] focus:text-white"
+      >
+        Skip to content
+      </a>
       <div className="grid grid-cols-12 gap-7 relative min-h-screen">
         <div
           className={
@@ -37,20 +86,54 @@ function ProtectedLayout({
         <div
           className={
             collapsed
-              ? "pt-20 pb-20 p-8 lg:p-0 col-span-12 lg:col-span-9 relative "
-              : "pt-20 pb-20 p-8 lg:p-0 col-span-12 lg:col-span-8 relative"
+              ? "pt-20 pb-24 p-8 lg:p-0 col-span-12 lg:col-span-9 relative "
+              : "pt-20 pb-24 p-8 lg:p-0 col-span-12 lg:col-span-8 relative"
           }
         >
-          {/* <div className="top-0 z-10">
-            <BackNavigation />
-          </div> */}
-          <main className={`${inter.className} mt-4`}>{children}</main>
+          <main id="main-content" tabIndex={-1} className={`${inter.className} mt-4 outline-none`}>
+            {children}
+          </main>
         </div>
 
-        <div className={`${friendListCollapsed? "block" :"hidden"} lg:block fixed top-0 w-full col-span-12 lg:static lg:col-span-2 lg:self-stretch`}>
+        {/* Backdrop (mobile only) */}
+        {friendListOpen && (
+          <div
+            className="lg:hidden fixed inset-0 z-40 bg-black/50 backdrop-blur-[2px]"
+            onClick={closeFriendList}
+            aria-hidden="true"
+          />
+        )}
+
+        {/* Friend list: slide-over on mobile, static column on desktop */}
+        <aside
+          id={FRIEND_PANEL_ID}
+          aria-label="Friends and notifications"
+          className={`fixed inset-y-0 right-0 z-50 w-[85vw] max-w-sm overflow-y-auto bg-[var(--component-background)] shadow-2xl transition-[transform,visibility] duration-200 ${
+            friendListOpen ? "translate-x-0 visible" : "translate-x-full invisible"
+          } lg:static lg:z-auto lg:w-auto lg:max-w-none lg:transform-none lg:visible lg:shadow-none lg:overflow-visible lg:col-span-2 lg:self-stretch`}
+        >
+          <div className="lg:hidden flex items-center justify-between px-5 pt-4">
+            <span className="font-semibold">Friends</span>
+            <button
+              ref={closeButtonRef}
+              type="button"
+              onClick={closeFriendList}
+              aria-label="Close friends panel"
+              className="p-2 rounded-md hover:bg-[var(--component-background-hover)] transition-colors"
+            >
+              <XMarkIcon className="size-6" aria-hidden="true" />
+            </button>
+          </div>
           <FriendList />
-        </div>
-        <PhoneNavigation friendListCollapsed={friendListCollapsed} setFriendListCollapsed={setFriendListCollapsed} />
+        </aside>
+
+        <PhoneNavigation
+          friendListOpen={friendListOpen}
+          onToggleFriendList={() =>
+            friendListOpen ? closeFriendList() : openFriendList()
+          }
+          friendListId={FRIEND_PANEL_ID}
+        />
       </div>
     </DndContext>
   );
