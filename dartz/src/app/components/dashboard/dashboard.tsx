@@ -6,9 +6,9 @@ import styles from "../../styles/dashboard.module.scss";
 import HistoryList from "../matchHistory/historyList";
 import Image from "next/image";
 import Statistics from "../statistics/statistics";
-import ThemeSwitcher from "../themeSwitcher/themeSwitcher";
-import { GAME_MODES } from "@/app/utils/constants";
-import { Lobby, Player, GameMode, DragDataType, PlayerStatsResponse } from "@/app/utils/types";
+import { MODE_FAMILIES } from "@/app/utils/constants";
+import type { ModeFamily } from "@/app/utils/constants";
+import { PlayerStatsResponse } from "@/app/utils/types";
 import MatchService from "@/app/services/backend/matchService";
 import { UserContext } from "../userProvider/userProvider";
 import { Button } from "@nextui-org/button";
@@ -19,7 +19,6 @@ import {
 import { Tooltip } from "@nextui-org/react";
 import LobbyHandler from "@/app/handlers/lobbyHandler";
 import { toast } from "sonner";
-import DropZone from "../DragDrop/dropzone";
 
 export default function Dashboard() {
   const router = useRouter();
@@ -40,21 +39,35 @@ export default function Dashboard() {
       .catch((err) => console.error("Dashboard stats error:", err));
   }, [user?.id]);
 
-  const navigateToLobby = (gameMode: GameMode) => {
-    console.log("navigate to lobby clicked");
-    router.push(`/lobby?mode=${gameMode.key}`);
+  const navigateToLobby = (family: ModeFamily) => {
+    router.push(`/lobby?mode=${family.id}`);
+  };
+
+  // Codes are generated as upper-case letters and digits (see IdGenerator), so
+  // whitespace is never part of a code and case can safely be normalised.
+  const normalizeCode = (raw: string) => raw.replace(/\s+/g, "").toUpperCase();
+
+  const pasteCode = async () => {
+    try {
+      setLobbyKey(normalizeCode(await navigator.clipboard.readText()));
+    } catch {
+      toast.error("Could not read the clipboard. Paste the code manually.");
+    }
   };
 
   const handleLobbyJoin = async () => {
+    const code = normalizeCode(lobbyKey);
+    if (code === "" || isLobbyLoading) return;
+    setLobbyKey(code);
     setIsLobbyLoading(true);
-    if (lobbyKey != "") {
-      const lobby = await LobbyHandler.getLobbyExists(lobbyKey);
-      if (!lobby) {
+    try {
+      const exists = await LobbyHandler.getLobbyExists(code);
+      if (!exists) {
         toast(
           <>
             <ExclamationTriangleIcon className="size-6" />
             <div>
-              Lobby with code <span className="font-bold"> {lobbyKey} </span>{" "}
+              Lobby with code <span className="font-bold"> {code} </span>{" "}
               does not exist.
             </div>
           </>,
@@ -62,15 +75,19 @@ export default function Dashboard() {
             duration: 5000,
           }
         );
-        setIsLobbyLoading(false);
-      } else router.push(`/lobby?id=${lobbyKey}`);
+      } else {
+        router.push(`/lobby?id=${encodeURIComponent(code)}`);
+      }
+    } catch {
+      toast.error("Could not check the lobby code. Please try again.");
+    } finally {
+      setIsLobbyLoading(false);
     }
-    setIsLobbyLoading(false);
   };
 
   return (
     <div
-      className={styles.dashboard + " grid grid-cols-1 lg:grid-cols-3 gap-8"}
+      className={styles.dashboard + " grid grid-cols-2 lg:grid-cols-3 gap-8 [&>*]:min-w-0"}
     >
       <div
         className={
@@ -92,40 +109,50 @@ export default function Dashboard() {
             <span className="font-bold"> custom lobby code </span>to join a
             lobby
           </p>
-          <div className="relative">
-            <input
-              type="text"
-              value={lobbyKey}
-              onChange={(e) => {
-                setLobbyKey(e.target.value);
-              }}
-              placeholder="Code"
-              className="focus:outline font-bold outline-[var(--component-outline)] w-full p-2 rounded bg-[var(--component-background-hover)] text-[var(--font-color)] pr-10"
-            />
-            <Tooltip
-              closeDelay={0}
-              showArrow
-              className="text-black"
-              content="Paste"
-            >
-              <ClipboardDocumentIcon
-                className="absolute top-1/2 right-3 -translate-y-1/2 h-5 w-5 cursor-pointer text-[var(--secondary)] hover:text-[var(--primary)]"
-                onClick={async () => {
-                  const clipboardText = await navigator.clipboard.readText();
-                  setLobbyKey(clipboardText);
-                }}
-              />
-            </Tooltip>
-          </div>
-          <Button
-            className="mt-4 w-full bg-[var(--primary)]"
-            onPress={handleLobbyJoin}
-            disabled={lobbyKey === ""}
-            isLoading={isLobbyLoading}
-            color="primary"
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              handleLobbyJoin();
+            }}
           >
-            Join Lobby
-          </Button>
+            <div className="relative">
+              <input
+                type="text"
+                value={lobbyKey}
+                onChange={(e) => setLobbyKey(normalizeCode(e.target.value))}
+                placeholder="Code"
+                aria-label="Lobby code"
+                autoComplete="off"
+                autoCapitalize="characters"
+                spellCheck={false}
+                className="focus:outline font-bold outline-[var(--component-outline)] w-full p-2 min-h-[44px] rounded bg-[var(--component-background-hover)] text-[var(--font-color)] pr-12"
+              />
+              <Tooltip
+                closeDelay={0}
+                showArrow
+                className="text-black"
+                content="Paste"
+              >
+                <button
+                  type="button"
+                  aria-label="Paste"
+                  onClick={pasteCode}
+                  className="absolute top-1/2 right-1 -translate-y-1/2 flex items-center justify-center h-10 w-10 rounded text-[var(--secondary)] hover:text-[var(--primary)]"
+                >
+                  <ClipboardDocumentIcon aria-hidden="true" className="h-5 w-5" />
+                </button>
+              </Tooltip>
+            </div>
+            <Button
+              type="submit"
+              className="mt-4 w-full min-h-[44px] bg-[var(--primary)]"
+              isDisabled={lobbyKey === ""}
+              isLoading={isLobbyLoading}
+              color="primary"
+            >
+              Join Lobby
+            </Button>
+          </form>
         </div>
       </div>
       <div
@@ -149,15 +176,18 @@ export default function Dashboard() {
         Your Statistics
       </div>
       <div className={"col-span-2 grid grid-cols-3 gap-3 md:gap-4 lg:gap-8"}>
-        {GAME_MODES.map((gameMode) => (
-          <div
-            key={gameMode.key}
+        {MODE_FAMILIES.map((family) => (
+          <button
+            type="button"
+            key={family.id}
+            aria-label={`Create ${family.name} lobby`}
+            title={family.description}
             className={`${styles.tile} ${styles.modes} flex justify-center items-center flex-col`}
-            onClick={() => navigateToLobby(gameMode)}
+            onClick={() => navigateToLobby(family)}
           >
-            <gameMode.Icon className="modeIcons" color="#6F7172" />
-            <span className="text-center text-sm lg:text-md">{gameMode.name}</span>
-          </div>
+            <family.Icon aria-hidden="true" className="modeIcons" color="#6F7172" />
+            <span className="text-center text-sm lg:text-md">{family.name}</span>
+          </button>
         ))}
       </div>
       <div className={"block lg:hidden col-span-1 " + styles.title}>

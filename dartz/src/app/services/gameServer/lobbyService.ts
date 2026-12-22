@@ -54,6 +54,46 @@ export async function changeSetsAndLegs(
   await conn.invoke("ChangeSetsAndLegs", lobbyId, sets, legs);
 }
 
+export async function changeOutMode(
+  lobbyId: string,
+  outMode: string
+): Promise<void> {
+  const conn = await ensureConnected();
+  await conn.invoke("ChangeOutMode", lobbyId, outMode);
+}
+
+/** Adds a local player (password null = no-auth friend). Returns the updated server lobby. */
+export async function addLocalPlayer(
+  lobbyId: string,
+  targetUserId: number,
+  password: string | null
+): Promise<any> {
+  const conn = await ensureConnected();
+  return conn.invoke("AddLocalPlayer", lobbyId, targetUserId, password);
+}
+
+export async function removeLocalPlayer(
+  lobbyId: string,
+  targetUserId: number
+): Promise<void> {
+  const conn = await ensureConnected();
+  await conn.invoke("RemoveLocalPlayer", lobbyId, targetUserId);
+}
+
+export interface LegWonEvent {
+  winnerUserId: number;
+  winnerUsername: string;
+  setWon: boolean;
+  /** Points of the finishing turn; null in sequence modes. */
+  checkoutScore: number | null;
+}
+
+export function listenToLegWon(onLegWon: (event: LegWonEvent) => void): () => void {
+  const conn = getConnection();
+  conn.on("LegWon", onLegWon);
+  return () => conn.off("LegWon", onLegWon);
+}
+
 export async function startGame(lobbyId: string): Promise<void> {
   const conn = await ensureConnected();
   await conn.invoke("StartGame", lobbyId);

@@ -1,185 +1,140 @@
-import { Lobby, Player } from "@/app/utils/types";
-import React, { useContext, useEffect, useState } from "react";
-import dartboardStyles from "@/app/styles/dartboard.module.scss";
-import {
-  calculate100Plus,
-  calculateAverage,
-  calculateHighestScore,
-  calculateLastScore,
-} from "@/app/handlers/statisticsHandler";
-import { Button } from "@nextui-org/react";
-import LobbyHandler from "@/app/handlers/lobbyHandler";
+"use client";
+
+import React, { useContext, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { TrophyIcon, ArrowLeftIcon, ArrowPathIcon, SignalSlashIcon, UserIcon } from "@heroicons/react/24/solid";
+import { Lobby, Player } from "@/app/utils/types";
+import LobbyHandler from "@/app/handlers/lobbyHandler";
+import { calculate100Plus, calculateAverage, calculateHighestScore } from "@/app/handlers/statisticsHandler";
+import { describeFormat, getMatchFormat } from "@/app/gameLogic/matchFormat";
+import { isSequenceMode } from "@/app/gameLogic/sequenceLogic";
+import { playSound, speak } from "@/app/utils/feedback";
+import styles from "@/app/styles/game.module.scss";
 import { UserContext } from "../userProvider/userProvider";
 
-interface WinnerScreenProps {
-  lobby: Lobby;
-  setLobby: (updatedLobby: Lobby) => void;
+/**
+ * The match winner: the server's winnerUserId, otherwise whoever reached the
+ * target sets / legs. Never guessed from usernames or a zero score (sequence
+ * modes keep a target, not a score, in player.score).
+ */
+export function findMatchWinner(lobby: Lobby): Player | undefined {
+  if (lobby.winnerUserId != null) {
+    const byId = lobby.players.find((p) => p.user?.id === lobby.winnerUserId);
+    if (byId) return byId;
+  }
+  const format = getMatchFormat(lobby);
+  if (format.type === "sets") return lobby.players.find((p) => p.sets >= format.sets);
+  return lobby.players.find((p) => p.legs >= format.legs);
 }
 
-export default function WinnerScreen({ lobby, setLobby }: WinnerScreenProps) {
-  const [isFinished, setisFinished] = useState(false);
-  const [winner, setWinner] = useState<Player | undefined>(undefined);
+export default function WinnerScreen({ lobby }: { lobby: Lobby }) {
   const router = useRouter();
-  const context = useContext(UserContext);
-  const currentUser = context?.user;
-  
-  const handlePlayAgain = () => {
-    LobbyHandler.startGame(lobby.id);
-  };
+  const meId = useContext(UserContext)?.user?.id;
+  const winner = useMemo(() => findMatchWinner(lobby), [lobby]);
+  const winnerId = winner?.user?.id;
+  const isMeWinner = winnerId != null && winnerId === meId;
+  const isOwner = meId != null && meId === lobby.owner?.id;
+  const sequence = isSequenceMode(lobby.gameMode.key);
+  const showSets = getMatchFormat(lobby).type === "sets";
 
+  const winnerName = winner?.user?.username;
   useEffect(() => {
-    console.log("checking wins");
-    if (lobby.sets != 0) {
-      let win = lobby.players.find((x) => x.sets == lobby.sets);
-      if (win != undefined) {
-        setWinner(win);
-        setisFinished(true);
-      }
-    } else if (lobby.legs != 0) {
-      let win = lobby.players.find((x) => x.legs == lobby.legs);
-      if (win != undefined) {
-        setWinner(win);
-        setisFinished(true);
-      }
-    }
-  }, [lobby.sets, lobby.legs, lobby.players]);
-
-  const winnerName = winner?.user?.username ?? lobby.players.find((x) => x.score == 0)?.user?.username ?? "Unknown";
-  const isCurrentUserWinner = winner?.user?.id === currentUser?.id || 
-    lobby.players.find((x) => x.score == 0)?.user?.id === currentUser?.id;
+    playSound("legWon");
+    if (winnerName) speak(`Game shot, and the match, ${winnerName}`);
+  }, [winnerName]);
 
   return (
-    <div className={dartboardStyles.winnerContainer}>
-      {/* Winner announcement */}
-      <div className={dartboardStyles.winnerHeader}>
-        <div className={dartboardStyles.trophyIcon}>
-          <TrophyIcon className="w-16 h-16" />
+    <div className={styles.winner}>
+      <header className={styles.winnerHeader}>
+        <div className={styles.trophy} aria-hidden="true">
+          <TrophyIcon className="w-14 h-14" />
         </div>
-        <h1 className={dartboardStyles.winnerTitle}>
-          {isFinished ? "Game Over!" : "Leg Complete!"}
-        </h1>
-        <p className={dartboardStyles.winnerName}>
-          🎯 {isCurrentUserWinner ? "YOU" : winnerName} {isFinished ? (isCurrentUserWinner ? "win the match!" : "wins the match!") : (isCurrentUserWinner ? "win the leg!" : "wins the leg!")}
+        <h1 className={styles.winnerTitle}>Game over</h1>
+        <p className={styles.winnerName}>
+          {winner ? (isMeWinner ? "You win the match!" : `${winnerName} wins the match!`) : "Match finished"}
         </p>
-        {lobby.sets > 0 && (
-          <p className={dartboardStyles.matchInfo}>
-            First to {lobby.sets} sets • Best of {lobby.legs} legs
-          </p>
-        )}
-        {lobby.sets === 0 && lobby.legs > 0 && (
-          <p className={dartboardStyles.matchInfo}>
-            First to {lobby.legs} legs
-          </p>
-        )}
-      </div>
+        <p className={styles.winnerMeta}>
+          {lobby.gameMode.name} · {describeFormat(lobby)}
+        </p>
+      </header>
 
-      {/* Player stats cards */}
-      <div className={dartboardStyles.winnerStatsGrid}>
-        {lobby.players?.map((player) => {
-          const isWinner = player.user?.username === winnerName;
-          const isCurrentUser = player.user?.id === currentUser?.id;
+      <ul className={styles.winnerGrid}>
+        {lobby.players.map((player) => {
+          const isWinner = player.user?.id === winnerId;
+          const isMe = player.user?.id === meId;
+          const throws = player.throws ?? [];
           return (
-            <div 
-              key={player.user?.id} 
-              className={`${dartboardStyles.winnerPlayerCard} ${isWinner ? dartboardStyles.winnerHighlight : ""} ${isCurrentUser ? dartboardStyles.currentUserCard : ""}`}
+            <li
+              key={player.user?.id}
+              className={`${styles.winnerCard} ${isWinner ? styles.winnerCardWinner : ""}`}
             >
-              {isWinner && (
-                <div className={dartboardStyles.winnerBadge}>
-                  <TrophyIcon className="w-4 h-4" />
-                  Winner
-                </div>
-              )}
-              {isCurrentUser && (
-                <div className={dartboardStyles.youBadge}>
-                  <UserIcon className="w-3 h-3" />
-                  You
-                </div>
-              )}
-              {!player.connected && (
-                <div className={dartboardStyles.disconnectedOverlay}>
-                  <SignalSlashIcon className="w-8 h-8 mb-2" />
-                  <span>Disconnected</span>
-                </div>
-              )}
-              <h2 className={dartboardStyles.winnerPlayerName}>
-                {player.user?.username}
-              </h2>
-              
-              {/* Score display */}
-              <div className={dartboardStyles.winnerScoreRow}>
-                <div className={dartboardStyles.winnerScoreItem}>
-                  <span className={dartboardStyles.winnerScoreValue}>{player.sets}</span>
-                  <span className={dartboardStyles.winnerScoreLabel}>Sets</span>
-                </div>
-                <div className={dartboardStyles.winnerScoreDivider} />
-                <div className={dartboardStyles.winnerScoreItem}>
-                  <span className={dartboardStyles.winnerScoreValue}>{player.legs}</span>
-                  <span className={dartboardStyles.winnerScoreLabel}>Legs</span>
-                </div>
+              <div className={styles.badgeRow}>
+                {isWinner && (
+                  <span className={`${styles.badge} ${styles.badgeWinner}`}>
+                    <TrophyIcon className="w-3 h-3" aria-hidden="true" /> Winner
+                  </span>
+                )}
+                {isMe && (
+                  <span className={`${styles.badge} ${styles.badgeYou}`}>
+                    <UserIcon className="w-3 h-3" aria-hidden="true" /> You
+                  </span>
+                )}
+                {!player.connected && (
+                  <span className={`${styles.badge} ${styles.badgeOffline}`}>
+                    <SignalSlashIcon className="w-3 h-3" aria-hidden="true" /> Disconnected
+                  </span>
+                )}
               </div>
-
-              {/* Stats */}
-              {player.throws != undefined && player.throws.length > 0 && (
-                <div className={dartboardStyles.winnerStatsSection}>
-                  <div className={dartboardStyles.winnerStatRow}>
-                    <span>Average</span>
-                    <span className={dartboardStyles.winnerStatValue}>
-                      {calculateAverage(player.throws)}
-                    </span>
+              <h2 className={styles.winnerCardName}>{player.user?.username}</h2>
+              <dl className={styles.statGrid}>
+                {showSets && (
+                  <div>
+                    <dt>Sets</dt>
+                    <dd>{player.sets}</dd>
                   </div>
-                  <div className={dartboardStyles.winnerStatRow}>
-                    <span>100+ Scores</span>
-                    <span className={dartboardStyles.winnerStatValue}>
-                      {calculate100Plus(player.throws)}
-                    </span>
-                  </div>
-                  <div className={dartboardStyles.winnerStatRow}>
-                    <span>Highest Score</span>
-                    <span className={dartboardStyles.winnerStatValue}>
-                      {calculateHighestScore(player.throws)}
-                    </span>
-                  </div>
+                )}
+                <div>
+                  <dt>Legs</dt>
+                  <dd>{player.legs}</dd>
                 </div>
-              )}
-            </div>
+                <div>
+                  <dt>Turns</dt>
+                  <dd>{throws.length}</dd>
+                </div>
+                {!sequence && throws.length > 0 && (
+                  <>
+                    <div>
+                      <dt>Average</dt>
+                      <dd>{calculateAverage(throws)}</dd>
+                    </div>
+                    <div>
+                      <dt>100+</dt>
+                      <dd>{calculate100Plus(throws)}</dd>
+                    </div>
+                    <div>
+                      <dt>Best turn</dt>
+                      <dd>{calculateHighestScore(throws)}</dd>
+                    </div>
+                  </>
+                )}
+              </dl>
+            </li>
           );
         })}
-      </div>
+      </ul>
 
-      {/* Action buttons */}
-      <div className={dartboardStyles.winnerActions}>
-        <Button
-          className={dartboardStyles.winnerButtonSecondary}
-          onPress={() => router.push("/")}
-          variant="bordered"
-          size="lg"
-          startContent={<ArrowLeftIcon className="w-5 h-5" />}
-        >
-          Leave Game
-        </Button>
-        {!isFinished && (
-          <Button
-            className={dartboardStyles.winnerButtonPrimary}
-            onPress={handlePlayAgain}
-            color="primary"
-            size="lg"
-            startContent={<ArrowPathIcon className="w-5 h-5" />}
-          >
-            Next Leg
-          </Button>
-        )}
-        {isFinished && (
-          <Button
-            className={dartboardStyles.winnerButtonPrimary}
-            onPress={handlePlayAgain}
-            color="primary"
-            size="lg"
-            startContent={<ArrowPathIcon className="w-5 h-5" />}
-          >
-            Play Again
-          </Button>
+      <div className={styles.winnerActions}>
+        <button type="button" className={styles.secondaryButton} onClick={() => router.push("/")}>
+          <ArrowLeftIcon className="w-5 h-5" aria-hidden="true" />
+          Leave
+        </button>
+        {isOwner ? (
+          <button type="button" className={styles.primaryButton} onClick={() => LobbyHandler.startGame(lobby.id)}>
+            <ArrowPathIcon className="w-5 h-5" aria-hidden="true" />
+            Play again
+          </button>
+        ) : (
+          <p className={styles.winnerMeta}>Waiting for the host to start a rematch…</p>
         )}
       </div>
     </div>

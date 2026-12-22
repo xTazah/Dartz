@@ -6,7 +6,9 @@ import {
   formatCheckout,
   getCheckout,
   getCheckoutPath,
+  maxCheckout,
 } from "./checkout";
+import type { OutMode } from "@/app/utils/types";
 
 /** Scores that cannot be finished with three darts. */
 const IMPOSSIBLE = [159, 162, 163, 165, 166, 168, 169];
@@ -126,6 +128,86 @@ describe("getCheckout", () => {
       expect(route!.reduce((sum, d) => sum + dartValue(d), 0)).toBe(score);
       expect(isDouble(route![route!.length - 1])).toBe(true);
     }
+  });
+});
+
+/** Every single dart that can be thrown (misses excluded). */
+const ALL_DARTS: CheckoutDart[] = [
+  ...Array.from({ length: 20 }, (_, i) => i + 1).flatMap((segment) =>
+    ([1, 2, 3] as const).map((multiplier) => ({ segment, multiplier }))
+  ),
+  { segment: 25, multiplier: 1 },
+  { segment: 25, multiplier: 2 },
+];
+
+const legalFinish = (dart: CheckoutDart, outMode: OutMode) =>
+  outMode === "straight"
+    ? true
+    : outMode === "master"
+    ? dart.multiplier === 2 || dart.multiplier === 3
+    : dart.multiplier === 2;
+
+/** Brute-force set of scores finishable with up to `darts` darts. */
+function finishable(outMode: OutMode, darts: number): Set<number> {
+  const values = ALL_DARTS.map(dartValue);
+  const finishers = ALL_DARTS.filter((d) => legalFinish(d, outMode)).map(dartValue);
+  const setups: number[] = [0];
+  if (darts >= 2) setups.push(...values);
+  if (darts >= 3) for (const a of values) for (const b of values) setups.push(a + b);
+  const out = new Set<number>();
+  for (const s of Array.from(new Set(setups))) for (const f of finishers) out.add(s + f);
+  return out;
+}
+
+describe.each<OutMode>(["double", "master", "straight"])("getCheckout (%s out)", (outMode) => {
+  const scores = Array.from({ length: maxCheckout(outMode) + 5 }, (_, i) => i - 2);
+
+  it("returns legal routes that add up to the score", () => {
+    for (const score of scores) {
+      for (const darts of [1, 2, 3]) {
+        const route = getCheckout(score, darts, outMode);
+        if (!route) continue;
+        const label = `${score} in ${darts} -> ${formatCheckout(route)}`;
+        expect(route.length, label).toBeLessThanOrEqual(darts);
+        expect(route.every(isLegalDart), label).toBe(true);
+        expect(route.reduce((sum, d) => sum + dartValue(d), 0), label).toBe(score);
+        expect(legalFinish(route[route.length - 1], outMode), label).toBe(true);
+      }
+    }
+  });
+
+  it("finds a route exactly when one exists", () => {
+    for (const darts of [1, 2, 3]) {
+      const possible = finishable(outMode, darts);
+      for (const score of scores) {
+        expect(getCheckout(score, darts, outMode) !== null, `${score} in ${darts}`).toBe(
+          possible.has(score)
+        );
+      }
+    }
+  });
+});
+
+describe("out modes", () => {
+  it("keeps double out as the default", () => {
+    expect(getCheckoutPath(170)).toBe(getCheckoutPath(170, 3, "double"));
+    expect(getCheckoutPath(41, 1, "double")).toBe("");
+  });
+
+  it("allows treble finishes in master out", () => {
+    expect(getCheckoutPath(180, 3, "master")).toBe("T20 T20 T20");
+    expect(getCheckoutPath(60, 1, "master")).toBe("T20");
+    expect(getCheckoutPath(57, 1, "master")).toBe("T19");
+    expect(getCheckoutPath(40, 1, "master")).toBe("D20");
+    expect(getCheckoutPath(1, 3, "master")).toBe("");
+  });
+
+  it("allows any finishing dart in straight out", () => {
+    expect(getCheckoutPath(1, 1, "straight")).toBe("1");
+    expect(getCheckoutPath(20, 1, "straight")).toBe("20");
+    expect(getCheckoutPath(25, 1, "straight")).toBe("25");
+    expect(getCheckoutPath(180, 3, "straight")).toBe("T20 T20 T20");
+    expect(getCheckout(181, 3, "straight")).toBeNull();
   });
 });
 

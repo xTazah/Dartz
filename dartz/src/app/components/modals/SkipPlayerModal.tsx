@@ -36,6 +36,7 @@ export default function SkipPlayerPopover({
         side="right"
         align="start"
         sideOffset={8}
+        collisionPadding={8}
         className="w-64 p-3 bg-[var(--component-background)] rounded-md shadow-lg outline outline-[var(--component-background-hover)]"
         onOpenAutoFocus={(e) => e.preventDefault()}
       >

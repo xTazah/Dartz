@@ -1,6 +1,5 @@
 import { DragEndEvent } from "@dnd-kit/core";
-import { GAME_MODES } from "./constants";
-import { ReactNode } from "react";
+import type { ComponentType, ReactNode, SVGProps } from "react";
 
 //user that is received by an api call
 export type User = {
@@ -23,6 +22,12 @@ export type Throw = {
   multiplier2: Multiplier;
   score3: number;
   multiplier3: Multiplier;
+  /** Score (or sequence target) before this turn; set by the game server. */
+  scoreBefore?: number;
+  /** X01 bust (recorded by the server as an all-zero throw). */
+  isBust?: boolean;
+  /** 1-based, match-wide leg number this turn belongs to. */
+  legNumber?: number;
 };
 
 //player that is used inside a lobby
@@ -31,6 +36,8 @@ export type Player = ConnectedPlayer & {
   throws: Throw[];
   legs: number;
   sets: number;
+  /** Set when this is a local player throwing on another user's device. */
+  controlledByUserId: number | null;
 };
 
 export type ConnectedPlayer = {
@@ -58,10 +65,22 @@ export type Lobby = {
   gameStatus: GameStatus;
   currentPlayerIndex: number;
   gameMode: GameMode;
+  /** Target legs (per set when sets > 0). With sets == 0, 0 or 1 = single leg. */
   legs: number;
+  /** Target sets; 0 = no sets. */
   sets: number;
+  /** X01 finishing rule; ignored by sequence modes. */
+  outMode: OutMode;
+  /** Index of the player who threw first in the current leg. */
+  legStarterIndex: number;
+  /** User id of the player whose turn was submitted last (null = nothing to undo). */
+  lastTurnUserId: number | null;
+  winnerUserId: number | null;
   customData?: Record<string, any>; // game-specific data
 };
+
+/** X01 finishing rule: double out, straight out, or master out (double or treble). */
+export type OutMode = "double" | "straight" | "master";
 
 // Dart position data synced for real-time display to all players
 export interface CurrentTurnDarts {
@@ -75,22 +94,16 @@ export interface CurrentTurnDarts {
   }>;
 }
 
-export type GameMode = (typeof GAME_MODES)[number];
+export type GameModeKey = "301" | "501" | "701" | "around-the-clock" | "double-training";
 
-export interface GameLogic {
-  /**
-   * Initialize the game-specific logic in the lobby.
-   */
-  initialize(lobby: Lobby): Lobby;
-
-  /**
-   * Process a player's turn and update the lobby state.
-   */
-  processTurn(lobby: Lobby, player: Player, score: Throw): Lobby;
-
-  undoTurn(lobby: Lobby): Lobby;
-
-  removeLastThrows(lobby: Lobby): Lobby;
+export interface GameMode {
+  key: GameModeKey;
+  name: string;
+  Icon: ComponentType<SVGProps<SVGSVGElement>>;
+  /** "x01" counts points down to zero; "sequence" works through targets. */
+  kind: "x01" | "sequence";
+  /** Starting score for X01 modes. */
+  startScore?: number;
 }
 
 export interface LobbyInvite {

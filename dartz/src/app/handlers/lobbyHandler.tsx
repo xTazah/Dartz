@@ -1,14 +1,21 @@
 "use client";
 import * as gameServerLobby from "../services/gameServer/lobbyService";
-import { GameMode, Lobby, GameStatus, User, Player, Throw } from "../utils/types";
+import { GameMode, Lobby, GameStatus, OutMode, User, Throw } from "../utils/types";
 import IdGenerator from "../utils/idGenerator";
-import { GAME_MODES } from "../utils/constants";
-import { toast } from "sonner";
-import { ArrowPathRoundedSquareIcon } from "@heroicons/react/24/solid";
+import { GAME_MODES, findGameMode } from "../utils/constants";
+import { withHubToast } from "../utils/hubError";
 
-// Maps a ServerLobby (from the game server) to a frontend Lobby with Icon/logic
+const OUT_MODES: OutMode[] = ["double", "straight", "master"];
+
+const toOutMode = (value: unknown): OutMode =>
+  OUT_MODES.includes(value as OutMode) ? (value as OutMode) : "double";
+
+const toUserId = (value: unknown): number | null =>
+  typeof value === "number" && value > 0 ? value : null;
+
+// Maps a ServerLobby (from the game server, camelCase JSON) to a frontend Lobby.
 export function mapServerLobbyToLobby(serverLobby: any): Lobby {
-  const gameMode = GAME_MODES.find((gm) => gm.key === serverLobby.gameModeKey);
+  const gameMode = findGameMode(serverLobby.gameModeKey);
   return {
     id: serverLobby.id,
     players: (serverLobby.players ?? []).map((p: any) => ({
@@ -27,9 +34,13 @@ export function mapServerLobbyToLobby(serverLobby: any): Lobby {
         score1: t.score1, multiplier1: t.multiplier1,
         score2: t.score2, multiplier2: t.multiplier2,
         score3: t.score3, multiplier3: t.multiplier3,
+        scoreBefore: typeof t.scoreBefore === "number" ? t.scoreBefore : undefined,
+        isBust: t.isBust === true,
+        legNumber: typeof t.legNumber === "number" && t.legNumber > 0 ? t.legNumber : undefined,
       })),
       legs: p.legs,
       sets: p.sets,
+      controlledByUserId: toUserId(p.controlledByUserId),
     })),
     spectators: (serverLobby.spectators ?? []).map((s: any) => ({
       user: {
@@ -55,12 +66,21 @@ export function mapServerLobbyToLobby(serverLobby: any): Lobby {
     gameMode: gameMode ?? GAME_MODES[1], // fallback to 501
     legs: serverLobby.targetLegs,
     sets: serverLobby.targetSets,
+    outMode: toOutMode(serverLobby.outMode),
+    legStarterIndex: typeof serverLobby.legStarterIndex === "number" ? serverLobby.legStarterIndex : 0,
+    lastTurnUserId: toUserId(serverLobby.lastTurnUserId),
+    winnerUserId: toUserId(serverLobby.winnerUserId),
     customData: serverLobby.currentTurnDarts
       ? { currentTurnDarts: serverLobby.currentTurnDarts }
       : undefined,
   };
 }
 
+/**
+ * Thin wrapper over the game hub. Methods for user actions catch the
+ * HubException the server throws when it rejects an action, show its message
+ * in a toast and report success as a boolean (or null for lobby results).
+ */
 class LobbyHandler {
   static async getLobbyExists(lobbyId: string): Promise<boolean> {
     return gameServerLobby.checkLobbyExists(lobbyId);
@@ -94,47 +114,74 @@ class LobbyHandler {
     await gameServerLobby.leaveLobby(lobbyId, userId);
   }
 
-  static async startGame(lobbyId: string): Promise<void> {
-    await gameServerLobby.startGame(lobbyId);
+  static async startGame(lobbyId: string): Promise<boolean> {
+    return (await withHubToast(() => gameServerLobby.startGame(lobbyId).then(() => true), "Could not start the game.")) ?? false;
   }
 
   static async handlePlayerScore(
     lobbyId: string,
     userId: number,
     score: Throw
-  ): Promise<void> {
-    await gameServerLobby.submitThrow(lobbyId, userId, {
-      score1: score.score1, multiplier1: score.multiplier1,
-      score2: score.score2, multiplier2: score.multiplier2,
-      score3: score.score3, multiplier3: score.multiplier3,
-    });
+  ): Promise<boolean> {
+    const result = await withHubToast(
+      () =>
+        gameServerLobby
+          .submitThrow(lobbyId, userId, {
+            score1: score.score1, multiplier1: score.multiplier1,
+            score2: score.score2, multiplier2: score.multiplier2,
+            score3: score.score3, multiplier3: score.multiplier3,
+          })
+          .then(() => true),
+      "Could not submit the turn."
+    );
+    return result ?? false;
   }
 
-  static async handleUndo(lobbyId: string, userId: number): Promise<void> {
-    await gameServerLobby.undoTurn(lobbyId, userId);
+  /** `userId` is the requesting user (owner, last thrower, or their controller). */
+  static async handleUndo(lobbyId: string, userId: number): Promise<boolean> {
+    return (await withHubToast(() => gameServerLobby.undoTurn(lobbyId, userId).then(() => true), "Could not undo the turn.")) ?? false;
   }
 
-  static async changeGameMode(
-    lobbyId: string,
-    gameModeKey: string
-  ): Promise<void> {
-    await gameServerLobby.changeGameMode(lobbyId, gameModeKey);
+  static async changeGameMode(lobbyId: string, gameModeKey: string): Promise<boolean> {
+    return (await withHubToast(() => gameServerLobby.changeGameMode(lobbyId, gameModeKey).then(() => true))) ?? false;
   }
 
-  static async changeSetsAndLegs(
-    lobbyId: string,
-    sets: number,
-    legs: number
-  ): Promise<void> {
-    await gameServerLobby.changeSetsAndLegs(lobbyId, sets, legs);
+  static async changeSetsAndLegs(lobbyId: string, sets: number, legs: number): Promise<boolean> {
+    return (await withHubToast(() => gameServerLobby.changeSetsAndLegs(lobbyId, sets, legs).then(() => true))) ?? false;
   }
 
+  static async changeOutMode(lobbyId: string, outMode: OutMode): Promise<boolean> {
+    return (await withHubToast(() => gameServerLobby.changeOutMode(lobbyId, outMode).then(() => true))) ?? false;
+  }
+
+  /** Adds a local player; `password` null works only for no-auth friends. */
+  static async addLocalPlayer(lobbyId: string, targetUserId: number, password: string | null): Promise<Lobby | null> {
+    const serverLobby = await withHubToast(
+      () => gameServerLobby.addLocalPlayer(lobbyId, targetUserId, password),
+      "Could not add the local player."
+    );
+    return serverLobby ? mapServerLobbyToLobby(serverLobby) : null;
+  }
+
+  static async removeLocalPlayer(lobbyId: string, targetUserId: number): Promise<boolean> {
+    return (await withHubToast(() => gameServerLobby.removeLocalPlayer(lobbyId, targetUserId).then(() => true), "Could not remove the player.")) ?? false;
+  }
+
+  static async voteSkip(lobbyId: string, voterUserId: number): Promise<boolean> {
+    return (await withHubToast(() => gameServerLobby.voteSkipTurn(lobbyId, voterUserId).then(() => true))) ?? false;
+  }
+
+  /** Live dart positions for spectators; failures are not worth a toast. */
   static async syncCurrentTurnDarts(
     lobbyId: string,
     playerId: number,
     darts: Array<{ x: number; y: number; z: number; score?: number; multiplier?: number }>
   ): Promise<void> {
-    await gameServerLobby.syncDartPositions(lobbyId, playerId, darts);
+    try {
+      await gameServerLobby.syncDartPositions(lobbyId, playerId, darts);
+    } catch (error) {
+      console.warn("Dart sync failed", error);
+    }
   }
 }
 

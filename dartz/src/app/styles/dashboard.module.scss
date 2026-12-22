@@ -3,7 +3,7 @@
 
 .tile {
   width: 100%;
-  background-color: #202123;
+  background-color: var(--component-background);
   border-radius: 15px;
   padding: 20px;
 }
@@ -24,22 +24,48 @@
 }
 
 .modes {
+  // rendered as a <button>: reset native chrome
+  border: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  min-width: 0;
   aspect-ratio: 1/1;
   height: 100%;
   transition: 0.3s;
-  &:hover {
+
+  @media (max-width: 640px) {
+    // keep three tiles readable at 360px: less padding, no forced square
+    padding: 10px 6px;
+    aspect-ratio: auto;
+    min-height: 96px;
+    gap: 6px;
+    overflow-wrap: anywhere;
+
+    span {
+      font-size: 0.75rem;
+      line-height: 1.15;
+    }
+  }
+
+  &:hover,
+  &:focus-visible {
     cursor: pointer;
     background-color: var(--primary) !important;
     box-shadow: 0px 0px 10px var(--primary);
-    color: white;
+    color: var(--on-primary);
     svg {
-      fill: white;
+      fill: var(--on-primary);
     }
   }
 
   svg {
     transition: 0.3s;
     width: 70%;
+
+    @media (max-width: 640px) {
+      width: 40%;
+    }
   }
 }
 
@@ -55,7 +81,7 @@
 }
 
 .scoreAmount {
-  color: white;
+  color: var(--font-color);
   font-size: medium;
 }
 
