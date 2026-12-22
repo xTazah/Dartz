@@ -14,7 +14,7 @@ namespace Dartz.GameServer.Hubs;
 /// a turn that already passed) return silently.
 /// </summary>
 [Authorize]
-public class GameHub : Hub
+public partial class GameHub : Hub
 {
     private readonly LobbyManager _lobbies;
     private readonly PresenceTracker _presence;

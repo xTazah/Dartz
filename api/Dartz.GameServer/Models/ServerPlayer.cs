@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace Dartz.GameServer.Models;
 
 public class ServerPlayer
@@ -20,6 +22,14 @@ public class ServerPlayer
     /// Its <see cref="Connected"/> state mirrors the controller's.
     /// </summary>
     public int? ControlledByUserId { get; set; }
+
+    /// <summary>
+    /// Set for a server-controlled bot ("easy", "medium", "hard", "pro"); null for
+    /// humans. Bots have a negative <see cref="UserId"/>, no account and no connection.
+    /// </summary>
+    public string? BotDifficulty { get; set; }
+
+    [JsonIgnore] public bool IsBot => BotDifficulty != null;
 }
 
 public class ConnectedSpectator
