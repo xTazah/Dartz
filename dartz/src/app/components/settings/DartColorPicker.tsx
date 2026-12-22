@@ -1,6 +1,6 @@
 "use client";
 
-import React, { Suspense, useState } from "react";
+import React, { Suspense, useEffect, useState } from "react";
 import { Canvas } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
 import DartModel from "../dartboard/DartModel";
@@ -35,6 +35,11 @@ export default function DartColorPicker({
 }: DartColorPickerProps) {
   const [customColor, setCustomColor] = useState(selectedColor);
 
+  // Keep the custom swatch in sync when the parent resets the colour (e.g. Discard).
+  useEffect(() => {
+    setCustomColor(selectedColor);
+  }, [selectedColor]);
+
   const handlePresetClick = (color: string) => {
     setCustomColor(color);
     onColorChange(color);
@@ -50,7 +55,7 @@ export default function DartColorPicker({
     <div className={styles.colorPickerContainer}>
       {/* 3D Dart Preview */}
       <div className={styles.dartPreview}>
-        <Canvas camera={{ position: [0, 0, 1.8], fov: 45 }}>
+        <Canvas aria-hidden="true" camera={{ position: [0, 0, 1.8], fov: 45 }}>
           <ambientLight intensity={0.6} />
           <directionalLight position={[5, 5, 5]} intensity={1} />
           <pointLight position={[-5, -5, -5]} intensity={0.5} />
@@ -73,7 +78,7 @@ export default function DartColorPicker({
 
       {/* Color Selection */}
       <div className={styles.colorSelection}>
-        <h3 className={styles.colorTitle}>Choose Your Dart Color</h3>
+        <h3 className={styles.colorTitle}>Choose your dart colour</h3>
         
         {showInfo && (
           <p className={styles.colorInfo}>
@@ -82,10 +87,13 @@ export default function DartColorPicker({
         )}
 
         {/* Preset Colors */}
-        <div className={styles.colorPresets}>
+        <div className={styles.colorPresets} role="group" aria-label="Preset dart colours">
           {DART_COLOR_PRESETS.map((preset) => (
             <button
               key={preset.name}
+              type="button"
+              aria-label={preset.name}
+              aria-pressed={selectedColor === preset.color}
               className={`${styles.colorPresetButton} ${
                 selectedColor === preset.color ? styles.selected : ""
               }`}
@@ -94,7 +102,7 @@ export default function DartColorPicker({
               title={preset.name}
             >
               {selectedColor === preset.color && (
-                <span className={styles.checkmark}>✓</span>
+                <span className={styles.checkmark} aria-hidden="true">✓</span>
               )}
             </button>
           ))}
@@ -103,9 +111,10 @@ export default function DartColorPicker({
         {/* Custom Color Picker */}
         <div className={styles.customColorContainer}>
           <label className={styles.customColorLabel}>
-            Custom Color:
+            Custom colour:
             <input
               type="color"
+              aria-label="Custom dart colour"
               value={customColor}
               onChange={handleCustomColorChange}
               className={styles.customColorInput}
