@@ -7,6 +7,12 @@ using Dartz.GameServer.Services;
 
 namespace Dartz.GameServer.Hubs;
 
+/// <summary>
+/// Error handling convention: user-initiated actions that are rejected for a
+/// reason the user should see throw a <see cref="HubException"/> with a short
+/// English message (the client toasts it). Benign races (e.g. a stale throw for
+/// a turn that already passed) return silently.
+/// </summary>
 [Authorize]
 public class GameHub : Hub
 {
@@ -15,13 +21,7 @@ public class GameHub : Hub
     private readonly InviteManager _invites;
     private readonly MatchSubmitter _matchSubmitter;
     private readonly FriendshipClient _friendshipClient;
-
-    private static readonly HashSet<string> AllowedGameModes = new()
-    {
-        GameModeLogic.Mode501,
-        GameModeLogic.ModeAroundTheClock,
-        GameModeLogic.ModeDoubleTraining,
-    };
+    private readonly LocalPlayerClient _localPlayerClient;
 
     private static readonly Regex LobbyIdPattern = new("^[A-Za-z0-9]{1,16}$", RegexOptions.Compiled);
     private static readonly Regex HexColorPattern = new("^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$", RegexOptions.Compiled);
@@ -32,15 +32,18 @@ public class GameHub : Hub
     private const int MaxDartsPerSync = 3;
     private const int MaxProfilePictureLength = 2_000_000;
     private const int MaxLobbies = 5_000;
+    private const int MaxPasswordLength = 128;
 
     public GameHub(LobbyManager lobbies, PresenceTracker presence, InviteManager invites,
-        MatchSubmitter matchSubmitter, FriendshipClient friendshipClient)
+        MatchSubmitter matchSubmitter, FriendshipClient friendshipClient,
+        LocalPlayerClient localPlayerClient)
     {
         _lobbies = lobbies;
         _presence = presence;
         _invites = invites;
         _matchSubmitter = matchSubmitter;
         _friendshipClient = friendshipClient;
+        _localPlayerClient = localPlayerClient;
     }
 
     /// <summary>The authenticated username from the JWT. Never trust a client-supplied name.</summary>
@@ -71,6 +74,9 @@ public class GameHub : Hub
     private static bool IsMember(ServerLobby lobby, int userId) =>
         lobby.Players.Any(p => p.UserId == userId) || lobby.Spectators.Any(s => s.UserId == userId);
 
+    /// <summary>SignalR group of a lobby; always built from the canonical lobby id.</summary>
+    private static string GroupOf(ServerLobby lobby) => $"lobby_{lobby.Id}";
+
     /// <summary>
     /// The authenticated player id, taken from the validated JWT on the connection.
     /// Never trust user/sender ids passed as method arguments — bind to this instead.
@@ -82,6 +88,23 @@ public class GameHub : Hub
             var raw = Context.User?.FindFirstValue(ClaimTypes.NameIdentifier);
             return int.TryParse(raw, out var id) ? id : null;
         }
+    }
+
+    private int RequireAuth() => AuthUserId ?? throw new HubException("Unauthorized");
+
+    private ServerLobby RequireLobby(string lobbyId) =>
+        _lobbies.GetLobby(lobbyId) ?? throw new HubException("Lobby not found");
+
+    private static void RequireOwner(ServerLobby lobby, int userId)
+    {
+        if (lobby.OwnerUserId != userId)
+            throw new HubException("Only the lobby owner can do that");
+    }
+
+    private static void RequireNotRunning(ServerLobby lobby)
+    {
+        if (lobby.GameStatus == GameStatus.Running)
+            throw new HubException("The game is already running");
     }
 
     // ==================== CONNECTION LIFECYCLE ====================
@@ -123,7 +146,8 @@ public class GameHub : Hub
         {
             bool wentOffline = _presence.UserDisconnected(userId.Value, Context.ConnectionId);
 
-            // Mark as disconnected (does NOT remove from lobby)
+            // Mark as disconnected (does NOT remove from lobby). Local players
+            // controlled by this connection's player are marked too.
             _lobbies.DisconnectPlayer(Context.ConnectionId);
 
             // Notify remaining lobby members
@@ -131,7 +155,7 @@ public class GameHub : Hub
             {
                 var lobby = _lobbies.GetLobby(lobbyId);
                 if (lobby != null)
-                    await Clients.Group($"lobby_{lobbyId}").SendAsync("LobbyUpdated", lobby);
+                    await Clients.Group(GroupOf(lobby)).SendAsync("LobbyUpdated", lobby);
             }
 
             if (wentOffline)
@@ -167,14 +191,12 @@ public class GameHub : Hub
     {
         // Consistent with the other hub methods: reject rather than fall back to
         // the client-supplied id when the token has no usable player id.
-        var authId = AuthUserId;
-        if (authId == null) throw new HubException("Unauthorized");
-        ownerUserId = authId.Value;
+        ownerUserId = RequireAuth();
         ownerUsername = AuthUsername;
 
         if (string.IsNullOrEmpty(lobbyId) || !LobbyIdPattern.IsMatch(lobbyId))
             throw new HubException("Invalid lobby id");
-        if (!AllowedGameModes.Contains(gameModeKey))
+        if (!GameModeLogic.GameModes.Contains(gameModeKey))
             throw new HubException("Invalid game mode");
         if (_lobbies.Count >= MaxLobbies)
             throw new HubException("Server is full, try again later");
@@ -183,16 +205,14 @@ public class GameHub : Hub
         // game just by knowing its code.
         var lobby = _lobbies.CreateLobby(lobbyId, ownerUserId, ownerUsername, gameModeKey)
             ?? throw new HubException("Lobby id already in use");
-        await Groups.AddToGroupAsync(Context.ConnectionId, $"lobby_{lobbyId}");
+        await Groups.AddToGroupAsync(Context.ConnectionId, GroupOf(lobby));
         return lobby;
     }
 
     public async Task<ServerLobby?> JoinLobby(string lobbyId, int userId, string username,
         string initial, string? profilePicture, string dartColor)
     {
-        var authId = AuthUserId;
-        if (authId == null) return null;
-        userId = authId.Value;
+        userId = RequireAuth();
 
         // Display identity comes from the token so nobody can pose as another user.
         username = AuthUsername;
@@ -200,31 +220,40 @@ public class GameHub : Hub
         profilePicture = SanitizeProfilePicture(profilePicture);
         dartColor = SanitizeColor(dartColor);
 
+        // A missing lobby keeps returning null (the client shows "not found").
         var lobby = _lobbies.GetLobby(lobbyId);
         if (lobby == null) return null;
 
-        bool alreadyMember = IsMember(lobby, userId);
-        bool canJoinAsPlayer = lobby.GameStatus == GameStatus.Waiting
-            && lobby.Players.Count < MaxPlayersPerLobby;
-        if (!alreadyMember && !canJoinAsPlayer && lobby.Spectators.Count >= MaxSpectatorsPerLobby)
-            return null;
-
-        await Groups.AddToGroupAsync(Context.ConnectionId, $"lobby_{lobbyId}");
-
         ServerPlayer? player = null;
-        if (lobby.Players.Any(p => p.UserId == userId) || canJoinAsPlayer)
+        lock (lobby.SyncRoot)
         {
-            player = _lobbies.AddPlayer(lobby, userId, username, initial,
-                profilePicture, dartColor, Context.ConnectionId);
+            // The last member may have left (and the lobby been dropped) between
+            // the lookup and taking the lock.
+            if (!ReferenceEquals(_lobbies.GetLobby(lobby.Id), lobby)) return null;
+
+            bool alreadyMember = IsMember(lobby, userId);
+            bool canJoinAsPlayer = lobby.GameStatus == GameStatus.Waiting
+                && lobby.Players.Count < MaxPlayersPerLobby;
+            if (!alreadyMember && !canJoinAsPlayer && lobby.Spectators.Count >= MaxSpectatorsPerLobby)
+                throw new HubException("Lobby is full");
+
+            // An existing seat (including a local-player seat for this account,
+            // which the real account then takes over) is always reclaimed.
+            if (lobby.Players.Any(p => p.UserId == userId) || canJoinAsPlayer)
+            {
+                player = _lobbies.AddPlayer(lobby, userId, username, initial,
+                    profilePicture, dartColor, Context.ConnectionId);
+            }
+
+            if (player == null)
+            {
+                _lobbies.AddSpectator(lobby, userId, username, initial,
+                    profilePicture, Context.ConnectionId);
+            }
         }
 
-        if (player == null)
-        {
-            _lobbies.AddSpectator(lobby, userId, username, initial,
-                profilePicture, Context.ConnectionId);
-        }
-
-        await Clients.Group($"lobby_{lobbyId}").SendAsync("LobbyUpdated", lobby);
+        await Groups.AddToGroupAsync(Context.ConnectionId, GroupOf(lobby));
+        await Clients.Group(GroupOf(lobby)).SendAsync("LobbyUpdated", lobby);
         return lobby;
     }
 
@@ -237,16 +266,17 @@ public class GameHub : Hub
         var lobby = _lobbies.GetLobby(lobbyId);
         if (lobby == null) return;
 
-        _lobbies.RemovePlayer(lobby, userId);
-        _lobbies.RemoveSpectator(lobby, userId);
+        // Also removes the local players this user controls (in any game state,
+        // like any other leaver); turn indices are kept consistent mid-game.
+        // The emptiness check and lobby removal happen under the lobby lock.
+        bool lobbyRemoved = _lobbies.LeaveLobby(lobby, userId);
 
-        await Groups.RemoveFromGroupAsync(Context.ConnectionId, $"lobby_{lobbyId}");
-        await Clients.Group($"lobby_{lobbyId}").SendAsync("LobbyUpdated", lobby);
+        await Groups.RemoveFromGroupAsync(Context.ConnectionId, GroupOf(lobby));
+        await Clients.Group(GroupOf(lobby)).SendAsync("LobbyUpdated", lobby);
 
-        if (lobby.Players.Count == 0 && lobby.Spectators.Count == 0)
+        if (lobbyRemoved)
         {
-            _lobbies.RemoveLobby(lobbyId);
-            await PurgeInvitesForLobby(lobbyId);
+            await PurgeInvitesForLobby(lobby.Id);
         }
     }
 
@@ -265,122 +295,259 @@ public class GameHub : Hub
 
     public async Task ChangeGameMode(string lobbyId, string gameModeKey)
     {
-        var authId = AuthUserId;
-        if (authId == null) return;
-
-        var lobby = _lobbies.GetLobby(lobbyId);
-        if (lobby == null) return;
-        if (lobby.OwnerUserId != authId.Value) return;
-        if (lobby.GameStatus == GameStatus.Running) return;
-        if (!AllowedGameModes.Contains(gameModeKey)) return;
+        var authId = RequireAuth();
+        var lobby = RequireLobby(lobbyId);
+        RequireOwner(lobby, authId);
+        RequireNotRunning(lobby);
+        if (!GameModeLogic.GameModes.Contains(gameModeKey))
+            throw new HubException("Invalid game mode");
 
         lobby.GameModeKey = gameModeKey;
-        await Clients.Group($"lobby_{lobbyId}").SendAsync("LobbyUpdated", lobby);
+        await Clients.Group(GroupOf(lobby)).SendAsync("LobbyUpdated", lobby);
+    }
+
+    public async Task ChangeOutMode(string lobbyId, string outMode)
+    {
+        var authId = RequireAuth();
+        var lobby = RequireLobby(lobbyId);
+        RequireOwner(lobby, authId);
+        RequireNotRunning(lobby);
+        if (outMode == null || !GameModeLogic.OutModes.Contains(outMode))
+            throw new HubException("Invalid out mode");
+
+        lobby.OutMode = outMode;
+        await Clients.Group(GroupOf(lobby)).SendAsync("LobbyUpdated", lobby);
     }
 
     public async Task ChangeSetsAndLegs(string lobbyId, int sets, int legs)
     {
-        var authId = AuthUserId;
-        if (authId == null) return;
-
-        var lobby = _lobbies.GetLobby(lobbyId);
-        if (lobby == null) return;
-        if (lobby.OwnerUserId != authId.Value) return;
-        if (lobby.GameStatus == GameStatus.Running) return;
-        if (sets < 0 || sets > MaxSetsOrLegs || legs < 0 || legs > MaxSetsOrLegs) return;
+        var authId = RequireAuth();
+        var lobby = RequireLobby(lobbyId);
+        RequireOwner(lobby, authId);
+        RequireNotRunning(lobby);
+        if (sets < 0 || sets > MaxSetsOrLegs || legs < 0 || legs > MaxSetsOrLegs)
+            throw new HubException($"Sets and legs must be between 0 and {MaxSetsOrLegs}");
 
         lobby.TargetSets = sets;
         lobby.TargetLegs = legs;
-        await Clients.Group($"lobby_{lobbyId}").SendAsync("LobbyUpdated", lobby);
+        await Clients.Group(GroupOf(lobby)).SendAsync("LobbyUpdated", lobby);
+    }
+
+    // ==================== LOCAL PLAYERS ====================
+
+    /// <summary>
+    /// Adds an existing account as a local player controlled by the caller (both
+    /// play on the caller's device). Authorised by the REST API: the target is a
+    /// friend with AllowNoAuth enabled, or the supplied password is correct.
+    /// Display data comes from the API, never from the client.
+    /// </summary>
+    public async Task<ServerLobby> AddLocalPlayer(string lobbyId, int targetUserId, string? password)
+    {
+        var authId = RequireAuth();
+        var lobby = RequireLobby(lobbyId);
+
+        void CheckPreconditions()
+        {
+            if (!lobby.Players.Any(p => p.UserId == authId && p.ControlledByUserId == null))
+                throw new HubException("You must be a player in this lobby to add a local player");
+            if (lobby.GameStatus != GameStatus.Waiting)
+                throw new HubException("Local players can only be added before the game starts");
+            if (targetUserId == authId)
+                throw new HubException("You are already in this lobby");
+            if (IsMember(lobby, targetUserId))
+                throw new HubException("This player is already in the lobby");
+            if (lobby.Players.Count >= MaxPlayersPerLobby)
+                throw new HubException("Lobby is full");
+        }
+
+        CheckPreconditions();
+        if (targetUserId <= 0)
+            throw new HubException("Player not found");
+        if (password != null && password.Length > MaxPasswordLength)
+            throw new HubException("Incorrect password");
+
+        var profile = await _localPlayerClient.VerifyAsync(authId, targetUserId,
+            string.IsNullOrEmpty(password) ? null : password);
+
+        lock (lobby.SyncRoot)
+        {
+            // The lobby may have changed (or been dropped) while the API call was in flight.
+            if (!ReferenceEquals(_lobbies.GetLobby(lobby.Id), lobby))
+                throw new HubException("Lobby not found");
+            CheckPreconditions();
+            var controller = lobby.Players.First(p => p.UserId == authId);
+            lobby.Players.Add(new ServerPlayer
+            {
+                UserId = targetUserId,
+                Username = profile.Username,
+                Initial = string.IsNullOrEmpty(profile.Initial) ? InitialOf(profile.Username) : profile.Initial,
+                ProfilePicture = SanitizeProfilePicture(profile.ProfilePicture),
+                DartColor = SanitizeColor(profile.DartColor),
+                ControlledByUserId = authId,
+                Connected = controller.Connected,
+                ConnectionId = null,
+            });
+        }
+
+        await Clients.Group(GroupOf(lobby)).SendAsync("LobbyUpdated", lobby);
+        return lobby;
+    }
+
+    public async Task<ServerLobby> RemoveLocalPlayer(string lobbyId, int targetUserId)
+    {
+        var authId = RequireAuth();
+        var lobby = RequireLobby(lobbyId);
+
+        var target = lobby.Players.FirstOrDefault(p => p.UserId == targetUserId && p.ControlledByUserId != null)
+            ?? throw new HubException("This player is not a local player in this lobby");
+        if (target.ControlledByUserId != authId && lobby.OwnerUserId != authId)
+            throw new HubException("Only the controlling player or the lobby owner can remove a local player");
+        if (lobby.GameStatus != GameStatus.Waiting)
+            throw new HubException("Local players can only be removed before the game starts");
+
+        _lobbies.RemovePlayer(lobby, targetUserId);
+        await Clients.Group(GroupOf(lobby)).SendAsync("LobbyUpdated", lobby);
+        return lobby;
     }
 
     // ==================== GAME ACTIONS ====================
 
     public async Task StartGame(string lobbyId)
     {
-        var authId = AuthUserId;
-        if (authId == null) return;
-
-        var lobby = _lobbies.GetLobby(lobbyId);
-        if (lobby == null) return;
-        if (lobby.OwnerUserId != authId.Value) return;
-        if (lobby.Players.Count == 0) return;
+        var authId = RequireAuth();
+        var lobby = RequireLobby(lobbyId);
+        RequireOwner(lobby, authId);
         // Allow starting from Waiting (fresh game) or Finished ("Play Again" after a match).
-        if (lobby.GameStatus == GameStatus.Running) return;
+        RequireNotRunning(lobby);
 
-        // Apply default: if no match format configured, play single legs (first to 1)
-        if (lobby.TargetSets == 0 && lobby.TargetLegs == 0)
+        lock (lobby.SyncRoot)
         {
-            lobby.TargetLegs = 1;
-        }
+            if (lobby.Players.Count == 0)
+                throw new HubException("At least one player is needed to start");
 
-        GameModeLogic.Initialize(lobby);
-        await Clients.Group($"lobby_{lobbyId}").SendAsync("LobbyUpdated", lobby);
+            // Apply default: if no match format configured, play single legs (first to 1)
+            if (lobby.TargetSets == 0 && lobby.TargetLegs == 0)
+            {
+                lobby.TargetLegs = 1;
+            }
+
+            GameModeLogic.Initialize(lobby);
+            lobby.SkipVotes.Clear();
+            lobby.CurrentTurnDarts = null;
+        }
+        await Clients.Group(GroupOf(lobby)).SendAsync("LobbyUpdated", lobby);
     }
 
+    /// <summary>True if the authenticated user may act for this player (it is them, or a local player they control).</summary>
+    private static bool CanActFor(ServerPlayer player, int authId) =>
+        player.UserId == authId || player.ControlledByUserId == authId;
+
+    /// <param name="userId">The player being thrown for (the caller or a local player they control).</param>
     public async Task SubmitThrow(string lobbyId, int userId, ServerThrow dartThrow)
     {
-        var authId = AuthUserId;
-        if (authId == null) return;
-        userId = authId.Value;
-
+        var authId = RequireAuth();
         var lobby = _lobbies.GetLobby(lobbyId);
         if (lobby == null) return;
-        if (lobby.GameStatus != GameStatus.Running) return;
 
-        var currentPlayer = lobby.Players[lobby.CurrentPlayerIndex];
-        if (currentPlayer.UserId != userId) return;
+        if (dartThrow == null || !dartThrow.IsValid())
+            throw new HubException("Invalid throw");
 
-        if (!dartThrow.IsValid()) return;
+        TurnResult result;
+        lock (lobby.SyncRoot)
+        {
+            if (lobby.GameStatus != GameStatus.Running) return;
+            if (lobby.Players.Count == 0) return;
 
-        var (result, updatedLobby) = GameModeLogic.ProcessTurn(lobby, dartThrow);
-        updatedLobby.CurrentTurnDarts = null;
-        updatedLobby.SkipVotes.Clear();
+            var currentPlayer = lobby.Players[lobby.CurrentPlayerIndex];
+            // A throw for a player whose turn already passed is a benign race.
+            if (currentPlayer.UserId != userId) return;
+            if (!CanActFor(currentPlayer, authId))
+                throw new HubException("You cannot throw for this player");
 
-        await Clients.Group($"lobby_{lobbyId}").SendAsync("LobbyUpdated", updatedLobby);
+            (result, _) = GameModeLogic.ProcessTurn(lobby, dartThrow.DartsOnly());
+            lobby.CurrentTurnDarts = null;
+            lobby.SkipVotes.Clear();
+        }
 
-        if (result == TurnResult.GameFinished)
+        await BroadcastTurnResult(lobby, result, skippedUserId: null);
+    }
+
+    /// <summary>
+    /// Sends the post-turn events: LobbyUpdated, then (for skips) TurnSkipped,
+    /// then LegWon for a non-final leg or GameFinished for the match.
+    /// </summary>
+    private async Task BroadcastTurnResult(ServerLobby lobby, TurnResult result, int? skippedUserId)
+    {
+        var group = Clients.Group(GroupOf(lobby));
+        await group.SendAsync("LobbyUpdated", lobby);
+
+        if (skippedUserId.HasValue)
+            await group.SendAsync("TurnSkipped", skippedUserId.Value);
+
+        if (result == TurnResult.LegWon && lobby.LastLegWon != null)
+        {
+            await group.SendAsync("LegWon", lobby.LastLegWon);
+        }
+        else if (result == TurnResult.GameFinished)
         {
             // Save match exactly once from the server
-            _ = _matchSubmitter.SubmitMatchAsync(updatedLobby);
-            await Clients.Group($"lobby_{lobbyId}").SendAsync("GameFinished",
-                updatedLobby.WinnerUserId);
+            _ = _matchSubmitter.SubmitMatchAsync(lobby);
+            await group.SendAsync("GameFinished", lobby.WinnerUserId);
         }
     }
 
+    /// <summary>
+    /// Reverts the last processed turn (including leg/set wins and skipped turns).
+    /// Allowed for the lobby owner, the player who threw that turn, or that
+    /// player's controller. Not available once the match is finished.
+    /// </summary>
     public async Task UndoTurn(string lobbyId, int requestingUserId)
     {
-        var authId = AuthUserId;
-        if (authId == null) return;
-        requestingUserId = authId.Value;
+        var authId = RequireAuth();
+        var lobby = RequireLobby(lobbyId);
 
-        var lobby = _lobbies.GetLobby(lobbyId);
-        if (lobby == null) return;
-        if (lobby.OwnerUserId != requestingUserId) return;
-        if (lobby.GameStatus != GameStatus.Running) return;
+        lock (lobby.SyncRoot)
+        {
+            if (lobby.GameStatus == GameStatus.Finished)
+                throw new HubException("The match is finished and can no longer be undone");
+            if (lobby.GameStatus != GameStatus.Running)
+                throw new HubException("The game is not running");
 
-        GameModeLogic.UndoLastTurn(lobby);
+            var lastId = lobby.LastTurnUserId
+                ?? throw new HubException("There is nothing to undo");
+            var thrower = lobby.Players.FirstOrDefault(p => p.UserId == lastId);
+            bool allowed = lobby.OwnerUserId == authId
+                || lastId == authId
+                || thrower?.ControlledByUserId == authId;
+            if (!allowed)
+                throw new HubException("Only the lobby owner or the player who threw last can undo");
 
-        lobby.SkipVotes.Clear();
-        await Clients.Group($"lobby_{lobbyId}").SendAsync("LobbyUpdated", lobby);
+            GameModeLogic.UndoLastTurn(lobby);
+            lobby.SkipVotes.Clear();
+            lobby.CurrentTurnDarts = null;
+        }
+
+        await Clients.Group(GroupOf(lobby)).SendAsync("LobbyUpdated", lobby);
     }
 
+    /// <param name="playerId">The player whose darts these are (the caller or a local player they control).</param>
     public async Task SyncDartPositions(string lobbyId, int playerId,
         List<DartPosition> darts)
     {
         var authId = AuthUserId;
         if (authId == null) return;
-        playerId = authId.Value;
 
         var lobby = _lobbies.GetLobby(lobbyId);
         if (lobby == null) return;
         if (lobby.GameStatus != GameStatus.Running) return;
         if (lobby.Players.Count == 0) return;
-        if (lobby.Players[lobby.CurrentPlayerIndex].UserId != playerId) return;
+
+        var currentPlayer = lobby.Players[lobby.CurrentPlayerIndex % lobby.Players.Count];
+        if (currentPlayer.UserId != playerId || !CanActFor(currentPlayer, authId.Value)) return;
 
         darts ??= new List<DartPosition>();
         if (darts.Count > MaxDartsPerSync) return;
-        if (darts.Any(d => !double.IsFinite(d.X) || !double.IsFinite(d.Y) || !double.IsFinite(d.Z))) return;
+        if (darts.Any(d => d == null || !double.IsFinite(d.X) || !double.IsFinite(d.Y) || !double.IsFinite(d.Z))) return;
 
         lobby.CurrentTurnDarts = new CurrentTurnDarts
         {
@@ -388,7 +555,7 @@ public class GameHub : Hub
             Darts = darts,
         };
 
-        await Clients.OthersInGroup($"lobby_{lobbyId}")
+        await Clients.OthersInGroup(GroupOf(lobby))
             .SendAsync("DartPositionsUpdated", playerId, darts);
     }
 
@@ -401,22 +568,10 @@ public class GameHub : Hub
         var lobby = _lobbies.GetLobby(lobbyId);
         if (lobby == null) return;
 
-        var player = lobby.Players.FirstOrDefault(p => p.UserId == userId);
-        if (player != null)
-        {
-            player.Connected = false;
-            player.ConnectionId = null;
-        }
+        LobbyManager.MarkDisconnected(lobby, userId);
 
-        var spectator = lobby.Spectators.FirstOrDefault(s => s.UserId == userId);
-        if (spectator != null)
-        {
-            spectator.Connected = false;
-            spectator.ConnectionId = null;
-        }
-
-        await Groups.RemoveFromGroupAsync(Context.ConnectionId, $"lobby_{lobbyId}");
-        await Clients.Group($"lobby_{lobbyId}").SendAsync("LobbyUpdated", lobby);
+        await Groups.RemoveFromGroupAsync(Context.ConnectionId, GroupOf(lobby));
+        await Clients.Group(GroupOf(lobby)).SendAsync("LobbyUpdated", lobby);
     }
 
     public async Task VoteSkipTurn(string lobbyId, int voterUserId)
@@ -427,44 +582,51 @@ public class GameHub : Hub
 
         var lobby = _lobbies.GetLobby(lobbyId);
         if (lobby == null) return;
-        if (lobby.GameStatus != GameStatus.Running) return;
 
-        var currentPlayer = lobby.Players[lobby.CurrentPlayerIndex];
-        // Can only skip a disconnected player
-        if (currentPlayer.Connected) return;
-        // Voter must be a connected player in this lobby
-        if (!lobby.Players.Any(p => p.UserId == voterUserId && p.Connected)) return;
-        // Can't vote to skip yourself
-        if (currentPlayer.UserId == voterUserId) return;
-
-        lobby.SkipVotes.Add(voterUserId);
-
-        // Count connected players (excluding the disconnected one)
-        int connectedCount = lobby.Players.Count(p => p.Connected && p.UserId != currentPlayer.UserId);
-        int votesNeeded = (int)Math.Ceiling(connectedCount / 2.0);
-
-        if (lobby.SkipVotes.Count >= votesNeeded)
+        TurnResult? result = null;
+        int skippedUserId;
+        int voteCount, votesNeeded;
+        lock (lobby.SyncRoot)
         {
-            // Skip turn: submit an empty throw
-            var emptyThrow = new ServerThrow();
-            var (result, updatedLobby) = GameModeLogic.ProcessTurn(lobby, emptyThrow);
-            updatedLobby.SkipVotes.Clear();
-            updatedLobby.CurrentTurnDarts = null;
+            if (lobby.GameStatus != GameStatus.Running) return;
+            if (lobby.Players.Count == 0) return;
 
-            await Clients.Group($"lobby_{lobbyId}").SendAsync("LobbyUpdated", updatedLobby);
-            await Clients.Group($"lobby_{lobbyId}").SendAsync("TurnSkipped", currentPlayer.UserId);
+            var currentPlayer = lobby.Players[lobby.CurrentPlayerIndex];
+            skippedUserId = currentPlayer.UserId;
+            // Can only skip a disconnected player (benign race if they reconnected)
+            if (currentPlayer.Connected) return;
+            // Voter must be a connected, non-local player in this lobby. Local
+            // players never vote and are not counted as voters.
+            if (!lobby.Players.Any(p => p.UserId == voterUserId && p.Connected && p.ControlledByUserId == null)) return;
+            // Can't vote to skip yourself
+            if (currentPlayer.UserId == voterUserId) return;
 
-            if (result == TurnResult.GameFinished)
+            lobby.SkipVotes.Add(voterUserId);
+
+            int connectedCount = lobby.Players.Count(p =>
+                p.Connected && p.ControlledByUserId == null && p.UserId != currentPlayer.UserId);
+            votesNeeded = (int)Math.Ceiling(connectedCount / 2.0);
+            voteCount = lobby.SkipVotes.Count;
+
+            if (voteCount >= votesNeeded)
             {
-                _ = _matchSubmitter.SubmitMatchAsync(updatedLobby);
-                await Clients.Group($"lobby_{lobbyId}").SendAsync("GameFinished", updatedLobby.WinnerUserId);
+                // Skip turn: submit an empty throw (undoable like any other turn)
+                (var r, _) = GameModeLogic.ProcessTurn(lobby, new ServerThrow());
+                result = r;
+                lobby.SkipVotes.Clear();
+                lobby.CurrentTurnDarts = null;
             }
+        }
+
+        if (result.HasValue)
+        {
+            await BroadcastTurnResult(lobby, result.Value, skippedUserId);
         }
         else
         {
             // Notify all clients about the vote progress
-            await Clients.Group($"lobby_{lobbyId}").SendAsync("SkipVoteUpdate", lobby.SkipVotes.Count, votesNeeded);
-            await Clients.Group($"lobby_{lobbyId}").SendAsync("LobbyUpdated", lobby);
+            await Clients.Group(GroupOf(lobby)).SendAsync("SkipVoteUpdate", voteCount, votesNeeded);
+            await Clients.Group(GroupOf(lobby)).SendAsync("LobbyUpdated", lobby);
         }
     }
 
@@ -485,7 +647,7 @@ public class GameHub : Hub
         var lobby = _lobbies.GetLobby(lobbyId);
         if (lobby == null || !IsMember(lobby, senderUserId)) return;
 
-        var (added, invite) = _invites.AddLobbyInvite(targetUserId, lobbyId,
+        var (added, invite) = _invites.AddLobbyInvite(targetUserId, lobby.Id,
             senderUserId, senderUsername, senderProfilePicture, senderInitial);
 
         if (added)

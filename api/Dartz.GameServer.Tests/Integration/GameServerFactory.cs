@@ -1,4 +1,5 @@
 using System.IdentityModel.Tokens.Jwt;
+using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Text;
 using Microsoft.AspNetCore.Hosting;
@@ -36,7 +37,48 @@ public class GameServerFactory : WebApplicationFactory<Program>
                 .ConfigurePrimaryHttpMessageHandler(() => new StubHandler());
             services.AddHttpClient<Services.FriendshipClient>()
                 .ConfigurePrimaryHttpMessageHandler(() => new StubHandler());
+            services.AddHttpClient<Services.LocalPlayerClient>()
+                .ConfigurePrimaryHttpMessageHandler(() => new LocalPlayerStubHandler());
         });
+    }
+
+    /// <summary>Target user that is a no-auth friend of everyone in the stub API.</summary>
+    public const int NoAuthFriendUserId = 50;
+    /// <summary>Target user that requires its password (<see cref="PasswordUserPassword"/>).</summary>
+    public const int PasswordUserId = 51;
+    public const string PasswordUserPassword = "secret-51";
+
+    // Mimics the REST API's POST /player/local-player/verify.
+    private sealed class LocalPlayerStubHandler : HttpMessageHandler
+    {
+        private sealed record Request(int CallerUserId, int TargetUserId, string? Password);
+
+        protected override async Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var body = await request.Content!.ReadFromJsonAsync<Request>(cancellationToken: cancellationToken);
+            bool ok = body!.TargetUserId == NoAuthFriendUserId
+                || (body.TargetUserId == PasswordUserId && body.Password == PasswordUserPassword);
+            if (!ok)
+            {
+                return new HttpResponseMessage(System.Net.HttpStatusCode.BadRequest)
+                {
+                    Content = new StringContent(body.Password == null
+                        ? "This player has to enter their password" : "Incorrect password"),
+                };
+            }
+            return new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+            {
+                Content = JsonContent.Create(new
+                {
+                    id = body.TargetUserId,
+                    username = $"local{body.TargetUserId}",
+                    initial = "L",
+                    profilePicture = (string?)null,
+                    dartColor = "#00ff00",
+                }),
+            };
+        }
     }
 
     // Mints a JWT for the given user so test clients authenticate as that user.

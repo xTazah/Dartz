@@ -230,20 +230,70 @@ namespace Dartz.Service
         }
 
         /// <summary>
-        /// Reconstructs the leg/turn/dart structure from flat throw arrays.
-        /// 
-        /// The frontend stores throws as a flat array per player, interleaved by turn order.
-        /// In 501, a leg boundary is detected when ScoreAfter == 0 (or when throws are
-        /// empty/bust because the score went below 0).
+        /// Reconstructs the leg/turn/dart structure from the per-player throw arrays.
         ///
-        /// We simulate the game by replaying throws in turn order across players.
+        /// Current game servers stamp every throw with its leg number and a
+        /// match-wide sequence number, so the exact turn order is known even though
+        /// the leg starter rotates. Older submissions without that metadata fall back
+        /// to replaying rounds in PlayerIndex order.
+        /// X01 turns are replayed dart by dart under the match's out mode so busts
+        /// and checkouts are detected correctly.
         /// </summary>
         private void ReconstructLegsAndTurns(Match match, MatchSubmissionDto submission, Dictionary<int, MatchPlayer> matchPlayers)
+        {
+            bool hasOrdering = submission.Players.Any(p => p.Throws.Count > 0)
+                && submission.Players.All(p => p.Throws.All(t => t.LegNumber > 0 && t.Sequence > 0));
+
+            if (hasOrdering)
+                ReconstructFromOrdering(match, submission, matchPlayers);
+            else
+                ReconstructLegacy(match, submission, matchPlayers);
+        }
+
+        private void ReconstructFromOrdering(Match match, MatchSubmissionDto submission, Dictionary<int, MatchPlayer> matchPlayers)
+        {
+            int startingScore = GetStartingScore(submission.GameModeKey);
+            string outMode = NormalizeOutMode(submission.OutMode);
+
+            var legs = submission.Players
+                .SelectMany(p => p.Throws.Select(t => (Player: p, Throw: t)))
+                .GroupBy(e => e.Throw.LegNumber)
+                .OrderBy(g => g.Key);
+
+            int legNumber = 1;
+            foreach (var legThrows in legs)
+            {
+                var leg = new Leg { Match = match, LegNumber = legNumber++ };
+                var scores = submission.Players.ToDictionary(p => p.PlayerId, _ => startingScore);
+                var turnCounts = submission.Players.ToDictionary(p => p.PlayerId, _ => 0);
+
+                foreach (var (playerDto, throwDto) in legThrows.OrderBy(e => e.Throw.Sequence))
+                {
+                    int turnNumber = ++turnCounts[playerDto.PlayerId];
+                    var turn = BuildTurn(leg, matchPlayers[playerDto.PlayerId], turnNumber,
+                        scores[playerDto.PlayerId], throwDto, submission.GameModeKey, outMode);
+                    scores[playerDto.PlayerId] = turn.ScoreAfter;
+                    leg.Turns.Add(turn);
+
+                    if (turn.ScoreAfter == 0)
+                        leg.WinnerPlayerID = playerDto.PlayerId;
+                }
+
+                match.MatchLegs.Add(leg);
+            }
+        }
+
+        /// <summary>
+        /// Legacy reconstruction: replays throws round by round in PlayerIndex order,
+        /// every leg starting with the first player.
+        /// </summary>
+        private void ReconstructLegacy(Match match, MatchSubmissionDto submission, Dictionary<int, MatchPlayer> matchPlayers)
         {
             // Sort players by their index (turn order)
             var sortedPlayers = submission.Players.OrderBy(p => p.PlayerIndex).ToList();
             int playerCount = sortedPlayers.Count;
             int startingScore = GetStartingScore(submission.GameModeKey);
+            string outMode = NormalizeOutMode(submission.OutMode);
 
             // Track throw indices per player
             var throwIndices = new Dictionary<int, int>();
@@ -285,63 +335,13 @@ namespace Dartz.Service
                         var throwDto = playerDto.Throws[idx];
                         throwIndices[playerDto.PlayerId] = idx + 1;
 
-                        int scoreBefore = scores[playerDto.PlayerId];
-                        int scoreAfter;
-                        int totalPoints;
-                        bool isBust = false;
-
-                        if (IsSequenceMode(submission.GameModeKey))
-                        {
-                            // Sequence modes (around the clock / double training):
-                            // "score" is the current target. TotalPoints = targets hit
-                            // this turn. ScoreAfter == 0 marks the completed sequence
-                            // (leg won), matching the 501 leg-boundary sentinel.
-                            var (hits, targetAfter, completed) = ReplaySequenceThrow(
-                                submission.GameModeKey, scoreBefore, throwDto);
-                            totalPoints = hits;
-                            scoreAfter = completed ? 0 : targetAfter;
-                        }
-                        else
-                        {
-                            totalPoints =
-                                throwDto.Score1 * throwDto.Multiplier1 +
-                                throwDto.Score2 * throwDto.Multiplier2 +
-                                throwDto.Score3 * throwDto.Multiplier3;
-
-                            scoreAfter = scoreBefore - totalPoints;
-                            isBust = scoreAfter < 0 || scoreAfter == 1;
-
-                            if (isBust)
-                            {
-                                // Bust: score stays the same, and the throw was empty/invalid
-                                scoreAfter = scoreBefore;
-                                totalPoints = 0;
-                            }
-                        }
-
-                        scores[playerDto.PlayerId] = scoreAfter;
-
-                        var matchPlayer = matchPlayers[playerDto.PlayerId];
-                        var turn = new Turn
-                        {
-                            Leg = leg,
-                            MatchPlayer = matchPlayer,
-                            TurnNumber = turnNumber,
-                            ScoreBefore = scoreBefore,
-                            ScoreAfter = scoreAfter,
-                            TotalPoints = totalPoints,
-                            IsBust = isBust,
-                        };
-
-                        // Create individual dart records
-                        turn.Darts.Add(new Dart { Turn = turn, DartNumber = 1, BaseScore = throwDto.Score1, Multiplier = throwDto.Multiplier1 });
-                        turn.Darts.Add(new Dart { Turn = turn, DartNumber = 2, BaseScore = throwDto.Score2, Multiplier = throwDto.Multiplier2 });
-                        turn.Darts.Add(new Dart { Turn = turn, DartNumber = 3, BaseScore = throwDto.Score3, Multiplier = throwDto.Multiplier3 });
-
+                        var turn = BuildTurn(leg, matchPlayers[playerDto.PlayerId], turnNumber,
+                            scores[playerDto.PlayerId], throwDto, submission.GameModeKey, outMode);
+                        scores[playerDto.PlayerId] = turn.ScoreAfter;
                         leg.Turns.Add(turn);
 
                         // Check if this player won the leg
-                        if (scoreAfter == 0)
+                        if (turn.ScoreAfter == 0)
                         {
                             leg.WinnerPlayerID = playerDto.PlayerId;
                             legComplete = true;
@@ -366,19 +366,165 @@ namespace Dartz.Service
         }
 
         /// <summary>
-        /// Returns the starting score for a given game mode.
+        /// Replays one turn and builds its Turn/Dart entities. ScoreAfter == 0 marks
+        /// a won leg in every mode (for sequence modes: the completed sequence).
         /// </summary>
-        private int GetStartingScore(string gameModeKey)
+        private static Turn BuildTurn(Leg leg, MatchPlayer matchPlayer, int turnNumber, int scoreBefore,
+            MatchSubmissionThrowDto throwDto, string gameModeKey, string outMode)
         {
-            return gameModeKey switch
+            int scoreAfter;
+            int totalPoints;
+            bool isBust = false;
+
+            if (IsSequenceMode(gameModeKey))
             {
-                "501" => 501,
-                "301" => 301,
-                // Sequence modes start at target 1
-                "around-the-clock" => 1,
-                "double-training" => 1,
-                _ => 501, // Default to 501
+                // "score" is the current target. TotalPoints = targets hit this turn.
+                var (hits, targetAfter, completed) = ReplaySequenceThrow(gameModeKey, scoreBefore, throwDto);
+                totalPoints = hits;
+                scoreAfter = completed ? 0 : targetAfter;
+            }
+            else
+            {
+                (scoreAfter, totalPoints, isBust) = ReplayX01Throw(scoreBefore, DartsOf(throwDto), outMode);
+            }
+
+            var turn = new Turn
+            {
+                Leg = leg,
+                MatchPlayer = matchPlayer,
+                TurnNumber = turnNumber,
+                ScoreBefore = scoreBefore,
+                ScoreAfter = scoreAfter,
+                TotalPoints = totalPoints,
+                IsBust = isBust,
             };
+
+            turn.Darts.Add(new Dart { Turn = turn, DartNumber = 1, BaseScore = throwDto.Score1, Multiplier = throwDto.Multiplier1 });
+            turn.Darts.Add(new Dart { Turn = turn, DartNumber = 2, BaseScore = throwDto.Score2, Multiplier = throwDto.Multiplier2 });
+            turn.Darts.Add(new Dart { Turn = turn, DartNumber = 3, BaseScore = throwDto.Score3, Multiplier = throwDto.Multiplier3 });
+            return turn;
+        }
+
+        private static (int Score, int Multiplier)[] DartsOf(MatchSubmissionThrowDto t) => new[]
+        {
+            (t.Score1, t.Multiplier1),
+            (t.Score2, t.Multiplier2),
+            (t.Score3, t.Multiplier3),
+        };
+
+        // ==================== X01 rules ====================
+        // Mirrors the authoritative GameServer logic (GameModeLogic.ProcessTurnX01).
+
+        private const string OutDouble = "double";
+        private const string OutStraight = "straight";
+        private const string OutMaster = "master";
+
+        private static string NormalizeOutMode(string? outMode) =>
+            outMode is OutStraight or OutMaster ? outMode : OutDouble;
+
+        private static bool IsLegalFinish(int multiplier, string outMode) => outMode switch
+        {
+            OutStraight => multiplier >= 1,
+            OutMaster => multiplier is 2 or 3, // bull (25 x2) counts as a double
+            _ => multiplier == 2,
+        };
+
+        /// <summary>
+        /// Replays an X01 turn dart by dart. Reaching 0 with a legal finishing dart
+        /// ends the turn (later darts ignored). Going below 0, leaving 1 (double /
+        /// master out) or reaching 0 with an illegal finishing dart is a bust: the
+        /// score is unchanged and the turn scores 0 points.
+        /// </summary>
+        internal static (int scoreAfter, int points, bool isBust) ReplayX01Throw(
+            int scoreBefore, (int Score, int Multiplier)[] darts, string outMode)
+        {
+            int remaining = scoreBefore;
+            foreach (var (score, multiplier) in darts)
+            {
+                int after = remaining - score * multiplier;
+                if (after < 0) return (scoreBefore, 0, true);
+                if (after == 0)
+                {
+                    return IsLegalFinish(multiplier, outMode)
+                        ? (0, scoreBefore, false)
+                        : (scoreBefore, 0, true);
+                }
+                if (after == 1 && outMode != OutStraight) return (scoreBefore, 0, true);
+                remaining = after;
+            }
+            return (remaining, scoreBefore - remaining, false);
+        }
+
+        private static readonly (int Score, int Multiplier)[] AllDarts =
+            Enumerable.Range(1, 20)
+                .SelectMany(s => new[] { (s, 1), (s, 2), (s, 3) })
+                .Concat(new[] { (25, 1), (25, 2) })
+                .ToArray();
+
+        private const int MaxFinishTable = 180;
+        private static readonly Dictionary<string, bool[,]> FinishTables = new()
+        {
+            [OutDouble] = BuildFinishTable(OutDouble),
+            [OutStraight] = BuildFinishTable(OutStraight),
+            [OutMaster] = BuildFinishTable(OutMaster),
+        };
+
+        /// <summary>table[n, s] = score s can be finished with at most n darts.</summary>
+        private static bool[,] BuildFinishTable(string outMode)
+        {
+            var table = new bool[4, MaxFinishTable + 1];
+            foreach (var (s, m) in AllDarts)
+                if (s * m <= MaxFinishTable && IsLegalFinish(m, outMode))
+                    table[1, s * m] = true;
+
+            for (int n = 2; n <= 3; n++)
+            {
+                for (int score = 2; score <= MaxFinishTable; score++)
+                {
+                    if (table[n - 1, score]) { table[n, score] = true; continue; }
+                    foreach (var (s, m) in AllDarts)
+                    {
+                        int v = s * m;
+                        if (v < score && table[n - 1, score - v]) { table[n, score] = true; break; }
+                    }
+                }
+            }
+            return table;
+        }
+
+        /// <summary>True if <paramref name="score"/> can be finished with at most <paramref name="darts"/> darts.</summary>
+        internal static bool CanFinish(int score, int darts, string outMode)
+        {
+            if (score <= 0 || score > MaxFinishTable || darts <= 0) return false;
+            return FinishTables[NormalizeOutMode(outMode)][Math.Min(darts, 3), score];
+        }
+
+        /// <summary>
+        /// A turn counts as a checkout attempt if, before any of its darts, the
+        /// remaining score could be finished with the darts left in the turn
+        /// (e.g. 100 → S20 leaves 80 with two darts: an attempt; 180 → T20 → T20
+        /// never leaves a finish: not an attempt).
+        /// </summary>
+        internal static bool IsCheckoutAttempt(int scoreBefore, (int Score, int Multiplier)[] darts, string outMode)
+        {
+            int remaining = scoreBefore;
+            for (int i = 0; i < darts.Length; i++)
+            {
+                if (CanFinish(remaining, darts.Length - i, outMode)) return true;
+                remaining -= darts[i].Score * darts[i].Multiplier;
+                if (remaining <= 0) return false; // bust or already finished
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// Returns the starting score for a given game mode. X01 modes encode it
+        /// in the key ("301", "501", "701").
+        /// </summary>
+        private static int GetStartingScore(string gameModeKey)
+        {
+            if (IsSequenceMode(gameModeKey)) return 1; // sequence modes start at target 1
+            return int.TryParse(gameModeKey, out var start) && start > 1 ? start : 501;
         }
 
         /// <summary>
@@ -400,18 +546,11 @@ namespace Dartz.Service
             bool endWithBull = gameModeKey == "around-the-clock";
             const int bull = 25;
 
-            var darts = new (int Score, int Multiplier)[]
-            {
-                (throwDto.Score1, throwDto.Multiplier1),
-                (throwDto.Score2, throwDto.Multiplier2),
-                (throwDto.Score3, throwDto.Multiplier3),
-            };
-
             int target = targetBefore;
             int hits = 0;
             bool completed = false;
 
-            foreach (var (score, multiplier) in darts)
+            foreach (var (score, multiplier) in DartsOf(throwDto))
             {
                 if (completed) break;
 
@@ -498,20 +637,18 @@ namespace Dartz.Service
 
                 bool isWinner = match.WinnerPlayerID == playerDto.PlayerId;
 
-                // ── Per-throw stats ──
+                // ── Per-turn stats (from the reconstructed turns, so busts score 0) ──
                 int matchTurns = 0;
                 int matchPoints = 0;
                 int matchHighest = 0;
                 int match100Plus = 0;
                 int match140Plus = 0;
                 int match180s = 0;
+                var mp = matchPlayers[playerDto.PlayerId];
 
-                foreach (var throwDto in playerDto.Throws)
+                foreach (var playerTurn in match.MatchLegs.SelectMany(l => l.Turns).Where(t => t.MatchPlayer == mp))
                 {
-                    int turnTotal =
-                        throwDto.Score1 * throwDto.Multiplier1 +
-                        throwDto.Score2 * throwDto.Multiplier2 +
-                        throwDto.Score3 * throwDto.Multiplier3;
+                    int turnTotal = playerTurn.TotalPoints;
 
                     matchTurns++;
                     matchPoints += turnTotal;
@@ -526,7 +663,6 @@ namespace Dartz.Service
                 // ── First 9 (first 3 turns per leg) ──
                 int first9Turns = 0;
                 int first9Points = 0;
-                var mp = matchPlayers[playerDto.PlayerId];
                 foreach (var leg in match.MatchLegs)
                 {
                     var playerTurnsInLeg = leg.Turns
@@ -541,6 +677,7 @@ namespace Dartz.Service
                 // ── Checkout & bust stats from reconstructed turns ──
                 int matchBusts = 0;
                 int matchCheckoutAttempts = 0;
+                string outMode = NormalizeOutMode(submission.OutMode);
                 int matchCheckouts = 0;
                 int matchHighestCheckout = 0;
 
@@ -550,8 +687,12 @@ namespace Dartz.Service
                     {
                         if (turn.IsBust) matchBusts++;
 
-                        // Checkout attempt: score was reachable (≤ 170)
-                        if (turn.ScoreBefore <= 170)
+                        // Checkout attempt: at some point in the turn the remaining
+                        // score could be finished with the darts left, under the
+                        // match's out mode (e.g. 169 in double-out is never one).
+                        var darts = turn.Darts.OrderBy(d => d.DartNumber)
+                            .Select(d => (d.BaseScore, d.Multiplier)).ToArray();
+                        if (IsCheckoutAttempt(turn.ScoreBefore, darts, outMode))
                         {
                             matchCheckoutAttempts++;
 

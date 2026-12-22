@@ -9,6 +9,53 @@ public class LobbyManagerTests
     private static ServerLobby NewLobby(LobbyManager mgr, string id = "L1")
         => mgr.CreateLobby(id, ownerUserId: 1, ownerUsername: "owner", gameModeKey: "501")!;
 
+    private static ServerLobby RunningLobby(LobbyManager mgr, params int[] userIds)
+    {
+        var lobby = NewLobby(mgr);
+        foreach (var id in userIds)
+            mgr.AddPlayer(lobby, id, $"p{id}", "P", null, "#000000", $"conn{id}");
+        GameModeLogic.Initialize(lobby);
+        return lobby;
+    }
+
+    [Fact]
+    public void Removing_the_current_player_clears_skip_votes_against_them()
+    {
+        var mgr = new LobbyManager();
+        var lobby = RunningLobby(mgr, 1, 2, 3, 4);
+        lobby.CurrentPlayerIndex = 1;          // p2 is up (disconnected)
+        lobby.SkipVotes.UnionWith(new[] { 3, 4 });
+
+        mgr.RemovePlayer(lobby, 2);            // p2 leaves; p3 now has the turn
+
+        lobby.Players[lobby.CurrentPlayerIndex].UserId.Should().Be(3);
+        lobby.SkipVotes.Should().BeEmpty("votes against p2 must not count toward skipping p3");
+    }
+
+    [Fact]
+    public void Removing_an_earlier_player_keeps_the_turn_and_its_votes()
+    {
+        var mgr = new LobbyManager();
+        var lobby = RunningLobby(mgr, 1, 2, 3);
+        lobby.CurrentPlayerIndex = 2;          // p3 is up
+        lobby.SkipVotes.Add(2);
+
+        mgr.RemovePlayer(lobby, 1);
+
+        lobby.Players[lobby.CurrentPlayerIndex].UserId.Should().Be(3);
+        lobby.SkipVotes.Should().BeEquivalentTo(new[] { 2 });
+    }
+
+    [Fact]
+    public void LeaveLobby_drops_the_lobby_once_empty()
+    {
+        var mgr = new LobbyManager();
+        var lobby = RunningLobby(mgr, 1);
+
+        mgr.LeaveLobby(lobby, 1).Should().BeTrue();
+        mgr.GetLobby("L1").Should().BeNull();
+    }
+
     [Fact]
     public void CreateLobby_registers_the_lobby()
     {
