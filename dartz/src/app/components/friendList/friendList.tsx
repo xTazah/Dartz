@@ -2,24 +2,24 @@
 
 import React, { useContext, useEffect, useState } from "react";
 import styles from "../../styles/friendList.module.scss";
-import iconStyles from "../../styles/icon.module.scss";
-import dropdownStyles from "../../styles/dropdown.module.scss";
-import Image from "next/image";
 import {
-  Cog6ToothIcon,
   UserIcon,
-  EllipsisHorizontalIcon,
   BellSlashIcon,
   XMarkIcon,
   CheckIcon,
   PlusIcon,
+  BellIcon,
+  UserPlusIcon,
+  PlayIcon,
 } from "@heroicons/react/24/solid";
 import Friend from "./friend";
 import ThemeSwitcher from "../themeSwitcher/themeSwitcher";
-import PlayerService from "@/app/services/backend/playerService";
+import PlayerService, {
+  getApiErrorStatus,
+} from "@/app/services/backend/playerService";
+import FriendsService from "@/app/services/backend/friendsService";
 import { UserContext } from "../userProvider/userProvider";
-import { Button } from "@/components/ui/button";
-import { Input, Button as NextUiButton } from "@nextui-org/react";
+import { Button as NextUiButton } from "@nextui-org/react";
 import { Badge } from "@/components/ui/badge";
 import { SettingsDropdown } from "../settingsDropdown/settingsDropdown";
 import {
@@ -27,7 +27,6 @@ import {
   FriendlistUser,
   FriendRequest,
   LobbyInvite,
-  User,
 } from "@/app/utils/types";
 import {
   onLobbyInviteReceived,
@@ -40,17 +39,7 @@ import {
   acceptFriendRequest,
   onFriendAdded,
   sendFriendRequest as sendFriendRequestSignalR,
-  inviteUserToLobby as inviteUserToLobbySignalR,
 } from "@/app/services/gameServer/userService";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { BellIcon, UserPlusIcon, PlayIcon } from "@heroicons/react/24/solid";
 import Draggable from "../DragDrop/draggable";
 import { Tooltip } from "@nextui-org/react";
 import { useRouter } from "next/navigation";
@@ -59,9 +48,10 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { Label } from "@radix-ui/react-dropdown-menu";
 import { toast } from "sonner";
 import { useFriendsStore } from "@/app/utils/globalStore";
+
+type AddStatus = { kind: "error" | "success"; text: string } | null;
 
 export default function FriendList() {
   const { user, inLobby } = useContext(UserContext)!;
@@ -75,6 +65,8 @@ export default function FriendList() {
   }, [user, fetchFriends]);
 
   const [friendUsername, setFriendUsername] = useState("");
+  const [addStatus, setAddStatus] = useState<AddStatus>(null);
+  const [addBusy, setAddBusy] = useState(false);
 
   const router = useRouter();
 
@@ -116,6 +108,7 @@ export default function FriendList() {
     });
 
     return () => { unsubInvites(); unsubRemoved(); unsubFriendAdded(); unsubRequests(); unsubPending(); unsubPendingFR(); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- fetchFriends is a stable store action
   }, [user]);
 
   const handleAcceptFriend = (key: string) => {
@@ -134,7 +127,14 @@ export default function FriendList() {
   };
 
   const handleDeclineFriend = (key: string) => {
-    clearFriendRequest(user!.id, key);
+    clearFriendRequest(user!.id, key).catch(() =>
+      toast.error("Failed to decline friend request")
+    );
+    setFriendRequests((prev) => {
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
   };
 
   const removeInviteLocal = (key: string) => {
@@ -156,30 +156,96 @@ export default function FriendList() {
     removeInviteLocal(key);
   };
 
+  const handleAddFriend = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const name = friendUsername.trim();
+    if (!name) {
+      setAddStatus({ kind: "error", text: "Enter a username." });
+      return;
+    }
+    if (name.toLowerCase() === user!.username.toLowerCase()) {
+      setAddStatus({ kind: "error", text: "That's you! You can't add yourself." });
+      return;
+    }
+
+    setAddBusy(true);
+    setAddStatus(null);
+    try {
+      const response = await new PlayerService().getByUsername<{
+        id: number;
+        username: string;
+      }>(name);
+      const receiver = response.data;
+
+      if (receiver.id === user!.id) {
+        setAddStatus({ kind: "error", text: "That's you! You can't add yourself." });
+        return;
+      }
+
+      const alreadyFriends =
+        !!friends?.some((f) => f.user!.id === receiver.id) ||
+        (await new FriendsService().areFriends(user!.id, receiver.id));
+      if (alreadyFriends) {
+        setAddStatus({
+          kind: "error",
+          text: `You are already friends with ${receiver.username}.`,
+        });
+        return;
+      }
+
+      // The hub returns nothing, so a duplicate pending request is not reported back.
+      await sendFriendRequestSignalR(receiver.id, user!.id, user!.username);
+      setFriendUsername("");
+      setAddStatus({
+        kind: "success",
+        text: `Friend request sent to ${receiver.username}.`,
+      });
+    } catch (error) {
+      if (getApiErrorStatus(error) === 404) {
+        setAddStatus({ kind: "error", text: `No player named "${name}" was found.` });
+      } else {
+        setAddStatus({
+          kind: "error",
+          text: "Couldn't send the request. Check your connection and try again.",
+        });
+      }
+    } finally {
+      setAddBusy(false);
+    }
+  };
+
   const numNotifications =
     Object.values(lobbyInvites).length + Object.values(friendRequests).length;
 
   return (
     <div
-      className={`w-full min-h-screen h-full p-5 pt-20 lg:pt-5 bg-[var(--component-background)] overflow-y-auto`}
+      className="w-full min-h-full lg:min-h-screen p-5 pt-3 lg:pt-5 bg-[var(--component-background)]"
     >
       <div className={styles.userProfile}>
         <div className="flex flex-row items-center gap-3">
         <div className={`${styles.circle}`}>
         {user?.profilePicture ? (
-          <img src={user.profilePicture} alt={user.username} className={`${styles.friendListImage}`} />
+          <img src={user.profilePicture} alt="" className={`${styles.friendListImage}`} />
           ) : (
 
-              <UserIcon className="size-5 " />
+              <UserIcon className="size-5" aria-hidden="true" />
             
           )}
           </div>
           <Popover>
             <PopoverTrigger asChild>
-              <button className="relative p-1 rounded hover:bg-[var(--component-background-hover)] transition-colors">
-                <BellIcon className="h-5 w-5" />
+              <button
+                type="button"
+                aria-label={
+                  numNotifications > 0
+                    ? `Notifications, ${numNotifications} new`
+                    : "Notifications"
+                }
+                className="relative p-1 rounded hover:bg-[var(--component-background-hover)] transition-colors"
+              >
+                <BellIcon className="h-5 w-5" aria-hidden="true" />
                 {numNotifications > 0 && (
-                  <Badge className="absolute -top-2 -right-2 rounded-full bg-red-500 text-white px-2 py-0.5 text-xs font-medium">
+                  <Badge aria-hidden="true" className="absolute -top-2 -right-2 rounded-full bg-red-500 text-white px-2 py-0.5 text-xs font-medium">
                     {numNotifications}
                   </Badge>
                 )}
@@ -201,7 +267,7 @@ export default function FriendList() {
                     {Object.entries(friendRequests).map(
                       ([key, friendRequest]) => (
                         <div
-                          key={friendRequest.userId}
+                          key={key}
                           className="flex items-start gap-3"
                         >
                           <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#bc6c25] text-white flex-shrink-0">
@@ -215,19 +281,21 @@ export default function FriendList() {
                             <div className="flex gap-2 mt-2">
                               <NextUiButton
                                 isIconOnly
+                                aria-label={`Decline friend request from ${friendRequest.username}`}
                                 onClick={() => handleDeclineFriend(key)}
                                 className="min-w-6 h-6 w-6 flex items-center gap-1 text-sm text-white rounded-full bg-red-500"
                               >
-                                <XMarkIcon className="size-4" />
+                                <XMarkIcon className="size-4" aria-hidden="true" />
                               </NextUiButton>
                               <NextUiButton
+                                aria-label={`Accept friend request from ${friendRequest.username}`}
                                 onClick={() =>
                                   handleAcceptFriend(key)
                                 }
                                 isIconOnly
                                 className="min-w-6 h-6 w-6 flex items-center gap-1 text-sm text-white rounded-full bg-[var(--primary)]"
                               >
-                                <CheckIcon className="size-4" />
+                                <CheckIcon className="size-4" aria-hidden="true" />
                               </NextUiButton>
                             </div>
                           </div>
@@ -252,10 +320,11 @@ export default function FriendList() {
                           <div className="flex gap-2 mt-2">
                             <NextUiButton
                               isIconOnly
+                              aria-label={`Decline lobby invite from ${invite.senderUsername}`}
                               onClick={() => handleDeclineInvite(key)}
                               className="min-w-6 h-6 w-6 flex items-center gap-1 text-sm text-white rounded-full bg-red-500"
                             >
-                              <XMarkIcon className="size-4" />
+                              <XMarkIcon className="size-4" aria-hidden="true" />
                             </NextUiButton>
                             <Tooltip
                               content={"You are already in a lobby"}
@@ -266,6 +335,7 @@ export default function FriendList() {
                             >
                               <span>
                                 <NextUiButton
+                                  aria-label={`Accept lobby invite from ${invite.senderUsername}`}
                                   onClick={() =>
                                     handleAcceptInvite(key, invite.lobbyId)
                                   }
@@ -273,7 +343,7 @@ export default function FriendList() {
                                   isDisabled={inLobby}
                                   className="min-w-6 h-6 w-6 flex items-center gap-1 text-sm text-white rounded-full bg-[var(--primary)]"
                                 >
-                                  <CheckIcon className="size-4" />
+                                  <CheckIcon className="size-4" aria-hidden="true" />
                                 </NextUiButton>
                               </span>
                             </Tooltip>
@@ -296,17 +366,27 @@ export default function FriendList() {
 
           <div>{user?.username}</div>
         </div>
-        <SettingsDropdown />
+        <div className="flex items-center gap-1">
+          <ThemeSwitcher />
+          <SettingsDropdown />
+        </div>
       </div>
       <div className={` ${styles.list} `}>
         <div className="flex justify-between items-center">
-          <p className="title">Friend List</p>
-          <Popover>
+          <h2 className="title">Friend List</h2>
+          <Popover
+            onOpenChange={(open) => {
+              if (!open) setAddStatus(null);
+            }}
+          >
             <PopoverTrigger asChild>
-              <PlusIcon
-                className={`size-5 ${iconStyles.icon}`}
-                color="#6F7172"
-              />
+              <button
+                type="button"
+                aria-label="Add friend"
+                className="p-1 rounded hover:bg-[var(--component-background-hover)] transition-colors"
+              >
+                <PlusIcon className="size-5" color="#6F7172" aria-hidden="true" />
+              </button>
             </PopoverTrigger>
             <PopoverContent
               sideOffset={5}
@@ -314,7 +394,7 @@ export default function FriendList() {
               align="start"
               className="w-72 p-4 bg-[var(--component-background)] rounded-md shadow-lg outline outline-[var(--component-background-hover)]"
             >
-              <div className="grid gap-4">
+              <form className="grid gap-4" onSubmit={handleAddFriend} noValidate>
                 <div className="space-y-2">
                   <h4 className="font-medium leading-none">Add Friend</h4>
                   <p className="text-sm">
@@ -322,42 +402,58 @@ export default function FriendList() {
                   </p>
                 </div>
                 <div className="grid gap-2">
-                  <div className="items-center">
-                    <input
-                      type="text"
-                      value={friendUsername}
-                      onChange={(e) => {
-                        setFriendUsername(e.target.value);
-                      }}
-                      onKeyDown={async (e) => {
-                        if (e.key === "Enter") {
-                          try {
-                            const service = new PlayerService();
-                            const response = await service.getByUsername<{ id: number }>(friendUsername);
-                            const receiver = response.data;
-                            await sendFriendRequestSignalR(receiver.id, user!.id, user!.username);
-                            setFriendUsername("");
-                          } catch (error: any) {
-                            if (error.status)
-                              toast(
-                                "You are already friends with " +
-                                  friendUsername
-                              );
-                          }
-                        }
-                      }}
-                      placeholder="Username"
-                      className="focus:outline outline-[var(--component-outline)] w-full col-span-2 h-8 text-white p-2 rounded bg-[var(--component-background-hover)] text-[var(--font-color)]"
-                    />
+                  <label htmlFor="add-friend-username" className="text-sm">
+                    Username
+                  </label>
+                  <input
+                    id="add-friend-username"
+                    type="text"
+                    autoComplete="off"
+                    autoCapitalize="off"
+                    spellCheck={false}
+                    value={friendUsername}
+                    onChange={(e) => {
+                      setFriendUsername(e.target.value);
+                      setAddStatus(null);
+                    }}
+                    placeholder="Username"
+                    className="dz-input"
+                  />
+                  <div aria-live="polite" className="min-h-[1.25rem]">
+                    {addStatus && (
+                      <p
+                        className={`text-sm ${
+                          addStatus.kind === "error"
+                            ? "text-[var(--danger)]"
+                            : "text-[var(--primary)]"
+                        }`}
+                      >
+                        {addStatus.kind === "error" ? "Error: " : ""}
+                        {addStatus.text}
+                      </p>
+                    )}
                   </div>
+                  <NextUiButton
+                    type="submit"
+                    isLoading={addBusy}
+                    className="w-full bg-[var(--primary)] text-white"
+                  >
+                    Send request
+                  </NextUiButton>
                 </div>
-              </div>
+              </form>
             </PopoverContent>
           </Popover>
         </div>
 
+        {friends && friends.length === 0 && (
+          <p className="text-sm text-[var(--font-color-muted)]">
+            No friends yet. Use the + button to send a friend request.
+          </p>
+        )}
+
         {friends &&
-          friends
+          [...friends]
             .sort((a: FriendlistUser, b: FriendlistUser) => {
               if (a.online && !b.online) return -1;
               if (!a.online && b.online) return 1;

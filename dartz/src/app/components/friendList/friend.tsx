@@ -1,16 +1,13 @@
 import React, { useContext, useState } from "react";
 import { useRouter } from "next/navigation";
-import styles from "../../styles/friendList.module.scss";
 import iconStyles from "../../styles/icon.module.scss";
 import {
   UserMinusIcon,
   EllipsisHorizontalIcon,
-  UserIcon
+  UserIcon,
 } from "@heroicons/react/24/solid";
 import { FriendlistUser } from "@/app/utils/types";
 import UserComponent from "./User";
-import { DotIcon } from "lucide-react";
-import { Tooltip } from "@nextui-org/react";
 import {
   Popover,
   PopoverContent,
@@ -19,6 +16,7 @@ import {
 import FriendsService from "@/app/services/backend/friendsService";
 import { UserContext } from "../userProvider/userProvider";
 import { useFriendsStore } from "@/app/utils/globalStore";
+import { toast } from "sonner";
 
 interface FriendProps {
   friendlistUser: FriendlistUser;
@@ -30,45 +28,60 @@ export default function Friend({ friendlistUser }: FriendProps) {
   const { user } = useContext(UserContext)!;
   const { fetchFriends } = useFriendsStore();
   const [open, setOpen] = useState(false);
+  const [confirmingRemove, setConfirmingRemove] = useState(false);
+  const username = friendlistUser.user!.username;
+
+  const handleOpenChange = (next: boolean) => {
+    setOpen(next);
+    if (!next) setConfirmingRemove(false);
+  };
 
   const handleRemoveFriend = async () => {
     setOpen(false);
-    await friendsService.removeFriend(user!.id, friendlistUser.user!.id);
+    setConfirmingRemove(false);
+    try {
+      await friendsService.removeFriend(user!.id, friendlistUser.user!.id);
+      toast(`${username} was removed from your friends`);
+    } catch {
+      toast.error(`Could not remove ${username}`);
+    }
     fetchFriends(user!.id);
   };
 
   const handleShowProfile = () => {
     setOpen(false);
-    // Navigate to friend's profile or open profile modal
     router.push(`/profile/${friendlistUser.user!.id}`);
   };
 
   return (
     <div className="flex items-center justify-between mb-5 text-sm">
-      <div className="flex items-center gap-1">
-        <UserComponent username={friendlistUser.user!.username} ProfilePicture={friendlistUser.user!.profilePicture} />
-        <Tooltip
-          className="text-black"
-          showArrow
-          content={friendlistUser.online ? "online" : "offline"}
-          closeDelay={0}
-        >
-          <DotIcon
-            viewBox="6 6 12 12"
-            color={friendlistUser.online ? "green" : "red"}
-          ></DotIcon>
-        </Tooltip>
+      <div className="flex items-center gap-2 min-w-0">
+        <UserComponent username={username} ProfilePicture={friendlistUser.user!.profilePicture} />
+        {/* Status is shown by shape (filled vs hollow), colour and hidden text, never colour alone. */}
+        <span
+          role="img"
+          aria-label={friendlistUser.online ? "online" : "offline"}
+          title={friendlistUser.online ? "Online" : "Offline"}
+          className={`inline-block size-2.5 shrink-0 rounded-full border-2 ${
+            friendlistUser.online
+              ? "bg-green-500 border-green-500"
+              : "bg-transparent border-[var(--secondary)]"
+          }`}
+        />
       </div>
 
-      <Popover open={open} onOpenChange={setOpen}>
+      <Popover open={open} onOpenChange={handleOpenChange}>
         <PopoverTrigger asChild>
-          <button 
+          <button
+            type="button"
+            aria-label={`Options for ${username}`}
             className="p-1 rounded hover:bg-[var(--component-background-hover)] transition-colors"
             onPointerDown={(e) => e.stopPropagation()}
           >
             <EllipsisHorizontalIcon
               className={`size-5 ${iconStyles.icon}`}
               color="#6F7172"
+              aria-hidden="true"
             />
           </button>
         </PopoverTrigger>
@@ -76,27 +89,52 @@ export default function Friend({ friendlistUser }: FriendProps) {
           sideOffset={5}
           side="left"
           align="start"
-          className="w-44 p-3 bg-[var(--component-background)] rounded-md shadow-lg outline outline-[var(--component-background-hover)]"
+          className="w-48 p-3 bg-[var(--component-background)] rounded-md shadow-lg outline outline-[var(--component-background-hover)]"
           onPointerDown={(e) => e.stopPropagation()}
         >
           <div className="grid gap-1">
             <h4 className="font-medium leading-none mb-2 text-sm text-[var(--font-color-muted)]">
-              {friendlistUser.user?.username}
+              {username}
             </h4>
-            <button
-              onClick={handleShowProfile}
-              className="flex items-center gap-3 w-full px-2 py-2 rounded-md text-sm hover:bg-[var(--component-background-hover)] transition-colors text-left"
-            >
-              <UserIcon className="size-4" />
-              Show Profile
-            </button>
-            <button
-              onClick={handleRemoveFriend}
-              className="flex items-center gap-3 w-full px-2 py-2 rounded-md text-sm text-red-400 hover:bg-[var(--component-background-hover)] transition-colors text-left"
-            >
-              <UserMinusIcon className="size-4" />
-              Remove Friend
-            </button>
+            {confirmingRemove ? (
+              <div role="group" aria-label={`Confirm removing ${username}`} className="grid gap-2">
+                <p className="text-sm">Remove {username} from your friends?</p>
+                <button
+                  type="button"
+                  onClick={handleRemoveFriend}
+                  className="flex items-center justify-center gap-2 w-full px-2 py-2 rounded-md text-sm font-medium bg-red-600 text-white hover:bg-red-700 transition-colors"
+                >
+                  <UserMinusIcon className="size-4" aria-hidden="true" />
+                  Remove
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmingRemove(false)}
+                  className="w-full px-2 py-2 rounded-md text-sm hover:bg-[var(--component-background-hover)] transition-colors"
+                >
+                  Cancel
+                </button>
+              </div>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={handleShowProfile}
+                  className="flex items-center gap-3 w-full px-2 py-2 rounded-md text-sm hover:bg-[var(--component-background-hover)] transition-colors text-left"
+                >
+                  <UserIcon className="size-4" aria-hidden="true" />
+                  Show Profile
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmingRemove(true)}
+                  className="flex items-center gap-3 w-full px-2 py-2 rounded-md text-sm text-[var(--danger)] hover:bg-[var(--component-background-hover)] transition-colors text-left"
+                >
+                  <UserMinusIcon className="size-4" aria-hidden="true" />
+                  Remove Friend
+                </button>
+              </>
+            )}
           </div>
         </PopoverContent>
       </Popover>

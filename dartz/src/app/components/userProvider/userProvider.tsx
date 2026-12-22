@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { User } from "@/app/utils/types";
 import PlayerService from "@/app/services/backend/playerService";
-import { LoadingSpinner } from "../loadingSpinner/loadingSpinner";
+import { StartupScreen } from "./startupScreen";
 import { registerUser, setGameServerToken } from "@/app/services/gameServer/signalRClient";
 
 export const UserContext = React.createContext<{
@@ -48,11 +48,7 @@ export const UserProvider: React.FC<{ children: React.ReactNode }> = ({
   }, [user]);
 
   if (loading) {
-    return (
-      <div className="flex flex-col items-center justify-center h-screen">
-        <LoadingSpinner label="Waiting for API... (this may take up to a minute)" />
-      </div>
-    );
+    return <StartupScreen />;
   }
 
   return (

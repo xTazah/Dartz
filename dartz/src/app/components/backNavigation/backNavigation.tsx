@@ -13,11 +13,11 @@ export default function BackNavigation() {
 
   return (
     <div className={`${styles.backWrapper} flex justify-left items-center`}>
-      <button onClick={handleBack} aria-label="Go Back">
-        <ChevronLeftIcon className="size-6" color="#FFF" />
+      <button type="button" onClick={handleBack} aria-label="Go Back">
+        <ChevronLeftIcon className="size-6" color="currentColor" />
       </button>
-      <button onClick={handleForward} aria-label="Go Forward">
-        <ChevronRightIcon className="size-6" color="#FFF" />
+      <button type="button" onClick={handleForward} aria-label="Go Forward">
+        <ChevronRightIcon className="size-6" color="currentColor" />
       </button>
     </div>
   );
