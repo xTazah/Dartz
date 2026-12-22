@@ -18,6 +18,8 @@ public class MatchSubmitter
     public async Task SubmitMatchAsync(ServerLobby lobby)
     {
         if (lobby.WinnerUserId == null) return;
+        // Bots have no account, and wins against them must not count toward stats.
+        if (lobby.Players.Any(p => p.IsBot)) return;
 
         var payload = new
         {

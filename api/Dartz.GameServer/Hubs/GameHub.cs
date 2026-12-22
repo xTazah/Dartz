@@ -2,6 +2,7 @@ using System.Security.Claims;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
+using Dartz.GameServer.Bots;
 using Dartz.GameServer.Models;
 using Dartz.GameServer.Services;
 
@@ -22,6 +23,7 @@ public partial class GameHub : Hub
     private readonly MatchSubmitter _matchSubmitter;
     private readonly FriendshipClient _friendshipClient;
     private readonly LocalPlayerClient _localPlayerClient;
+    private readonly BotTurnService _bots;
 
     private static readonly Regex LobbyIdPattern = new("^[A-Za-z0-9]{1,16}$", RegexOptions.Compiled);
     private static readonly Regex HexColorPattern = new("^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$", RegexOptions.Compiled);
@@ -36,7 +38,7 @@ public partial class GameHub : Hub
 
     public GameHub(LobbyManager lobbies, PresenceTracker presence, InviteManager invites,
         MatchSubmitter matchSubmitter, FriendshipClient friendshipClient,
-        LocalPlayerClient localPlayerClient)
+        LocalPlayerClient localPlayerClient, BotTurnService bots)
     {
         _lobbies = lobbies;
         _presence = presence;
@@ -44,6 +46,7 @@ public partial class GameHub : Hub
         _matchSubmitter = matchSubmitter;
         _friendshipClient = friendshipClient;
         _localPlayerClient = localPlayerClient;
+        _bots = bots;
     }
 
     /// <summary>The authenticated username from the JWT. Never trust a client-supplied name.</summary>
@@ -75,7 +78,7 @@ public partial class GameHub : Hub
         lobby.Players.Any(p => p.UserId == userId) || lobby.Spectators.Any(s => s.UserId == userId);
 
     /// <summary>SignalR group of a lobby; always built from the canonical lobby id.</summary>
-    private static string GroupOf(ServerLobby lobby) => $"lobby_{lobby.Id}";
+    internal static string GroupOf(ServerLobby lobby) => $"lobby_{lobby.Id}";
 
     /// <summary>
     /// The authenticated player id, taken from the validated JWT on the connection.
@@ -260,6 +263,7 @@ public partial class GameHub : Hub
 
         await Groups.AddToGroupAsync(Context.ConnectionId, GroupOf(lobby));
         await Clients.Group(GroupOf(lobby)).SendAsync("LobbyUpdated", lobby);
+        _bots.Kick(lobby); // bots pause while no human is connected
         return lobby;
     }
 
@@ -284,6 +288,7 @@ public partial class GameHub : Hub
         {
             await PurgeInvitesForLobby(lobby.Id);
         }
+        _bots.Kick(lobby);
     }
 
     // Removes any pending invites targeting lobbyId and notifies each recipient
@@ -442,11 +447,12 @@ public partial class GameHub : Hub
             lobby.CurrentTurnDarts = null;
         }
         await Clients.Group(GroupOf(lobby)).SendAsync("LobbyUpdated", lobby);
+        _bots.Kick(lobby);
     }
 
     /// <summary>True if the authenticated user may act for this player (it is them, or a local player they control).</summary>
     private static bool CanActFor(ServerPlayer player, int authId) =>
-        player.UserId == authId || player.ControlledByUserId == authId;
+        !player.IsBot && (player.UserId == authId || player.ControlledByUserId == authId);
 
     /// <param name="userId">The player being thrown for (the caller or a local player they control).</param>
     public async Task SubmitThrow(string lobbyId, int userId, ServerThrow dartThrow)
@@ -478,34 +484,22 @@ public partial class GameHub : Hub
         await BroadcastTurnResult(lobby, result, skippedUserId: null);
     }
 
-    /// <summary>
-    /// Sends the post-turn events: LobbyUpdated, then (for skips) TurnSkipped,
-    /// then LegWon for a non-final leg or GameFinished for the match.
-    /// </summary>
+    /// <summary>Submits a finished match, sends the post-turn events and lets a following bot throw.</summary>
     private async Task BroadcastTurnResult(ServerLobby lobby, TurnResult result, int? skippedUserId)
     {
-        var group = Clients.Group(GroupOf(lobby));
-        await group.SendAsync("LobbyUpdated", lobby);
-
-        if (skippedUserId.HasValue)
-            await group.SendAsync("TurnSkipped", skippedUserId.Value);
-
-        if (result == TurnResult.LegWon && lobby.LastLegWon != null)
-        {
-            await group.SendAsync("LegWon", lobby.LastLegWon);
-        }
-        else if (result == TurnResult.GameFinished)
-        {
-            // Save match exactly once from the server
+        // Save match exactly once from the server
+        if (result == TurnResult.GameFinished)
             _ = _matchSubmitter.SubmitMatchAsync(lobby);
-            await group.SendAsync("GameFinished", lobby.WinnerUserId);
-        }
+
+        await SendTurnEventsAsync(Clients.Group(GroupOf(lobby)), lobby, result, skippedUserId);
+        _bots.Kick(lobby);
     }
 
     /// <summary>
     /// Reverts the last processed turn (including leg/set wins and skipped turns).
     /// Allowed for the lobby owner, the player who threw that turn, or that
-    /// player's controller. Not available once the match is finished.
+    /// player's controller. Bot turns after it are reverted along with it.
+    /// Not available once the match is finished.
     /// </summary>
     public async Task UndoTurn(string lobbyId, int requestingUserId)
     {
@@ -528,7 +522,7 @@ public partial class GameHub : Hub
             if (!allowed)
                 throw new HubException("Only the lobby owner or the player who threw last can undo");
 
-            GameModeLogic.UndoLastTurn(lobby);
+            GameModeLogic.UndoLastHumanTurn(lobby);
             lobby.SkipVotes.Clear();
             lobby.CurrentTurnDarts = null;
         }
@@ -600,7 +594,7 @@ public partial class GameHub : Hub
             var currentPlayer = lobby.Players[lobby.CurrentPlayerIndex];
             skippedUserId = currentPlayer.UserId;
             // Can only skip a disconnected player (benign race if they reconnected)
-            if (currentPlayer.Connected) return;
+            if (currentPlayer.Connected || currentPlayer.IsBot) return;
             // Voter must be a connected, non-local player in this lobby. Local
             // players never vote and are not counted as voters.
             if (!lobby.Players.Any(p => p.UserId == voterUserId && p.Connected && p.ControlledByUserId == null)) return;
@@ -610,7 +604,7 @@ public partial class GameHub : Hub
             lobby.SkipVotes.Add(voterUserId);
 
             int connectedCount = lobby.Players.Count(p =>
-                p.Connected && p.ControlledByUserId == null && p.UserId != currentPlayer.UserId);
+                p.Connected && !p.IsBot && p.ControlledByUserId == null && p.UserId != currentPlayer.UserId);
             votesNeeded = (int)Math.Ceiling(connectedCount / 2.0);
             voteCount = lobby.SkipVotes.Count;
 

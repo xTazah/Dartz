@@ -27,6 +27,13 @@ Test it live at [dartz.finn-koehler.com](https://dartz.finn-koehler.com).
 - **Undo** — the lobby owner can revert the most recent turn.
 - **Play Again** after a match resets scores, legs, and sets for the same
   lobby without requiring everyone to re-join.
+- **Bots** in four difficulties (easy to pro, roughly 30 to 94 points per turn)
+  fill up a lobby in every game mode. The Game Server throws for them, dart by
+  dart, with a normally distributed scatter around a sensible target. Undo
+  rewinds past bot turns to the last human turn, and bots wait while no human
+  is connected. Matches with bots are not saved and don't count toward stats.
+  Their pace is configurable (`Bots__FirstDartDelayMs`, `Bots__DartDelayMs`,
+  `Bots__TurnEndDelayMs`, `Bots__NewLegDelayMs`).
 - Three game modes, all played with the same legs/sets match format:
   - **501** — classic countdown; first to exactly zero wins the leg.
   - **Around the Clock** — hit 1 through 20 in order (any multiplier counts),

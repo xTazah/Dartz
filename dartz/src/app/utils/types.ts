@@ -38,7 +38,11 @@ export type Player = ConnectedPlayer & {
   sets: number;
   /** Set when this is a local player throwing on another user's device. */
   controlledByUserId: number | null;
+  /** Set for server-controlled bots; their user id is negative and has no account. */
+  botDifficulty?: BotDifficulty | null;
 };
+
+export type BotDifficulty = "easy" | "medium" | "hard" | "pro";
 
 export type ConnectedPlayer = {
   user: User;

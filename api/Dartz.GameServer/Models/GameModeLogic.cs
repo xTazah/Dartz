@@ -103,6 +103,19 @@ public static class GameModeLogic
         return true;
     }
 
+    /// <summary>
+    /// Undoes the last human turn and every bot turn after it. Undoing only a bot
+    /// turn would be pointless: the bot would throw again at once.
+    /// </summary>
+    /// <returns>false (and nothing changes) if there is no human turn to undo.</returns>
+    public static bool UndoLastHumanTurn(ServerLobby lobby)
+    {
+        int index = lobby.UndoHistory.FindLastIndex(s => !s.IsBotTurn);
+        if (index < 0) return false;
+        while (lobby.UndoHistory.Count > index) UndoLastTurn(lobby);
+        return true;
+    }
+
     public static int GetStartingScore(string gameModeKey)
     {
         if (IsSequenceMode(gameModeKey)) return 1;
@@ -114,6 +127,7 @@ public static class GameModeLogic
         lobby.UndoHistory.Add(new TurnSnapshot
         {
             ThrowerUserId = thrower.UserId,
+            IsBotTurn = thrower.IsBot,
             CurrentPlayerIndex = lobby.CurrentPlayerIndex,
             LegStarterIndex = lobby.LegStarterIndex,
             CurrentLegNumber = lobby.CurrentLegNumber,

@@ -5,14 +5,16 @@ import { GameMode, Lobby, GameStatus, OutMode, User, Throw } from "../utils/type
 import IdGenerator from "../utils/idGenerator";
 import { GAME_MODES, findGameMode } from "../utils/constants";
 import { withHubToast } from "../utils/hubError";
+import { toBotDifficulty } from "../gameLogic/bots";
 
 const OUT_MODES: OutMode[] = ["double", "straight", "master"];
 
 const toOutMode = (value: unknown): OutMode =>
   OUT_MODES.includes(value as OutMode) ? (value as OutMode) : "double";
 
+// Bots have negative ids; only 0 is never a player.
 const toUserId = (value: unknown): number | null =>
-  typeof value === "number" && value > 0 ? value : null;
+  typeof value === "number" && value !== 0 ? value : null;
 
 // Maps a ServerLobby (from the game server, camelCase JSON) to a frontend Lobby.
 export function mapServerLobbyToLobby(serverLobby: any): Lobby {
@@ -42,6 +44,7 @@ export function mapServerLobbyToLobby(serverLobby: any): Lobby {
       legs: p.legs,
       sets: p.sets,
       controlledByUserId: toUserId(p.controlledByUserId),
+      botDifficulty: toBotDifficulty(p.botDifficulty),
     })),
     spectators: (serverLobby.spectators ?? []).map((s: any) => ({
       user: {
