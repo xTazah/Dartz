@@ -11,6 +11,27 @@ const GAME_SERVER_URL =
 let connection: HubConnection | null = null;
 let startPromise: Promise<void> | null = null;
 
+// A new connection is unknown to the server until it registers again.
+let registeredUser: { id: number; username: string } | null = null;
+const reconnectListeners = new Set<() => void>();
+
+/** Runs after a lost connection is back and registered. Returns an unsubscribe function. */
+export function onReconnected(listener: () => void): () => void {
+  reconnectListeners.add(listener);
+  return () => { reconnectListeners.delete(listener); };
+}
+
+async function handleReconnected(conn: HubConnection): Promise<void> {
+  if (!registeredUser) return; // first connect, or logged out
+  try {
+    await conn.invoke("Register", registeredUser.id, registeredUser.username);
+  } catch (error) {
+    console.warn("Could not register after reconnecting", error);
+    return;
+  }
+  reconnectListeners.forEach((listener) => listener());
+}
+
 // JWT for the game-server connection, kept in memory only (never localStorage,
 // so it isn't exposed to XSS). Set from the login/session response.
 let accessToken: string | null = null;
@@ -28,6 +49,8 @@ export function getConnection(): HubConnection {
       .withAutomaticReconnect([0, 1000, 2000, 5000, 10000, 30000])
       .configureLogging(LogLevel.Information)
       .build();
+    const created = connection;
+    created.onreconnected(() => handleReconnected(created));
   }
   return connection;
 }
@@ -46,6 +69,7 @@ async function startWithRetry(conn: HubConnection): Promise<void> {
     if (delay > 0) await new Promise((r) => setTimeout(r, delay));
     try {
       await conn.start();
+      void handleReconnected(conn);
       return;
     } catch (err) {
       lastErr = err;
@@ -75,9 +99,11 @@ export async function registerUser(
 ): Promise<void> {
   const conn = await ensureConnected();
   await conn.invoke("Register", userId, username);
+  registeredUser = { id: userId, username };
 }
 
 export async function disconnectSignalR(): Promise<void> {
+  registeredUser = null;
   if (connection && connection.state !== HubConnectionState.Disconnected) {
     await connection.stop();
   }

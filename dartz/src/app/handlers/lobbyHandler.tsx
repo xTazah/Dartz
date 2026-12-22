@@ -1,5 +1,6 @@
 "use client";
 import * as gameServerLobby from "../services/gameServer/lobbyService";
+import { joinLobbyWithPassword } from "../services/gameServer/accessService";
 import { GameMode, Lobby, GameStatus, OutMode, User, Throw } from "../utils/types";
 import IdGenerator from "../utils/idGenerator";
 import { GAME_MODES, findGameMode } from "../utils/constants";
@@ -70,6 +71,7 @@ export function mapServerLobbyToLobby(serverLobby: any): Lobby {
     legStarterIndex: typeof serverLobby.legStarterIndex === "number" ? serverLobby.legStarterIndex : 0,
     lastTurnUserId: toUserId(serverLobby.lastTurnUserId),
     winnerUserId: toUserId(serverLobby.winnerUserId),
+    hasPassword: serverLobby.hasPassword === true,
     customData: serverLobby.currentTurnDarts
       ? { currentTurnDarts: serverLobby.currentTurnDarts }
       : undefined,
@@ -108,6 +110,14 @@ class LobbyHandler {
     );
     if (!serverLobby) return null;
     return mapServerLobbyToLobby(serverLobby);
+  }
+
+  /** Rejects with the server's message when the password is wrong. */
+  static async joinLobbyWithPassword(lobbyId: string, user: User, password: string): Promise<Lobby | null> {
+    const serverLobby = await joinLobbyWithPassword(
+      lobbyId, user!.profilePicture, user!.dartColor ?? "#e42b2bff", password
+    );
+    return serverLobby ? mapServerLobbyToLobby(serverLobby) : null;
   }
 
   static async leaveLobby(lobbyId: string, userId: number): Promise<void> {

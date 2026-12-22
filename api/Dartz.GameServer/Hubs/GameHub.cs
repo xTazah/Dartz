@@ -209,20 +209,25 @@ public partial class GameHub : Hub
         return lobby;
     }
 
-    public async Task<ServerLobby?> JoinLobby(string lobbyId, int userId, string username,
-        string initial, string? profilePicture, string dartColor)
+    public Task<ServerLobby?> JoinLobby(string lobbyId, int userId, string username,
+        string initial, string? profilePicture, string dartColor) =>
+        JoinLobbyCore(lobbyId, profilePicture, dartColor, password: null);
+
+    private async Task<ServerLobby?> JoinLobbyCore(string lobbyId, string? profilePicture,
+        string dartColor, string? password)
     {
-        userId = RequireAuth();
+        var userId = RequireAuth();
 
         // Display identity comes from the token so nobody can pose as another user.
-        username = AuthUsername;
-        initial = InitialOf(username);
+        var username = AuthUsername;
+        var initial = InitialOf(username);
         profilePicture = SanitizeProfilePicture(profilePicture);
         dartColor = SanitizeColor(dartColor);
 
         // A missing lobby keeps returning null (the client shows "not found").
         var lobby = _lobbies.GetLobby(lobbyId);
         if (lobby == null) return null;
+        var verifiedPassword = VerifyPassword(lobby, userId, password);
 
         ServerPlayer? player = null;
         lock (lobby.SyncRoot)
@@ -230,6 +235,7 @@ public partial class GameHub : Hub
             // The last member may have left (and the lobby been dropped) between
             // the lookup and taking the lock.
             if (!ReferenceEquals(_lobbies.GetLobby(lobby.Id), lobby)) return null;
+            RequireAccess(lobby, userId, verifiedPassword);
 
             bool alreadyMember = IsMember(lobby, userId);
             bool canJoinAsPlayer = lobby.GameStatus == GameStatus.Waiting
@@ -663,6 +669,7 @@ public partial class GameHub : Hub
         if (authId == null) return;
         userId = authId.Value;
 
+        KeepInviteAccess(userId, key);
         if (_invites.RemoveLobbyInvite(userId, key))
         {
             // Keep other sessions of the same user in sync (e.g. a second tab)

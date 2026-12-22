@@ -19,6 +19,7 @@ import {
 import { Tooltip } from "@nextui-org/react";
 import LobbyHandler from "@/app/handlers/lobbyHandler";
 import { toast } from "sonner";
+import RejoinBanner from "./RejoinBanner";
 
 export default function Dashboard() {
   const router = useRouter();
@@ -88,6 +89,7 @@ export default function Dashboard() {
     <div
       className={styles.dashboard + " grid grid-cols-2 lg:grid-cols-3 gap-8 [&>*]:min-w-0"}
     >
+      <RejoinBanner />
       <div
         className={
           styles.tile +

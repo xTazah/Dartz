@@ -14,22 +14,23 @@ export default function LeaveGameModal({ isOpen, onClose, onConfirm }: LeaveGame
       <ModalContent className="bg-[var(--component-background)] text-[var(--font-color)]">
         <ModalHeader className="flex gap-2 items-center">
           <ExclamationTriangleIcon className="w-6 h-6 text-warning" />
-          Leave Game?
+          Leave this page?
         </ModalHeader>
         <ModalBody>
           <p>
-            You are currently in a game. If you leave now, you will be marked as disconnected.
+            You will be shown as disconnected, but you keep your place in the lobby.
           </p>
           <p className="text-sm text-default-500">
-            Are you sure you want to leave?
+            You can come back with the lobby code. If you are playing in a running game, the
+            dashboard also shows a Rejoin button.
           </p>
         </ModalBody>
         <ModalFooter>
           <Button variant="light" onPress={onClose}>
-            Cancel
+            Stay
           </Button>
           <Button color="danger" onPress={onConfirm}>
-            Leave Game
+            Leave page
           </Button>
         </ModalFooter>
       </ModalContent>

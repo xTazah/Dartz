@@ -37,8 +37,14 @@ public class ServerLobby
     public CurrentTurnDarts? CurrentTurnDarts { get; set; }
     public HashSet<int> SkipVotes { get; set; } = new(); // UserIds who voted to skip current turn
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public bool HasPassword => Access.Password != null;
 
     // ---------- server-only state ----------
+
+    [JsonIgnore] public LobbyAccess Access { get; } = new();
+
+    /// <summary>Since when no human is connected; null while someone is (or nobody joined yet).</summary>
+    [JsonIgnore] public DateTime? AbandonedSince { get; set; }
 
     /// <summary>1-based number of the leg currently being played (match-wide).</summary>
     [JsonIgnore] public int CurrentLegNumber { get; set; } = 1;
