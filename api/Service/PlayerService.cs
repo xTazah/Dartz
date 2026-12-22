@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -27,6 +27,11 @@ namespace Dartz.Service
             //    player.PasswordHash = _passwordService.Hash(player.PasswordHash);
             //}
             _playerRepository.UpdatePlayer(player);
+        }
+
+        public void SetPassword(int playerId, string newPassword)
+        {
+            _playerRepository.UpdatePasswordHash(playerId, _passwordService.Hash(newPassword));
         }
 
         public int AddPlayer(Player player, string? dartColor = null)
