@@ -462,8 +462,13 @@ export default function FriendList() {
             })
             .map((friend) => (
               <Draggable
-                id={friend.user!.id}
-                data={{ type: DragDataType.FRIEND, customData: friend.user }}
+                id={`friend-${friend.user!.id}`}
+                data={{
+                  type: DragDataType.FRIEND,
+                  label: friend.user!.username,
+                  picture: friend.user!.profilePicture,
+                  customData: friend.user,
+                }}
                 key={friend.user?.id}
               >
                 <Friend friendlistUser={friend} />

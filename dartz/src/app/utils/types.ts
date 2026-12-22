@@ -129,18 +129,30 @@ export interface FriendlistUser {
 
 export enum DragDataType {
   FRIEND = "FRIEND",
+  PLAYER = "PLAYER",
   OTHER = "OTHER",
 }
 
 export interface DropZoneProps {
   dropzoneId: string;
   allowedDataTypes: DragDataType[];
+  /** Name read out to screen readers. */
+  label: string;
   onDrop: (event: DragEndEvent) => void;
 }
 
+export interface DragPayload {
+  type: DragDataType;
+  /** Shown in the drag overlay and hints. */
+  label: string;
+  picture?: string | null;
+  customData?: any;
+}
+
 export interface DraggableProps {
-  id: number;
-  data: { type: DragDataType; customData?: any };
+  /** Unique across all draggables, so prefix it with the kind (`friend-3`). */
+  id: string;
+  data: DragPayload;
   children: ReactNode;
   className?: string; // allow styling
 }

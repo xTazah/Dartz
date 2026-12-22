@@ -5,6 +5,7 @@ import {
   UserMinusIcon,
   EllipsisHorizontalIcon,
   UserIcon,
+  PaperAirplaneIcon,
 } from "@heroicons/react/24/solid";
 import { FriendlistUser } from "@/app/utils/types";
 import UserComponent from "./User";
@@ -17,6 +18,8 @@ import FriendsService from "@/app/services/backend/friendsService";
 import { UserContext } from "../userProvider/userProvider";
 import { useFriendsStore } from "@/app/utils/globalStore";
 import { toast } from "sonner";
+import { useCurrentLobbyStore } from "@/app/utils/currentLobbyStore";
+import { inviteFriend } from "../DragDrop/inviteFriend";
 
 interface FriendProps {
   friendlistUser: FriendlistUser;
@@ -25,7 +28,8 @@ interface FriendProps {
 export default function Friend({ friendlistUser }: FriendProps) {
   const router = useRouter();
   const friendsService = new FriendsService();
-  const { user } = useContext(UserContext)!;
+  const { user, inLobby } = useContext(UserContext)!;
+  const inviteTarget = useCurrentLobbyStore((s) => s.target);
   const { fetchFriends } = useFriendsStore();
   const [open, setOpen] = useState(false);
   const [confirmingRemove, setConfirmingRemove] = useState(false);
@@ -46,6 +50,13 @@ export default function Friend({ friendlistUser }: FriendProps) {
       toast.error(`Could not remove ${username}`);
     }
     fetchFriends(user!.id);
+  };
+
+  // Non-drag counterpart of dropping a friend on the lobby or a mode tile.
+  const handleInvite = () => {
+    setOpen(false);
+    if (inviteTarget) void inviteFriend(inviteTarget, friendlistUser.user!.id, user!);
+    else router.push(`/lobby?mode=x01&invite=${friendlistUser.user!.id}`);
   };
 
   const handleShowProfile = () => {
@@ -76,7 +87,6 @@ export default function Friend({ friendlistUser }: FriendProps) {
             type="button"
             aria-label={`Options for ${username}`}
             className="p-1 rounded hover:bg-[var(--component-background-hover)] transition-colors"
-            onPointerDown={(e) => e.stopPropagation()}
           >
             <EllipsisHorizontalIcon
               className={`size-5 ${iconStyles.icon}`}
@@ -90,7 +100,6 @@ export default function Friend({ friendlistUser }: FriendProps) {
           side="left"
           align="start"
           className="w-48 p-3 bg-[var(--component-background)] rounded-md shadow-lg outline outline-[var(--component-background-hover)]"
-          onPointerDown={(e) => e.stopPropagation()}
         >
           <div className="grid gap-1">
             <h4 className="font-medium leading-none mb-2 text-sm text-[var(--font-color-muted)]">
@@ -117,6 +126,16 @@ export default function Friend({ friendlistUser }: FriendProps) {
               </div>
             ) : (
               <>
+                {(inviteTarget || !inLobby) && (
+                  <button
+                    type="button"
+                    onClick={handleInvite}
+                    className="flex items-center gap-3 w-full px-2 py-2 rounded-md text-sm hover:bg-[var(--component-background-hover)] transition-colors text-left"
+                  >
+                    <PaperAirplaneIcon className="size-4" aria-hidden="true" />
+                    {!inviteTarget ? "Start lobby & invite" : inviteTarget.spectate ? "Invite to watch" : "Invite to lobby"}
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={handleShowProfile}

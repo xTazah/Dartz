@@ -7,7 +7,7 @@ import FriendList from "../../components/friendList/friendList";
 import { withAuth } from "@/app/components/withAuth";
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
-import { DndContext } from "@dnd-kit/core";
+import DndProvider from "@/app/components/DragDrop/dndProvider";
 import { XMarkIcon } from "@heroicons/react/24/solid";
 import PhoneNavigation from "@/app/components/navigation/phoneNavigation";
 
@@ -65,7 +65,7 @@ function ProtectedLayout({
   }, [friendListOpen]);
 
   return (
-    <DndContext>
+    <DndProvider onFriendPointerDrag={() => setFriendListOpen(false)}>
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-3 focus:py-2 focus:rounded-md focus:bg-[var(--primary)] focus:text-white"
@@ -131,7 +131,7 @@ function ProtectedLayout({
           friendListId={FRIEND_PANEL_ID}
         />
       </div>
-    </DndContext>
+    </DndProvider>
   );
 }
 

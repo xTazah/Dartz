@@ -7,7 +7,7 @@ import HistoryList from "../matchHistory/historyList";
 import Image from "next/image";
 import Statistics from "../statistics/statistics";
 import { MODE_FAMILIES } from "@/app/utils/constants";
-import type { ModeFamily } from "@/app/utils/constants";
+import ModeTile from "./modeTile";
 import { PlayerStatsResponse } from "@/app/utils/types";
 import MatchService from "@/app/services/backend/matchService";
 import { UserContext } from "../userProvider/userProvider";
@@ -39,10 +39,6 @@ export default function Dashboard() {
       .then((res) => setDashStats(res.data))
       .catch((err) => console.error("Dashboard stats error:", err));
   }, [user?.id]);
-
-  const navigateToLobby = (family: ModeFamily) => {
-    router.push(`/lobby?mode=${family.id}`);
-  };
 
   // Codes are generated as upper-case letters and digits (see IdGenerator), so
   // whitespace is never part of a code and case can safely be normalised.
@@ -181,17 +177,7 @@ export default function Dashboard() {
       </div>
       <div className={"col-span-2 grid grid-cols-3 gap-3 md:gap-4 lg:gap-8"}>
         {MODE_FAMILIES.map((family) => (
-          <button
-            type="button"
-            key={family.id}
-            aria-label={`Create ${family.name} lobby`}
-            title={family.description}
-            className={`${styles.tile} ${styles.modes} flex justify-center items-center flex-col`}
-            onClick={() => navigateToLobby(family)}
-          >
-            <family.Icon aria-hidden="true" className="modeIcons" color="#6F7172" />
-            <span className="text-center text-sm lg:text-md">{family.name}</span>
-          </button>
+          <ModeTile key={family.id} family={family} />
         ))}
       </div>
       <div className={"block lg:hidden col-span-1 " + styles.title}>

@@ -2,18 +2,16 @@
 
 import React, { useContext, useState } from "react";
 import { useRouter } from "next/navigation";
-import { toast } from "sonner";
 import { ArrowRightOnRectangleIcon, LockClosedIcon, PlayIcon } from "@heroicons/react/24/solid";
-import { DragDataType, DropZoneProps, Lobby, Player, User } from "@/app/utils/types";
+import { Lobby, Player } from "@/app/utils/types";
 import LobbyHandler from "@/app/handlers/lobbyHandler";
 import { OUT_MODE_LABELS, describeFormat, isLocalPlayer } from "@/app/gameLogic/matchFormat";
-import { inviteUserToLobby } from "@/app/services/gameServer/userService";
 import { leaveLobby } from "@/app/services/gameServer/lobbyService";
 import { UserContext } from "../userProvider/userProvider";
-import DropZone from "../DragDrop/dropzone";
+import InviteDropZone from "../DragDrop/inviteDropZone";
 import styles from "@/app/styles/lobby.module.scss";
 import SharePanel from "./waiting/SharePanel";
-import PlayerCard from "./waiting/PlayerCard";
+import SortablePlayerGrid from "./waiting/SortablePlayerGrid";
 import AddPlayerPopover from "./waiting/AddPlayerPopover";
 import ModeSettings from "./waiting/ModeSettings";
 import MatchFormatSettings from "./waiting/MatchFormatSettings";
@@ -68,29 +66,6 @@ const WaitingLobby = ({ lobby }: WaitingLobbyProps) => {
     if (player.user) LobbyHandler.removeLocalPlayer(lobby.id, player.user.id);
   };
 
-  const DragDropProperties: DropZoneProps = {
-    dropzoneId: "lobby-dropzone",
-    allowedDataTypes: [DragDataType.FRIEND],
-    onDrop: (event: any): void => {
-      const invited = event.active.data.current.customData as User;
-
-      if (!invited) {
-        toast.error("Invalid drop data. Please invite player manually!");
-        return;
-      }
-      if (user) {
-        inviteUserToLobby(
-          lobby.id,
-          invited.id,
-          user.id,
-          user.username,
-          user.profilePicture || null,
-          user.initial || user.username.charAt(0)
-        );
-      }
-    },
-  };
-
   const isX01 = lobby.gameMode.kind === "x01";
   const summary = [lobby.gameMode.name, isX01 ? OUT_MODE_LABELS[lobby.outMode] : null, describeFormat(lobby)]
     .filter(Boolean)
@@ -100,34 +75,26 @@ const WaitingLobby = ({ lobby }: WaitingLobbyProps) => {
     <div className={styles.container}>
       <SharePanel lobbyId={lobby.id} />
 
-      <DropZone
-        dropzoneId={DragDropProperties.dropzoneId}
-        allowedDataTypes={DragDropProperties.allowedDataTypes}
-        onDrop={DragDropProperties.onDrop}
-      >
+      <InviteDropZone lobby={lobby}>
         <section className={styles.section} aria-labelledby="lobby-players-title">
           <div className={styles.sectionHeader}>
             <h3 id="lobby-players-title" className={styles.sectionTitle}>
               Players ({players.length})
             </h3>
           </div>
-          <ul className={styles.playerGrid}>
-            {players.map((player) => (
-              <PlayerCard
-                key={player.user?.id}
-                lobby={lobby}
-                player={player}
-                currentUserId={user?.id}
-                connected={connectedOf(player)}
-                onRemove={removeLocal}
-              />
-            ))}
+          <SortablePlayerGrid
+            lobby={lobby}
+            players={players}
+            currentUserId={user?.id}
+            connectedOf={connectedOf}
+            onRemove={removeLocal}
+          >
             <li>
               <AddPlayerPopover lobby={lobby} user={user} />
             </li>
-          </ul>
+          </SortablePlayerGrid>
         </section>
-      </DropZone>
+      </InviteDropZone>
 
       <section className={styles.section} aria-labelledby="lobby-settings-title">
         <div className={styles.sectionHeader}>
