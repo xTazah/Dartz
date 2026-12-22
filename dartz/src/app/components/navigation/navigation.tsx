@@ -49,9 +49,10 @@ export default function Navigation({ collapsed, setCollapsed }: NavigationProps)
             width={40}
             height={100}
             alt=""
+            className="dz-logo"
           />
         ) : (
-          <Image src="/images/DartsLogo.png" width={130} height={100} alt="" />
+          <Image src="/images/DartsLogo.png" width={130} height={100} alt="" className="dz-logo" />
         )}
       </button>
 

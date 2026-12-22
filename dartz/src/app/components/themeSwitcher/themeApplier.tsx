@@ -34,6 +34,10 @@ export function ThemedToaster() {
       toastOptions={{
         className:
           "!bg-[var(--component-background)] !text-[rgb(var(--foreground-rgb))] !border-[var(--component-outline)]",
+        classNames: {
+          closeButton:
+            "!size-6 !bg-[var(--component-background)] !text-[rgb(var(--foreground-rgb))] !border !border-solid !border-[var(--font-color-muted)] shadow-sm hover:!bg-[var(--primary)] hover:!border-[var(--primary)] hover:!text-[var(--on-primary)]",
+        },
       }}
       closeButton
     />

@@ -27,7 +27,7 @@ export default function PhoneNavigation({
       <div className="shadow-lg lg:hidden fixed z-30 w-full px-3 py-2 rounded-b-xl bg-[var(--component-background)] top-0">
         <div className="flex justify-between items-center">
           <button type="button" aria-label="Dartz home" onClick={() => navigate("/")}>
-            <Image src="/images/DartsLogo.png" width={80} height={100} alt="" />
+            <Image src="/images/DartsLogo.png" width={80} height={100} alt="" className="dz-logo" />
           </button>
           <button
             type="button"

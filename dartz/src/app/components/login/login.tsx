@@ -156,6 +156,7 @@ export const LoginPage = () => {
           height={100}
           alt="Dartz"
           priority
+          className="dz-logo"
         />
 
         <div
