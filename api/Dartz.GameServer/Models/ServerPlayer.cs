@@ -13,6 +13,13 @@ public class ServerPlayer
     public int Sets { get; set; }
     public bool Connected { get; set; } = true;
     public string? ConnectionId { get; set; }
+
+    /// <summary>
+    /// Set for a "local player": a real account that plays on another user's
+    /// device. Holds the user id of the player whose connection throws for it.
+    /// Its <see cref="Connected"/> state mirrors the controller's.
+    /// </summary>
+    public int? ControlledByUserId { get; set; }
 }
 
 public class ConnectedSpectator

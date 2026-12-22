@@ -121,6 +121,7 @@ void ConfigureApiClient(HttpClient client)
 
 builder.Services.AddHttpClient<MatchSubmitter>(ConfigureApiClient);
 builder.Services.AddHttpClient<FriendshipClient>(ConfigureApiClient);
+builder.Services.AddHttpClient<LocalPlayerClient>(ConfigureApiClient);
 
 var app = builder.Build();
 

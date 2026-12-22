@@ -7,6 +7,8 @@ namespace Dartz.Model.DTO
     public class MatchSubmissionDto
     {
         public string GameModeKey { get; set; } = string.Empty;
+        /// <summary>X01 out rule: "double" (default when absent), "straight" or "master".</summary>
+        public string? OutMode { get; set; }
         public int Sets { get; set; }
         public int Legs { get; set; }
         public int WinnerPlayerId { get; set; }
@@ -37,5 +39,11 @@ namespace Dartz.Model.DTO
         public int Multiplier2 { get; set; }
         public int Score3 { get; set; }
         public int Multiplier3 { get; set; }
+
+        /// <summary>1-based leg number (0 = unknown, legacy submissions).</summary>
+        public int LegNumber { get; set; }
+
+        /// <summary>Match-wide turn order (0 = unknown, legacy submissions).</summary>
+        public int Sequence { get; set; }
     }
 }

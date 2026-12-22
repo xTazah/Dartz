@@ -22,6 +22,7 @@ public class MatchSubmitter
         var payload = new
         {
             gameModeKey = lobby.GameModeKey,
+            outMode = lobby.OutMode,
             sets = lobby.TargetSets,
             legs = lobby.TargetLegs,
             winnerPlayerId = lobby.WinnerUserId.Value,
@@ -33,14 +34,24 @@ public class MatchSubmitter
                 playerIndex = index,
                 finalSets = player.Sets,
                 finalLegs = player.Legs,
-                throws = player.Throws.Select(t => new
+                // Local players are submitted under their real account id so
+                // their stats count. Busts are submitted with the darts really
+                // thrown (the lobby shows them as an empty throw) so the API
+                // can reconstruct busts and checkout attempts per dart.
+                throws = player.Throws.Select(t =>
                 {
-                    score1 = t.Score1,
-                    multiplier1 = t.Multiplier1,
-                    score2 = t.Score2,
-                    multiplier2 = t.Multiplier2,
-                    score3 = t.Score3,
-                    multiplier3 = t.Multiplier3,
+                    var d = t.IsBust && t.BustDarts != null ? t.BustDarts : t;
+                    return new
+                    {
+                        score1 = d.Score1,
+                        multiplier1 = d.Multiplier1,
+                        score2 = d.Score2,
+                        multiplier2 = d.Multiplier2,
+                        score3 = d.Score3,
+                        multiplier3 = d.Multiplier3,
+                        legNumber = t.LegNumber,
+                        sequence = t.Sequence,
+                    };
                 }).ToList()
             }).ToList()
         };

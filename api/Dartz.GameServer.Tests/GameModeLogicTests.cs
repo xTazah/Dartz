@@ -124,8 +124,7 @@ public class GameModeLogicTests
     [Fact]
     public void Checkout_on_bull_counts_as_double()
     {
-        // The game logic itself doesn't enforce the "must finish on a double" rule,
-        // but this regression test pins today's behaviour: a 50 checkout works.
+        // Double out is enforced per dart; bull (25 x2) counts as a double.
         var lobby = TwoPlayerLobby();
         lobby.Players[0].Score = 50;
 

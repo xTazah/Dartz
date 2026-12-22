@@ -5,7 +5,10 @@ namespace Dartz.GameServer.Services;
 
 public class LobbyManager
 {
-    private readonly ConcurrentDictionary<string, ServerLobby> _lobbies = new();
+    // Lobby codes are looked up case-insensitively; the id the lobby was created
+    // with (ServerLobby.Id) is canonical and used for SignalR group names.
+    private readonly ConcurrentDictionary<string, ServerLobby> _lobbies =
+        new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
     /// Creates a lobby. Returns null if a lobby with this id already exists so a
@@ -26,8 +29,9 @@ public class LobbyManager
 
     public int Count => _lobbies.Count;
 
-    public ServerLobby? GetLobby(string lobbyId)
+    public ServerLobby? GetLobby(string? lobbyId)
     {
+        if (string.IsNullOrEmpty(lobbyId)) return null;
         _lobbies.TryGetValue(lobbyId, out var lobby);
         return lobby;
     }
@@ -43,8 +47,12 @@ public class LobbyManager
         var existing = lobby.Players.FirstOrDefault(p => p.UserId == userId);
         if (existing != null)
         {
+            // If this seat was a local player on someone else's device, the real
+            // account joining from its own connection takes the seat over.
+            existing.ControlledByUserId = null;
             existing.Connected = true;
             existing.ConnectionId = connectionId;
+            SyncLocalPlayers(lobby);
             return existing;
         }
 
@@ -90,20 +98,87 @@ public class LobbyManager
         return spectator;
     }
 
+    /// <summary>
+    /// A local player's connection state mirrors its controller's: connected only
+    /// while the controlling player is in the lobby and connected.
+    /// </summary>
+    public static void SyncLocalPlayers(ServerLobby lobby)
+    {
+        lock (lobby.SyncRoot) // re-entrant; callers may already hold it
+        {
+            foreach (var local in lobby.Players.Where(p => p.ControlledByUserId != null))
+            {
+                var controller = lobby.Players.FirstOrDefault(p =>
+                    p.UserId == local.ControlledByUserId && p.ControlledByUserId == null);
+                local.Connected = controller?.Connected ?? false;
+                local.ConnectionId = null;
+            }
+        }
+    }
+
+    /// <summary>Marks a user (player and/or spectator) in a lobby as disconnected.</summary>
+    public static void MarkDisconnected(ServerLobby lobby, int userId)
+    {
+        lock (lobby.SyncRoot)
+        {
+            var player = lobby.Players.FirstOrDefault(p => p.UserId == userId);
+            if (player != null)
+            {
+                player.Connected = false;
+                player.ConnectionId = null;
+                SyncLocalPlayers(lobby);
+            }
+
+            var spectator = lobby.Spectators.FirstOrDefault(s => s.UserId == userId);
+            if (spectator != null)
+            {
+                spectator.Connected = false;
+                spectator.ConnectionId = null;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Removes a user (as player, with their local players, and as spectator) and
+    /// drops the lobby if it is now empty. Done under the lobby lock so a
+    /// concurrent join cannot land in a lobby that is being removed.
+    /// </summary>
+    /// <returns>true if the lobby was removed.</returns>
+    public bool LeaveLobby(ServerLobby lobby, int userId)
+    {
+        lock (lobby.SyncRoot)
+        {
+            RemovePlayer(lobby, userId);
+            RemoveSpectator(lobby, userId);
+            if (lobby.Players.Count == 0 && lobby.Spectators.Count == 0)
+            {
+                // Remove only this exact lobby instance.
+                return _lobbies.TryRemove(new KeyValuePair<string, ServerLobby>(lobby.Id, lobby));
+            }
+            return false;
+        }
+    }
+
     public void DisconnectPlayer(string connectionId)
     {
         foreach (var lobby in _lobbies.Values)
         {
-            // Mark ALL players and spectators sharing this connectionId
-            foreach (var player in lobby.Players.Where(p => p.ConnectionId == connectionId))
+            lock (lobby.SyncRoot)
             {
-                player.Connected = false;
-                player.ConnectionId = null;
-            }
-            foreach (var spectator in lobby.Spectators.Where(s => s.ConnectionId == connectionId))
-            {
-                spectator.Connected = false;
-                spectator.ConnectionId = null;
+                bool changed = false;
+                // Mark ALL players and spectators sharing this connectionId
+                foreach (var player in lobby.Players.Where(p => p.ConnectionId == connectionId))
+                {
+                    player.Connected = false;
+                    player.ConnectionId = null;
+                    changed = true;
+                }
+                foreach (var spectator in lobby.Spectators.Where(s => s.ConnectionId == connectionId))
+                {
+                    spectator.Connected = false;
+                    spectator.ConnectionId = null;
+                }
+                if (changed) SyncLocalPlayers(lobby);
             }
         }
     }
@@ -120,14 +195,58 @@ public class LobbyManager
         return (null, false);
     }
 
+    /// <summary>
+    /// Removes a player and every local player they control. Keeps the turn and
+    /// leg-starter indices pointing at the right players when this happens
+    /// mid-game, and drops the undo history (its snapshots assume the old roster).
+    /// </summary>
     public void RemovePlayer(ServerLobby lobby, int userId)
     {
-        lobby.Players.RemoveAll(p => p.UserId == userId);
+        lock (lobby.SyncRoot)
+        {
+            var toRemove = lobby.Players
+                .Where(p => p.UserId == userId || p.ControlledByUserId == userId)
+                .ToList();
+            if (toRemove.Count == 0) return;
+
+            int? currentBefore = lobby.Players.Count > 0
+                ? lobby.Players[lobby.CurrentPlayerIndex % lobby.Players.Count].UserId : null;
+
+            foreach (var player in toRemove)
+            {
+                int index = lobby.Players.IndexOf(player);
+                lobby.Players.RemoveAt(index);
+                lobby.CurrentPlayerIndex = AdjustIndex(lobby.CurrentPlayerIndex, index, lobby.Players.Count);
+                lobby.LegStarterIndex = AdjustIndex(lobby.LegStarterIndex, index, lobby.Players.Count);
+                lobby.SkipVotes.Remove(player.UserId);
+                if (lobby.CurrentTurnDarts?.PlayerId == player.UserId)
+                    lobby.CurrentTurnDarts = null;
+            }
+
+            // Votes were cast against the previous current player; they must not
+            // count toward skipping whoever now has the turn.
+            int? currentAfter = lobby.Players.Count > 0
+                ? lobby.Players[lobby.CurrentPlayerIndex].UserId : null;
+            if (currentAfter != currentBefore)
+                lobby.SkipVotes.Clear();
+
+            lobby.UndoHistory.Clear();
+        }
+    }
+
+    // If an earlier seat was removed, everything after it shifts down by one; if
+    // the seat itself was removed, the next player slides into its index.
+    private static int AdjustIndex(int current, int removedIndex, int newCount)
+    {
+        if (newCount == 0) return 0;
+        if (removedIndex < current) current--;
+        return current % newCount;
     }
 
     public void RemoveSpectator(ServerLobby lobby, int userId)
     {
-        lobby.Spectators.RemoveAll(s => s.UserId == userId);
+        lock (lobby.SyncRoot)
+            lobby.Spectators.RemoveAll(s => s.UserId == userId);
     }
 
     public List<string> CleanupStaleLobbies(TimeSpan timeout)

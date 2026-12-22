@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace Dartz.GameServer.Models;
 
 public class ServerThrow
@@ -11,10 +13,29 @@ public class ServerThrow
 
     /// <summary>
     /// The player's score (or current target in sequence modes) before this
-    /// throw was applied. Set server-side when the turn is processed; used to
-    /// restore state on undo for every game mode.
+    /// throw was applied. Set server-side when the turn is processed.
     /// </summary>
     public int ScoreBefore { get; set; }
+
+    /// <summary>
+    /// True if this X01 turn was a bust. A bust is recorded as an empty
+    /// (all-zero) throw so client-side averages are unaffected; the darts that
+    /// were really thrown are kept in <see cref="BustDarts"/> for match submission.
+    /// </summary>
+    public bool IsBust { get; set; }
+
+    /// <summary>1-based leg number this throw belongs to. Set server-side.</summary>
+    public int LegNumber { get; set; }
+
+    /// <summary>
+    /// Match-wide sequence number of the turn (1, 2, 3, ...). Set server-side;
+    /// lets the API reconstruct the exact turn order (leg starters rotate).
+    /// </summary>
+    public int Sequence { get; set; }
+
+    /// <summary>The darts that were actually thrown in a bust turn (server-only).</summary>
+    [JsonIgnore]
+    public ServerThrow? BustDarts { get; set; }
 
     public int TotalScore =>
         Score1 * Multiplier1 + Score2 * Multiplier2 + Score3 * Multiplier3;
@@ -28,6 +49,14 @@ public class ServerThrow
         (Score1, Multiplier1),
         (Score2, Multiplier2),
         (Score3, Multiplier3),
+    };
+
+    /// <summary>A copy carrying only the dart values (no server-side metadata).</summary>
+    public ServerThrow DartsOnly() => new()
+    {
+        Score1 = Score1, Multiplier1 = Multiplier1,
+        Score2 = Score2, Multiplier2 = Multiplier2,
+        Score3 = Score3, Multiplier3 = Multiplier3,
     };
 
     public bool IsValid()

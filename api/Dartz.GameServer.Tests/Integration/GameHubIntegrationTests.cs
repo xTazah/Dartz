@@ -69,6 +69,15 @@ public class GameHubIntegrationTests : IAsyncLifetime
             "JoinLobby", lobbyId, userId, username, username[..1], null, color);
     }
 
+    // LastTurnUserId is computed server-side (get-only), so read it from the raw JSON.
+    private static async Task<int?> LastTurnUserIdAsync(HubConnection conn, string lobbyId, int userId)
+    {
+        var json = await conn.InvokeAsync<System.Text.Json.JsonElement>(
+            "JoinLobby", lobbyId, userId, "x", "x", null, "#000");
+        var value = json.GetProperty("lastTurnUserId");
+        return value.ValueKind == System.Text.Json.JsonValueKind.Null ? null : value.GetInt32();
+    }
+
     // ---------- tests ----------
 
     [Fact]
@@ -282,15 +291,23 @@ public class GameHubIntegrationTests : IAsyncLifetime
         var bob = await ConnectAsync(2, "bob");
         await JoinLobbyAsync(bob, "OWN", 2, "bob");
 
-        await bob.InvokeAsync("ChangeGameMode", "OWN", "double-training");
-        await bob.InvokeAsync("ChangeSetsAndLegs", "OWN", 5, 5);
-        await bob.InvokeAsync("StartGame", "OWN");
+        // Rejections are now reported to the caller as HubExceptions (the client
+        // toasts the message) instead of being silently ignored.
+        await bob.Invoking(c => c.InvokeAsync("ChangeGameMode", "OWN", "double-training"))
+            .Should().ThrowAsync<HubException>().WithMessage("*Only the lobby owner*");
+        await bob.Invoking(c => c.InvokeAsync("ChangeSetsAndLegs", "OWN", 5, 5))
+            .Should().ThrowAsync<HubException>();
+        await bob.Invoking(c => c.InvokeAsync("ChangeOutMode", "OWN", "straight"))
+            .Should().ThrowAsync<HubException>();
+        await bob.Invoking(c => c.InvokeAsync("StartGame", "OWN"))
+            .Should().ThrowAsync<HubException>();
 
         var lobby = await JoinLobbyAsync(alice, "OWN", 1, "alice");
         lobby!.GameStatus.Should().Be(GameStatus.Waiting);
         lobby.GameModeKey.Should().Be("501");
         lobby.TargetSets.Should().Be(0);
         lobby.TargetLegs.Should().Be(0);
+        lobby.OutMode.Should().Be("double");
     }
 
     [Fact]
@@ -323,6 +340,228 @@ public class GameHubIntegrationTests : IAsyncLifetime
         // The request is consumed, so it cannot be replayed.
         (await bob.InvokeAsync<bool>("AcceptFriendRequest", request.Key)).Should().BeFalse();
     }
+
+    // ---------- local players ----------
+
+    private static ServerThrow T(int s1, int m1, int s2 = 0, int m2 = 1, int s3 = 0, int m3 = 1)
+        => new() { Score1 = s1, Multiplier1 = m1, Score2 = s2, Multiplier2 = m2, Score3 = s3, Multiplier3 = m3 };
+
+    private const int Friend = GameServerFactory.NoAuthFriendUserId;
+
+    [Fact]
+    public async Task Local_player_can_be_added_and_only_its_controller_throws_for_it()
+    {
+        var alice = await ConnectAsync(1, "alice");
+        await alice.InvokeAsync("CreateLobby", "LOCAL", 1, "alice", "501");
+        await JoinLobbyAsync(alice, "LOCAL", 1, "alice");
+        var bob = await ConnectAsync(2, "bob");
+        await JoinLobbyAsync(bob, "LOCAL", 2, "bob");
+
+        var lobby = await alice.InvokeAsync<ServerLobby>("AddLocalPlayer", "LOCAL", Friend, null);
+        var local = lobby.Players.Should().ContainSingle(p => p.UserId == Friend).Subject;
+        local.ControlledByUserId.Should().Be(1);
+        local.Username.Should().Be($"local{Friend}", "display data comes from the API, not the client");
+        local.Connected.Should().BeTrue();
+
+        await alice.InvokeAsync("StartGame", "LOCAL");
+        await alice.InvokeAsync("SubmitThrow", "LOCAL", 1, T(20, 1));
+        await bob.InvokeAsync("SubmitThrow", "LOCAL", 2, T(20, 1));
+
+        // It's the local player's turn: bob may not throw for it.
+        await bob.Invoking(c => c.InvokeAsync("SubmitThrow", "LOCAL", Friend, T(20, 3)))
+            .Should().ThrowAsync<HubException>().WithMessage("*cannot throw for this player*");
+
+        await alice.InvokeAsync("SubmitThrow", "LOCAL", Friend, T(20, 3));
+        var updated = (await JoinLobbyAsync(alice, "LOCAL", 1, "alice"))!; // re-join returns current state
+        updated.CurrentPlayerIndex.Should().Be(0);
+        updated.Players.Single(p => p.UserId == Friend).Score.Should().Be(441);
+        (await LastTurnUserIdAsync(alice, "LOCAL", 1)).Should().Be(Friend);
+    }
+
+    [Fact]
+    public async Task AddLocalPlayer_enforces_password_and_preconditions()
+    {
+        var alice = await ConnectAsync(1, "alice");
+        await alice.InvokeAsync("CreateLobby", "LPWD", 1, "alice", "501");
+        await JoinLobbyAsync(alice, "LPWD", 1, "alice");
+
+        int pwUser = GameServerFactory.PasswordUserId;
+        await alice.Invoking(c => c.InvokeAsync<ServerLobby>("AddLocalPlayer", "LPWD", pwUser, null))
+            .Should().ThrowAsync<HubException>().WithMessage("*password*");
+        await alice.Invoking(c => c.InvokeAsync<ServerLobby>("AddLocalPlayer", "LPWD", pwUser, "wrong"))
+            .Should().ThrowAsync<HubException>().WithMessage("*HubException: Incorrect password");
+
+        var lobby = await alice.InvokeAsync<ServerLobby>("AddLocalPlayer", "LPWD", pwUser,
+            GameServerFactory.PasswordUserPassword);
+        lobby.Players.Should().Contain(p => p.UserId == pwUser && p.ControlledByUserId == 1);
+
+        await alice.Invoking(c => c.InvokeAsync<ServerLobby>("AddLocalPlayer", "LPWD", pwUser,
+                GameServerFactory.PasswordUserPassword))
+            .Should().ThrowAsync<HubException>().WithMessage("*already in the lobby*");
+        await alice.Invoking(c => c.InvokeAsync<ServerLobby>("AddLocalPlayer", "LPWD", 1, null))
+            .Should().ThrowAsync<HubException>();
+
+        // Someone who is not a player in the lobby cannot add local players.
+        var carol = await ConnectAsync(3, "carol");
+        await carol.Invoking(c => c.InvokeAsync<ServerLobby>("AddLocalPlayer", "LPWD", Friend, null))
+            .Should().ThrowAsync<HubException>().WithMessage("*must be a player*");
+
+        // Not once the game is running.
+        await alice.InvokeAsync("StartGame", "LPWD");
+        await alice.Invoking(c => c.InvokeAsync<ServerLobby>("AddLocalPlayer", "LPWD", Friend, null))
+            .Should().ThrowAsync<HubException>().WithMessage("*before the game starts*");
+    }
+
+    [Fact]
+    public async Task RemoveLocalPlayer_is_limited_to_controller_or_owner()
+    {
+        var alice = await ConnectAsync(1, "alice");
+        await alice.InvokeAsync("CreateLobby", "LREM", 1, "alice", "501");
+        await JoinLobbyAsync(alice, "LREM", 1, "alice");
+        var bob = await ConnectAsync(2, "bob");
+        await JoinLobbyAsync(bob, "LREM", 2, "bob");
+        var carol = await ConnectAsync(3, "carol");
+        await JoinLobbyAsync(carol, "LREM", 3, "carol");
+
+        await bob.InvokeAsync<ServerLobby>("AddLocalPlayer", "LREM", Friend, null);
+
+        await carol.Invoking(c => c.InvokeAsync<ServerLobby>("RemoveLocalPlayer", "LREM", Friend))
+            .Should().ThrowAsync<HubException>();
+        // Real (non-local) players can't be removed through this method.
+        await alice.Invoking(c => c.InvokeAsync<ServerLobby>("RemoveLocalPlayer", "LREM", 3))
+            .Should().ThrowAsync<HubException>();
+
+        var lobby = await alice.InvokeAsync<ServerLobby>("RemoveLocalPlayer", "LREM", Friend); // owner
+        lobby.Players.Should().NotContain(p => p.UserId == Friend);
+
+        await bob.InvokeAsync<ServerLobby>("AddLocalPlayer", "LREM", Friend, null);
+        lobby = await bob.InvokeAsync<ServerLobby>("RemoveLocalPlayer", "LREM", Friend); // controller
+        lobby.Players.Should().NotContain(p => p.UserId == Friend);
+    }
+
+    [Fact]
+    public async Task Local_players_follow_their_controller_and_the_real_account_takes_over()
+    {
+        var alice = await ConnectAsync(1, "alice");
+        await alice.InvokeAsync("CreateLobby", "LFOL", 1, "alice", "501");
+        await JoinLobbyAsync(alice, "LFOL", 1, "alice");
+        var bob = await ConnectAsync(2, "bob");
+        await JoinLobbyAsync(bob, "LFOL", 2, "bob");
+        await bob.InvokeAsync<ServerLobby>("AddLocalPlayer", "LFOL", Friend, null);
+
+        // Controller disconnects -> local player shows as disconnected too.
+        var seesDisconnect = WaitFor<ServerLobby>(alice, "LobbyUpdated",
+            l => l.Players.Any(p => p.UserId == 2 && !p.Connected));
+        await bob.StopAsync();
+        var lobby = await WithTimeout(seesDisconnect.Task, "disconnect LobbyUpdated");
+        lobby.Players.Single(p => p.UserId == Friend).Connected.Should().BeFalse();
+
+        // The real account joins from its own connection and takes over the seat.
+        var real = await ConnectAsync(Friend, $"local{Friend}");
+        lobby = (await JoinLobbyAsync(real, "LFOL", Friend, $"local{Friend}"))!;
+        var seat = lobby.Players.Single(p => p.UserId == Friend);
+        seat.ControlledByUserId.Should().BeNull();
+        seat.Connected.Should().BeTrue();
+        lobby.Players.Should().HaveCount(3);
+    }
+
+    [Fact]
+    public async Task Leaving_controller_takes_their_local_players_along()
+    {
+        var alice = await ConnectAsync(1, "alice");
+        await alice.InvokeAsync("CreateLobby", "LLEAVE", 1, "alice", "501");
+        await JoinLobbyAsync(alice, "LLEAVE", 1, "alice");
+        var bob = await ConnectAsync(2, "bob");
+        await JoinLobbyAsync(bob, "LLEAVE", 2, "bob");
+        await bob.InvokeAsync<ServerLobby>("AddLocalPlayer", "LLEAVE", Friend, null);
+
+        await bob.InvokeAsync("LeaveLobby", "LLEAVE", 2);
+        var lobby = (await JoinLobbyAsync(alice, "LLEAVE", 1, "alice"))!;
+
+        lobby.Players.Select(p => p.UserId).Should().Equal(1);
+    }
+
+    // ---------- undo / leg flow / out mode ----------
+
+    [Fact]
+    public async Task Undo_is_allowed_for_owner_and_last_thrower_only()
+    {
+        var alice = await ConnectAsync(1, "alice");
+        await alice.InvokeAsync("CreateLobby", "UNDO", 1, "alice", "501");
+        await JoinLobbyAsync(alice, "UNDO", 1, "alice");
+        var bob = await ConnectAsync(2, "bob");
+        await JoinLobbyAsync(bob, "UNDO", 2, "bob");
+        await alice.InvokeAsync("StartGame", "UNDO");
+
+        await bob.Invoking(c => c.InvokeAsync("UndoTurn", "UNDO", 2))
+            .Should().ThrowAsync<HubException>().WithMessage("*nothing to undo*");
+
+        await alice.InvokeAsync("SubmitThrow", "UNDO", 1, T(20, 1));
+        // Bob didn't throw the last turn and isn't the owner.
+        await bob.Invoking(c => c.InvokeAsync("UndoTurn", "UNDO", 2))
+            .Should().ThrowAsync<HubException>().WithMessage("*Only the lobby owner*");
+
+        await bob.InvokeAsync("SubmitThrow", "UNDO", 2, T(19, 1));
+        await bob.InvokeAsync("UndoTurn", "UNDO", 2); // bob undoes his own turn
+        var lobby = (await JoinLobbyAsync(alice, "UNDO", 1, "alice"))!;
+        lobby.CurrentPlayerIndex.Should().Be(1);
+        lobby.Players[1].Score.Should().Be(501);
+        (await LastTurnUserIdAsync(alice, "UNDO", 1)).Should().Be(1);
+
+        await alice.InvokeAsync("UndoTurn", "UNDO", 1); // owner
+        lobby = (await JoinLobbyAsync(alice, "UNDO", 1, "alice"))!;
+        lobby.CurrentPlayerIndex.Should().Be(0);
+        lobby.Players[0].Score.Should().Be(501);
+        (await LastTurnUserIdAsync(alice, "UNDO", 1)).Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Leg_win_sends_LegWon_and_finished_match_cannot_be_undone()
+    {
+        var alice = await ConnectAsync(1, "alice");
+        await alice.InvokeAsync("CreateLobby", "LEGS", 1, "alice", "301");
+        await JoinLobbyAsync(alice, "LEGS", 1, "alice");
+        await alice.InvokeAsync("ChangeOutMode", "LEGS", "straight");
+        await alice.InvokeAsync("ChangeSetsAndLegs", "LEGS", 0, 2);
+        await alice.Invoking(c => c.InvokeAsync("ChangeOutMode", "LEGS", "triple"))
+            .Should().ThrowAsync<HubException>().WithMessage("*HubException: Invalid out mode");
+        await alice.InvokeAsync("StartGame", "LEGS");
+
+        var legWon = WaitFor<LegWonPayload>(alice, "LegWon");
+        await alice.InvokeAsync("SubmitThrow", "LEGS", 1, T(20, 3, 20, 3, 20, 3)); // 121
+        await alice.InvokeAsync("SubmitThrow", "LEGS", 1, T(20, 3, 20, 3, 1, 1));  // straight out on a single
+        var payload = await WithTimeout(legWon.Task, "LegWon");
+        payload.Should().Be(new LegWonPayload(1, "alice", false, 121));
+
+        var finished = WaitFor<int?>(alice, "GameFinished");
+        await alice.InvokeAsync("SubmitThrow", "LEGS", 1, T(20, 3, 20, 3, 20, 3));
+        await alice.InvokeAsync("SubmitThrow", "LEGS", 1, T(20, 3, 20, 3, 1, 1));
+        (await WithTimeout(finished.Task, "GameFinished")).Should().Be(1);
+
+        await alice.Invoking(c => c.InvokeAsync("UndoTurn", "LEGS", 1))
+            .Should().ThrowAsync<HubException>().WithMessage("*finished*");
+    }
+
+    [Fact]
+    public async Task Lobby_codes_are_case_insensitive()
+    {
+        var alice = await ConnectAsync(1, "alice");
+        await alice.InvokeAsync("CreateLobby", "CaseX", 1, "alice", "501");
+        await JoinLobbyAsync(alice, "CaseX", 1, "alice");
+
+        var bob = await ConnectAsync(2, "bob");
+        (await bob.InvokeAsync<bool>("CheckLobbyExists", "casex")).Should().BeTrue();
+        var aliceSeesBob = WaitFor<ServerLobby>(alice, "LobbyUpdated", l => l.Players.Any(p => p.UserId == 2));
+        var lobby = await JoinLobbyAsync(bob, "CASEX", 2, "bob");
+        lobby!.Id.Should().Be("CaseX");
+        await WithTimeout(aliceSeesBob.Task, "group broadcast reaches members who joined with other casing");
+
+        var mallory = await ConnectAsync(9, "mallory");
+        await mallory.Invoking(c => c.InvokeAsync("CreateLobby", "casex", 9, "mallory", "501"))
+            .Should().ThrowAsync<HubException>();
+    }
+
+    private record LegWonPayload(int WinnerUserId, string WinnerUsername, bool SetWon, int? CheckoutScore);
 
     private record FriendRequestPayload(string Key, int SenderUserId, string SenderUsername);
 

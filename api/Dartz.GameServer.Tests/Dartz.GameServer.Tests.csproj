@@ -20,6 +20,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Dartz.GameServer\Dartz.GameServer.csproj" />
+    <ProjectReference Include="..\Service\Dartz.Service.csproj" />
   </ItemGroup>
 
   <ItemGroup>
