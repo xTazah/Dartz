@@ -569,6 +569,7 @@ public partial class GameHub : Hub
         if (lobby == null) return;
 
         LobbyManager.MarkDisconnected(lobby, userId);
+        LobbyManager.ReopenIfDeserted(lobby);
 
         await Groups.RemoveFromGroupAsync(Context.ConnectionId, GroupOf(lobby));
         await Clients.Group(GroupOf(lobby)).SendAsync("LobbyUpdated", lobby);
