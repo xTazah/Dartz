@@ -308,6 +308,17 @@ export default function SettingsPage() {
           )}
         </SettingRow>
 
+        <SettingRow label="Show emotes" scope="device" hint="Emote button and reactions from others in lobbies.">
+          {({ labelId, hintId }) => (
+            <Switch
+              checked={prefs.showEmotes}
+              onChange={(v) => setPreference("showEmotes", v)}
+              labelledBy={labelId}
+              describedBy={hintId}
+            />
+          )}
+        </SettingRow>
+
         <SettingRow label="Score caller" scope="device" hint="Reads out the score after each turn.">
           {({ labelId, hintId }) => (
             <Switch

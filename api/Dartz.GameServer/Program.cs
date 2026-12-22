@@ -86,6 +86,7 @@ builder.Services.AddCors(options =>
 builder.Services.AddSingleton<LobbyManager>();
 builder.Services.AddSingleton<PresenceTracker>();
 builder.Services.AddSingleton<InviteManager>();
+builder.Services.AddSingleton<EmoteRateLimiter>();
 builder.Services.AddHostedService<LobbyCleanupService>();
 
 // Parse ApiBaseUrl once at startup. A missing or malformed value used to
