@@ -1,40 +1,66 @@
 "use client";
 
-import React, { useContext, useState, useEffect } from "react";
+import React, { useContext, useEffect, useState } from "react";
 import { UserContext } from "@/app/components/userProvider/userProvider";
 import DartColorPicker from "@/app/components/settings/DartColorPicker";
-import PlayerService from "@/app/services/backend/playerService";
+import ChangePasswordForm from "@/app/components/settings/ChangePasswordForm";
+import {
+  SettingRow,
+  Switch,
+  Segmented,
+  Stepper,
+} from "@/app/components/settings/controls";
+import PlayerService, { getApiErrorMessage } from "@/app/services/backend/playerService";
+import {
+  usePreferences,
+  ThemePreference,
+  InputModePreference,
+  MatchFormatType,
+  OutMode,
+  X01Start,
+} from "@/app/utils/preferencesStore";
 import styles from "@/app/styles/settings.module.scss";
 import { toast } from "sonner";
 import { Cog6ToothIcon, CheckCircleIcon } from "@heroicons/react/24/solid";
 
+const DEFAULT_DART_COLOR = "#C0C0C0";
+
 export default function SettingsPage() {
   const context = useContext(UserContext);
   const user = context?.user;
-  
-  // Settings state
-  const [dartColor, setDartColor] = useState(user?.dartColor ?? "#C0C0C0");
+
+  /* ---------- Per-device preferences (apply instantly) ---------- */
+  const prefs = usePreferences();
+  const { setPreference, resetPreferences } = prefs;
+  const [confirmReset, setConfirmReset] = useState(false);
+  const [canVibrate, setCanVibrate] = useState(true);
+
+  useEffect(() => {
+    setCanVibrate(typeof navigator !== "undefined" && "vibrate" in navigator);
+  }, []);
+
+  /* ---------- Account settings (explicit save) ---------- */
+  const [dartColor, setDartColor] = useState(user?.dartColor ?? DEFAULT_DART_COLOR);
   const [allowNoAuth, setAllowNoAuth] = useState(user?.allowNoAuth ?? false);
-  
-  // Original values to detect changes
-  const [originalDartColor, setOriginalDartColor] = useState(user?.dartColor ?? "#C0C0C0");
+  const [originalDartColor, setOriginalDartColor] = useState(user?.dartColor ?? DEFAULT_DART_COLOR);
   const [originalAllowNoAuth, setOriginalAllowNoAuth] = useState(user?.allowNoAuth ?? false);
-  
   const [isSaving, setIsSaving] = useState(false);
   const [showSaved, setShowSaved] = useState(false);
 
-  // Calculate if there are unsaved changes
   const hasChanges = dartColor !== originalDartColor || allowNoAuth !== originalAllowNoAuth;
 
-  // Update state when user data loads
+  // Re-seed only when the saved values change, not on every change to the user
+  // object (e.g. a refreshed token), which would discard unsaved edits.
+  const userId = user?.id;
+  const savedDartColor = user?.dartColor ?? DEFAULT_DART_COLOR;
+  const savedAllowNoAuth = user?.allowNoAuth ?? false;
   useEffect(() => {
-    if (user) {
-      setDartColor(user.dartColor ?? "#C0C0C0");
-      setAllowNoAuth(user.allowNoAuth ?? false);
-      setOriginalDartColor(user.dartColor ?? "#C0C0C0");
-      setOriginalAllowNoAuth(user.allowNoAuth ?? false);
-    }
-  }, [user]);
+    if (userId === undefined) return;
+    setDartColor(savedDartColor);
+    setAllowNoAuth(savedAllowNoAuth);
+    setOriginalDartColor(savedDartColor);
+    setOriginalAllowNoAuth(savedAllowNoAuth);
+  }, [userId, savedDartColor, savedAllowNoAuth]);
 
   // Browser warning for unsaved changes
   useEffect(() => {
@@ -44,127 +70,360 @@ export default function SettingsPage() {
         e.returnValue = "";
       }
     };
-
     window.addEventListener("beforeunload", handleBeforeUnload);
     return () => window.removeEventListener("beforeunload", handleBeforeUnload);
   }, [hasChanges]);
 
-  const handleColorChange = (color: string) => {
-    setDartColor(color);
-    setShowSaved(false);
-  };
+  // Hide the "saved" confirmation after a few seconds.
+  useEffect(() => {
+    if (!showSaved) return;
+    const t = setTimeout(() => setShowSaved(false), 3000);
+    return () => clearTimeout(t);
+  }, [showSaved]);
 
-  const handleToggleNoAuth = () => {
-    setAllowNoAuth(!allowNoAuth);
-    setShowSaved(false);
+  const handleDiscard = () => {
+    setDartColor(originalDartColor);
+    setAllowNoAuth(originalAllowNoAuth);
   };
 
   const handleSave = async () => {
     if (!user?.id) return;
-
     setIsSaving(true);
     try {
-      const service = new PlayerService();
-      await service.updateAllSettings(user.id, dartColor, allowNoAuth);
-      
-      // Update user context with new values
-      if (context?.setUser) {
-        context.setUser({
-          ...user,
-          dartColor,
-          allowNoAuth,
-        });
-      }
-      
-      // Update original values
+      await new PlayerService().updateAllSettings(user.id, dartColor, allowNoAuth);
+      context?.setUser({ ...user, dartColor, allowNoAuth });
       setOriginalDartColor(dartColor);
       setOriginalAllowNoAuth(allowNoAuth);
-      
       setShowSaved(true);
-      
-      setTimeout(() => setShowSaved(false), 3000);
     } catch (error) {
-      toast.error("Failed to save settings");
+      toast.error(getApiErrorMessage(error, "Failed to save settings"));
       console.error(error);
     } finally {
       setIsSaving(false);
     }
   };
 
+  const handleReset = () => {
+    resetPreferences();
+    setConfirmReset(false);
+    toast.success("Device preferences reset to defaults");
+  };
+
+  const legsLabel =
+    prefs.defaultMatchFormat === "sets" ? "legs per set" : "legs to win";
+
   return (
     <div className={styles.settingsContainer}>
       <div className={styles.settingsHeader}>
         <h1 className={styles.settingsTitle}>
-          <Cog6ToothIcon className="w-6 h-6" />
+          <Cog6ToothIcon className="w-6 h-6" aria-hidden="true" />
           Settings
         </h1>
-        <p className={styles.settingsSubtitle}>
-          Customize your Dartz experience
-        </p>
+        <p className={styles.settingsSubtitle}>Customize your Dartz experience</p>
       </div>
 
-      {/* Dart Appearance Section */}
-      <div className={styles.settingsSection}>
-        <h2 className={styles.sectionTitle}>Dart Appearance</h2>
+      <div className={styles.legend} role="note">
+        <span>
+          Settings tagged <strong>This device</strong> are stored in this browser and
+          apply immediately.
+        </span>
+        <span>
+          Settings tagged <strong>Account</strong> follow you to other devices and only
+          change once you press <strong>Save changes</strong>.
+        </span>
+      </div>
+
+      {/* Appearance */}
+      <section className={styles.settingsSection} aria-labelledby="sec-appearance">
+        <h2 className={styles.sectionTitle} id="sec-appearance">Appearance</h2>
         <p className={styles.sectionDescription}>
-          Choose a color for your darts that will be displayed in game lobbies.
+          Choose how Dartz looks and which colour your darts have in lobbies.
         </p>
-        
-        <DartColorPicker
-          selectedColor={dartColor}
-          onColorChange={handleColorChange}
-        />
-      </div>
 
-      {/* Privacy & Security Section */}
-      <div className={styles.settingsSection}>
-        <h2 className={styles.sectionTitle}>Privacy & Security</h2>
+        <SettingRow
+          label="Theme"
+          scope="device"
+          hint="System follows your device's light or dark mode."
+        >
+          {({ labelId, hintId }) => (
+            <Segmented<ThemePreference>
+              labelledBy={labelId}
+              describedBy={hintId}
+              value={prefs.theme}
+              onChange={(v) => setPreference("theme", v)}
+              options={[
+                { value: "system", label: "System" },
+                { value: "light", label: "Light" },
+                { value: "dark", label: "Dark" },
+              ]}
+            />
+          )}
+        </SettingRow>
+
+        <SettingRow
+          stacked
+          label="Dart colour"
+          scope="account"
+          hint="Shown to other players in game lobbies."
+        >
+          {() => (
+            <DartColorPicker selectedColor={dartColor} onColorChange={(c) => {
+              setDartColor(c);
+              setShowSaved(false);
+            }} />
+          )}
+        </SettingRow>
+      </section>
+
+      {/* Gameplay */}
+      <section className={styles.settingsSection} aria-labelledby="sec-gameplay">
+        <h2 className={styles.sectionTitle} id="sec-gameplay">Gameplay</h2>
+        <p className={styles.sectionDescription}>
+          Defaults used when you start a game or create a lobby. You can still change
+          them per game.
+        </p>
+
+        <SettingRow label="Input mode" scope="device" hint="How you enter scores when a game opens.">
+          {({ labelId, hintId }) => (
+            <Segmented<InputModePreference>
+              labelledBy={labelId}
+              describedBy={hintId}
+              value={prefs.inputMode}
+              onChange={(v) => setPreference("inputMode", v)}
+              options={[
+                { value: "dartboard", label: "Dartboard" },
+                { value: "manual", label: "Manual" },
+              ]}
+            />
+          )}
+        </SettingRow>
+
+        <SettingRow
+          label="Checkout hints"
+          scope="device"
+          hint="Suggest a finish when your remaining score can be checked out."
+        >
+          {({ labelId, hintId }) => (
+            <Switch
+              checked={prefs.showCheckoutHints}
+              onChange={(v) => setPreference("showCheckoutHints", v)}
+              labelledBy={labelId}
+              describedBy={hintId}
+            />
+          )}
+        </SettingRow>
+
+        <SettingRow label="Default X01 start" scope="device">
+          {({ labelId }) => (
+            <Segmented<X01Start>
+              labelledBy={labelId}
+              value={prefs.defaultX01Start}
+              onChange={(v) => setPreference("defaultX01Start", v)}
+              options={[
+                { value: 301, label: "301" },
+                { value: 501, label: "501" },
+                { value: 701, label: "701" },
+              ]}
+            />
+          )}
+        </SettingRow>
+
+        <SettingRow label="Default out mode" scope="device" hint="How a leg must be finished.">
+          {({ labelId, hintId }) => (
+            <Segmented<OutMode>
+              labelledBy={labelId}
+              describedBy={hintId}
+              value={prefs.defaultOutMode}
+              onChange={(v) => setPreference("defaultOutMode", v)}
+              options={[
+                { value: "double", label: "Double out" },
+                { value: "straight", label: "Straight out" },
+                { value: "master", label: "Master out" },
+              ]}
+            />
+          )}
+        </SettingRow>
+
+        <SettingRow label="Default match format" scope="device">
+          {({ labelId }) => (
+            <>
+              <Segmented<MatchFormatType>
+                labelledBy={labelId}
+                value={prefs.defaultMatchFormat}
+                onChange={(v) => setPreference("defaultMatchFormat", v)}
+                options={[
+                  { value: "single", label: "Single leg" },
+                  { value: "legs", label: "First to N legs" },
+                  { value: "sets", label: "Sets" },
+                ]}
+              />
+              {prefs.defaultMatchFormat !== "single" && (
+                <div className={styles.stepperRow}>
+                  {prefs.defaultMatchFormat === "sets" && (
+                    <span className={styles.stepperRow}>
+                      First to
+                      <Stepper
+                        label="sets to win"
+                        min={1}
+                        max={9}
+                        value={prefs.defaultSets}
+                        onChange={(v) => setPreference("defaultSets", v)}
+                      />
+                      sets,
+                    </span>
+                  )}
+                  <span className={styles.stepperRow}>
+                    {prefs.defaultMatchFormat === "legs" ? "First to" : "each"}
+                    <Stepper
+                      label={legsLabel}
+                      min={1}
+                      max={15}
+                      value={prefs.defaultLegs}
+                      onChange={(v) => setPreference("defaultLegs", v)}
+                    />
+                    {prefs.defaultMatchFormat === "legs" ? "legs" : "legs to win a set"}
+                  </span>
+                </div>
+              )}
+            </>
+          )}
+        </SettingRow>
+      </section>
+
+      {/* Sound & feedback */}
+      <section className={styles.settingsSection} aria-labelledby="sec-sound">
+        <h2 className={styles.sectionTitle} id="sec-sound">Sound &amp; feedback</h2>
+        <p className={styles.sectionDescription}>
+          How the game responds when you throw.
+        </p>
+
+        <SettingRow label="Sound effects" scope="device" hint="Short sounds for hits, busts and won legs.">
+          {({ labelId, hintId }) => (
+            <Switch
+              checked={prefs.soundEnabled}
+              onChange={(v) => setPreference("soundEnabled", v)}
+              labelledBy={labelId}
+              describedBy={hintId}
+            />
+          )}
+        </SettingRow>
+
+        <SettingRow label="Score caller" scope="device" hint="Reads out the score after each turn.">
+          {({ labelId, hintId }) => (
+            <Switch
+              checked={prefs.callerEnabled}
+              onChange={(v) => setPreference("callerEnabled", v)}
+              labelledBy={labelId}
+              describedBy={hintId}
+            />
+          )}
+        </SettingRow>
+
+        <SettingRow
+          label="Haptic feedback"
+          scope="device"
+          hint={
+            canVibrate
+              ? "Vibrate briefly on throws and busts."
+              : "Vibration is not supported on this device or browser."
+          }
+        >
+          {({ labelId, hintId }) => (
+            <Switch
+              checked={prefs.hapticsEnabled}
+              onChange={(v) => setPreference("hapticsEnabled", v)}
+              labelledBy={labelId}
+              describedBy={hintId}
+              disabled={!canVibrate}
+            />
+          )}
+        </SettingRow>
+      </section>
+
+      {/* Privacy & security */}
+      <section className={styles.settingsSection} aria-labelledby="sec-privacy">
+        <h2 className={styles.sectionTitle} id="sec-privacy">Privacy &amp; security</h2>
         <p className={styles.sectionDescription}>
           Control how others can interact with your account.
         </p>
-        
-        <div className={styles.settingRow}>
-          <div className={styles.settingInfo}>
-            <h4 className={styles.settingLabel}>Allow No-Auth Local Players</h4>
-            <p className={styles.settingHint}>
-              When enabled, friends can add you as a local player without entering your password. 
-              Useful for in-person games where multiple players share one device.
-            </p>
-            <p className={`${styles.settingHint} ${styles.warningHint}`}>
-              ⚠️ Only works for friends. Enable at your own risk.
-            </p>
+
+        <SettingRow
+          label="Allow no-auth local players"
+          scope="account"
+          hint={
+            <>
+              When enabled, friends can add you as a local player without entering your
+              password. Useful for in-person games where several players share one device.
+              <span className={styles.warningHint} style={{ display: "block" }}>
+                ⚠️ Only works for friends. Enable at your own risk.
+              </span>
+            </>
+          }
+        >
+          {({ labelId, hintId }) => (
+            <Switch
+              checked={allowNoAuth}
+              onChange={(v) => {
+                setAllowNoAuth(v);
+                setShowSaved(false);
+              }}
+              labelledBy={labelId}
+              describedBy={hintId}
+            />
+          )}
+        </SettingRow>
+
+        <SettingRow stacked label="Change password" hint="Changes apply immediately; you stay signed in on this device.">
+          {() => <ChangePasswordForm />}
+        </SettingRow>
+      </section>
+
+      {/* Reset */}
+      <section className={styles.settingsSection} aria-labelledby="sec-reset">
+        <h2 className={styles.sectionTitle} id="sec-reset">Reset</h2>
+        <p className={styles.sectionDescription}>
+          Restore all <strong>This device</strong> preferences (theme, gameplay defaults,
+          sound) to their defaults. Account settings such as dart colour are not affected.
+        </p>
+        {confirmReset ? (
+          <div className={styles.buttonRow} role="group" aria-label="Confirm reset">
+            <button type="button" className={styles.dangerButton} onClick={handleReset}>
+              Yes, reset preferences
+            </button>
+            <button type="button" className={styles.ghostButton} onClick={() => setConfirmReset(false)}>
+              Cancel
+            </button>
           </div>
-          <button 
-            className={`${styles.toggleSwitch} ${allowNoAuth ? styles.active : ""}`}
-            onClick={handleToggleNoAuth}
-          >
-            <div className={styles.toggleKnob} />
+        ) : (
+          <button type="button" className={styles.secondaryButton} onClick={() => setConfirmReset(true)}>
+            Reset preferences to defaults
           </button>
-        </div>
-      </div>
+        )}
+      </section>
 
       {/* Floating Save Bar */}
       {hasChanges && (
-        <div className={styles.floatingSaveBar}>
-          <span className={styles.unsavedText}>You have unsaved changes</span>
-          <button
-            className={styles.saveButton}
-            onClick={handleSave}
-            disabled={isSaving}
-          >
-            {isSaving ? "Saving..." : "Save Changes"}
+        <div className={styles.floatingSaveBar} role="region" aria-label="Unsaved account settings">
+          <span className={styles.unsavedText}>You have unsaved account changes</span>
+          <button type="button" className={styles.ghostButton} onClick={handleDiscard} disabled={isSaving}>
+            Discard
+          </button>
+          <button type="button" className={styles.saveButton} onClick={handleSave} disabled={isSaving}>
+            {isSaving ? "Saving..." : "Save changes"}
           </button>
         </div>
       )}
 
-      {showSaved && (
-        <div className={styles.floatingSaveBar}>
-          <div className={styles.savedMessage}>
-            <CheckCircleIcon className="w-5 h-5" />
-            Changes saved successfully!
+      <div aria-live="polite">
+        {showSaved && !hasChanges && (
+          <div className={styles.floatingSaveBar}>
+            <div className={styles.savedMessage}>
+              <CheckCircleIcon className="w-5 h-5" aria-hidden="true" />
+              Account settings saved
+            </div>
           </div>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 }
