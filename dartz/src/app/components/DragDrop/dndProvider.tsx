@@ -15,6 +15,7 @@ import {
   useSensor,
   useSensors,
 } from "@dnd-kit/core";
+import { snapCenterToCursor } from "@dnd-kit/modifiers";
 import { sortableKeyboardCoordinates } from "@dnd-kit/sortable";
 import { UserIcon } from "@heroicons/react/24/solid";
 import { DragDataType, DragPayload } from "@/app/utils/types";
@@ -113,7 +114,12 @@ export default function DndProvider({ children, onFriendPointerDrag }: DndProvid
       onDragCancel={() => setDragged(null)}
     >
       {children}
-      <DragOverlay dropAnimation={null} zIndex={1000}>
+      <DragOverlay
+        dropAnimation={null}
+        zIndex={1000}
+        modifiers={[snapCenterToCursor]}
+        className="flex items-center justify-center"
+      >
         {dragged && (
           <div className="flex w-max max-w-[16rem] items-center gap-2 rounded-full border border-[var(--primary)] bg-[var(--component-background)] px-3 py-2 text-sm font-semibold text-[rgb(var(--foreground-rgb))] shadow-xl cursor-grabbing">
             {dragged.picture ? (
