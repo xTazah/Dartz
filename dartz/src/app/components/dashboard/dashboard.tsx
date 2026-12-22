@@ -98,7 +98,7 @@ export default function Dashboard() {
         }
       >
         <Image
-          className={styles.Logo}
+          className="dz-logo"
           src="/images/DartsLogo.png"
           width={150}
           height={100}

@@ -28,7 +28,7 @@ export function StartupScreen() {
         height={90}
         alt="Dartz"
         priority
-        className="animate-pulse"
+        className="dz-logo animate-pulse"
       />
       <LoadingSpinner label="Getting things ready…" />
       <p
