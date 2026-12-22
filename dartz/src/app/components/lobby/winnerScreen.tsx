@@ -6,11 +6,13 @@ import { TrophyIcon, ArrowLeftIcon, ArrowPathIcon, SignalSlashIcon, UserIcon } f
 import { Lobby, Player } from "@/app/utils/types";
 import LobbyHandler from "@/app/handlers/lobbyHandler";
 import { calculate100Plus, calculateAverage, calculateHighestScore } from "@/app/handlers/statisticsHandler";
+import { hasBots } from "@/app/gameLogic/bots";
 import { describeFormat, getMatchFormat } from "@/app/gameLogic/matchFormat";
 import { isSequenceMode } from "@/app/gameLogic/sequenceLogic";
 import { playSound, speak } from "@/app/utils/feedback";
 import styles from "@/app/styles/game.module.scss";
 import { UserContext } from "../userProvider/userProvider";
+import BotBadge from "./BotBadge";
 
 /**
  * The match winner: the server's winnerUserId, otherwise whoever reached the
@@ -56,6 +58,7 @@ export default function WinnerScreen({ lobby }: { lobby: Lobby }) {
         <p className={styles.winnerMeta}>
           {lobby.gameMode.name} · {describeFormat(lobby)}
         </p>
+        {hasBots(lobby) && <p className={styles.winnerMeta}>Bot match: not counted toward stats</p>}
       </header>
 
       <ul className={styles.winnerGrid}>
@@ -79,6 +82,7 @@ export default function WinnerScreen({ lobby }: { lobby: Lobby }) {
                     <UserIcon className="w-3 h-3" aria-hidden="true" /> You
                   </span>
                 )}
+                <BotBadge player={player} />
                 {!player.connected && (
                   <span className={`${styles.badge} ${styles.badgeOffline}`}>
                     <SignalSlashIcon className="w-3 h-3" aria-hidden="true" /> Disconnected

@@ -3,9 +3,11 @@
 import React from "react";
 import { StarIcon, UserIcon, XMarkIcon } from "@heroicons/react/24/solid";
 import { controllerName, isLocalPlayer } from "@/app/gameLogic/matchFormat";
+import { isBot } from "@/app/gameLogic/bots";
 import type { Lobby, Player } from "@/app/utils/types";
 import styles from "@/app/styles/lobby.module.scss";
 import { cn } from "@/lib/utils";
+import BotBadge from "../BotBadge";
 
 interface PlayerCardProps {
   lobby: Lobby;
@@ -31,7 +33,9 @@ export default function PlayerCard({ lobby, player, currentUserId, connected, on
       : `${controllerName(lobby, player) ?? "another user"}'s`
     : null;
 
-  const canRemove = isLocal && (currentUserId === lobby.owner?.id || currentUserId === player.controlledByUserId);
+  const canRemove =
+    (isBot(player) && currentUserId === lobby.owner?.id) ||
+    (isLocal && (currentUserId === lobby.owner?.id || currentUserId === player.controlledByUserId));
 
   return (
     <li {...itemProps} className={cn(styles.playerCard, isCurrentUser && styles.currentUser, itemProps?.className)}>
@@ -49,6 +53,7 @@ export default function PlayerCard({ lobby, player, currentUserId, connected, on
           </span>
         )}
         {isLocal && <span className={cn(styles.badge, styles.badgeLocal)}>Local · on {controller} device</span>}
+        <BotBadge player={player} />
       </div>
       <div
         className={styles.avatar}

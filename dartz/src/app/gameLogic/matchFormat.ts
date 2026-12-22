@@ -48,9 +48,9 @@ export const OUT_MODE_LABELS: Record<OutMode, string> = {
 /** A local player throws on the device of the user in controlledByUserId. */
 export const isLocalPlayer = (player: Player): boolean => player.controlledByUserId != null;
 
-/** Whether the user with `userId` may enter darts for `player`. */
+/** Whether the user with `userId` may enter darts for `player` (never for a bot). */
 export const canThrowFor = (player: Player | undefined, userId: number | undefined): boolean =>
-  !!player && userId != null && (player.user?.id === userId || player.controlledByUserId === userId);
+  !!player && player.botDifficulty == null && userId != null && (player.user?.id === userId || player.controlledByUserId === userId);
 
 /** Username of the user controlling a local player, if known. */
 export function controllerName(lobby: Lobby, player: Player): string | null {

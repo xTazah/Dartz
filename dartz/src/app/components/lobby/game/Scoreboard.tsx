@@ -6,9 +6,11 @@ import { Lobby, Player } from "@/app/utils/types";
 import styles from "@/app/styles/game.module.scss";
 import { getCheckoutPath } from "@/app/gameLogic/checkout";
 import { formatTargetLabel, isSequenceMode, sequenceProgress } from "@/app/gameLogic/sequenceLogic";
+import { isBot } from "@/app/gameLogic/bots";
 import { controllerName, getMatchFormat } from "@/app/gameLogic/matchFormat";
 import { currentLegNumber, getPlayerLiveStats } from "@/app/gameLogic/playerStats";
 import SkipPlayerPopover from "../../modals/SkipPlayerModal";
+import BotBadge from "../BotBadge";
 
 interface ScoreboardProps {
   lobby: Lobby;
@@ -50,7 +52,7 @@ export default function Scoreboard({ lobby, meId, activePreview, showCheckoutHin
 
         return (
           <li key={player.user?.id ?? index} className={styles.scoreboardItem}>
-            {isActive && !player.connected && skip.enabled ? (
+            {isActive && !player.connected && !isBot(player) && skip.enabled ? (
               <SkipPlayerPopover
                 isOpen
                 onVoteSkip={skip.onVote}
@@ -138,6 +140,7 @@ function PlayerCard({
             Local · {controlledByMe ? "your device" : `${controller ?? "host"}'s device`}
           </span>
         )}
+        <BotBadge player={player} />
         {isLegStarter && (
           <span className={styles.badge} title="Threw first this leg">
             <FlagIcon className="w-3 h-3" aria-hidden="true" /> Started leg

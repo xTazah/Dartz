@@ -147,7 +147,7 @@ public class LobbyManager
 
     /// <summary>
     /// Removes a user (as player, with their local players, and as spectator) and
-    /// drops the lobby if it is now empty. Done under the lobby lock so a
+    /// drops the lobby if no human is left in it. Done under the lobby lock so a
     /// concurrent join cannot land in a lobby that is being removed.
     /// </summary>
     /// <returns>true if the lobby was removed.</returns>
@@ -157,7 +157,7 @@ public class LobbyManager
         {
             RemovePlayer(lobby, userId);
             RemoveSpectator(lobby, userId);
-            if (lobby.Players.Count == 0 && lobby.Spectators.Count == 0)
+            if (lobby.Players.All(p => p.IsBot) && lobby.Spectators.Count == 0)
             {
                 // Remove only this exact lobby instance.
                 return _lobbies.TryRemove(new KeyValuePair<string, ServerLobby>(lobby.Id, lobby));

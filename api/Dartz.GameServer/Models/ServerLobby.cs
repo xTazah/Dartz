@@ -27,11 +27,12 @@ public class ServerLobby
 
     /// <summary>
     /// User id of the player whose turn <c>UndoTurn</c> would revert, or null if
-    /// there is nothing to undo (no turn yet, or the match is finished).
+    /// there is nothing to undo (no turn yet, or the match is finished). Bot turns
+    /// are undone together with the human turn before them, so this is never a bot.
     /// </summary>
     public int? LastTurnUserId =>
-        GameStatus == GameStatus.Running && UndoHistory.Count > 0
-            ? UndoHistory[^1].ThrowerUserId
+        GameStatus == GameStatus.Running
+            ? UndoHistory.LastOrDefault(s => !s.IsBotTurn)?.ThrowerUserId
             : null;
 
     public CurrentTurnDarts? CurrentTurnDarts { get; set; }
@@ -84,6 +85,7 @@ public record LegWonInfo(int WinnerUserId, string WinnerUsername, bool SetWon, i
 public class TurnSnapshot
 {
     public int ThrowerUserId { get; init; }
+    public bool IsBotTurn { get; init; }
     public int CurrentPlayerIndex { get; init; }
     public int LegStarterIndex { get; init; }
     public int CurrentLegNumber { get; init; }

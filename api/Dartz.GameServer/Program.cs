@@ -1,5 +1,6 @@
 using System.Text;
 using Dartz.GameServer.Hubs;
+using Dartz.GameServer.Bots;
 using Dartz.GameServer.Services;
 using dotenv.net;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -88,6 +89,8 @@ builder.Services.AddSingleton<PresenceTracker>();
 builder.Services.AddSingleton<InviteManager>();
 builder.Services.AddSingleton<EmoteRateLimiter>();
 builder.Services.AddHostedService<LobbyCleanupService>();
+builder.Services.Configure<BotOptions>(builder.Configuration.GetSection(BotOptions.Section));
+builder.Services.AddSingleton<BotTurnService>();
 
 // Parse ApiBaseUrl once at startup. A missing or malformed value used to
 // crash GameHub construction on every connection (because the HttpClient
