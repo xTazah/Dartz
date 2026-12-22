@@ -395,7 +395,7 @@ const InteractiveDartboard = memo(function InteractiveDartboard({
       style={{
         width: "100%",
         height: "100%",
-        minHeight: "500px",
+        minHeight: "260px",
         borderRadius: "16px",
         overflow: "hidden",
         background: "transparent",

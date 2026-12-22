@@ -1,86 +1,40 @@
-import { Tabs, Tab } from "@nextui-org/react";
-import React from "react";
-import { GAME_MODES } from "@/app/utils/constants";
-import { GameMode } from "@/app/utils/types";
-import styles from "@/app/styles/lobby.module.scss"
+"use client";
 
-interface ModeSwapProps {
+import React from "react";
+import { MODE_FAMILIES, findGameMode, modeFamilyOf, x01Key } from "@/app/utils/constants";
+import type { ModeFamily } from "@/app/utils/constants";
+import type { GameMode, GameModeKey } from "@/app/utils/types";
+import { getPreferences } from "@/app/utils/preferencesStore";
+import SegmentedControl, { SegmentOption } from "./waiting/SegmentedControl";
+
+interface GameModeSwitchProps {
   selectedGameMode: GameMode;
-  setSelectedGameMode: (gameMode: GameMode) => void;
+  /** Called with the server key to switch to (X01 uses the default start score). */
+  onSelect: (key: GameModeKey) => void;
   isOwner: boolean;
 }
 
-interface IconProps {
-  Icon: React.FC<React.SVGProps<SVGSVGElement>>;
-}
+const OPTIONS: readonly SegmentOption<ModeFamily["id"]>[] = MODE_FAMILIES.map((family) => ({
+  value: family.id,
+  label: family.name,
+  Icon: family.Icon,
+}));
 
-export const SvgIcon: React.FC<IconProps> = ({ Icon }) => {
+/** Selects the mode family: X01, Around the Clock or Double Training. */
+export default function GameModeSwitch({ selectedGameMode, onSelect, isOwner }: GameModeSwitchProps) {
+  const family = modeFamilyOf(selectedGameMode);
+
   return (
-    <Icon
-      aria-hidden="true"
-      fill="currentColor"
-      focusable="false"
-      height="24"
-      role="presentation"
-      viewBox="0 0 24 24"
-      width="24"
+    <SegmentedControl
+      label="Game mode"
+      options={OPTIONS}
+      value={family}
+      disabled={!isOwner}
+      onChange={(next) => {
+        if (next === family) return;
+        const key = next === "x01" ? x01Key(getPreferences().defaultX01Start) : (next as GameModeKey);
+        if (findGameMode(key)) onSelect(key);
+      }}
     />
-  );
-};
-
-
-
-export default function GameModeSwitch({
-  selectedGameMode,
-  setSelectedGameMode,
-  isOwner,
-}: ModeSwapProps) {
-
-  function createAbbreviation(input: string): string {
-    const trimmedInput = input.trim();
-    
-    if (!trimmedInput.includes(' ')) {
-      return trimmedInput;
-    }
-  
-    const words = trimmedInput.split(' ').filter(word => word.length > 0);
-
-    const abbreviation = words.map(word => word.charAt(0).toUpperCase()).join('');
-  
-    return abbreviation;
-  }
-
-  return (
-    <div className="flex w-full flex-col ">
-      <Tabs
-        className={styles.tabs+ ' flex justify-center'}
-        isDisabled={!isOwner}
-        aria-label="Game Modes"
-        color="primary"
-        variant="solid"
-        selectedKey={selectedGameMode.key}
-        onSelectionChange={(key) => {
-          const newMode = GAME_MODES.find(
-            (mode: GameMode) => mode.key === String(key)
-          );
-          if (newMode && selectedGameMode != newMode) {
-            setSelectedGameMode(newMode);
-          }
-        }}
-      >
-        {GAME_MODES.map((mode) => (
-          <Tab
-            key={mode.key}
-            title={
-              <div className="flex items-center space-x-2">
-                <SvgIcon Icon={mode.Icon} />
-                <span className="block lg:hidden" >{createAbbreviation(mode.name)}</span>
-                <span className="hidden lg:block">{mode.name}</span>
-              </div>
-            }
-          />
-        ))}
-      </Tabs>
-    </div>
   );
 }

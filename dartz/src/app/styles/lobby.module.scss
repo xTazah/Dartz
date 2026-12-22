@@ -1,3 +1,716 @@
-.tabs{
-   
+/* Pre-game lobby: layout, settings controls, player cards, add-player popover. */
+
+$fg: rgb(var(--foreground-rgb));
+
+.container {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  max-width: 800px;
+  margin: 0 auto;
+  width: 100%;
+  min-width: 0;
+}
+
+.section {
+  background: var(--component-background);
+  border: 1px solid var(--component-outline);
+  border-radius: 20px;
+  padding: 24px;
+  min-width: 0;
+
+  @media (max-width: 480px) {
+    padding: 16px;
+    border-radius: 16px;
+  }
+}
+
+.sectionHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin-bottom: 16px;
+}
+
+.sectionTitle {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--font-color-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  margin: 0;
+}
+
+.hint {
+  font-size: 0.8rem;
+  color: var(--font-color-muted);
+  margin: 0;
+}
+
+.summary {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: $fg;
+  margin: 0 0 16px;
+  overflow-wrap: anywhere;
+}
+
+.readOnlyNote {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.85rem;
+  color: var(--font-color-muted);
+  margin: 0 0 16px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--component-background-hover);
+}
+
+.settingGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.settings {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.settingLabel {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--font-color-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.settingRow {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%), 1fr));
+  gap: 16px;
+}
+
+/* ---------- Segmented control ---------- */
+
+.segmented {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 4px;
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--component-background-hover);
+  border: 1px solid var(--component-outline);
+}
+
+.segment {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 6px 8px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: $fg;
+  font-size: 0.9rem;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+  min-width: 0;
+
+  &:hover:not(:disabled):not(.selected) {
+    background: var(--component-background);
+  }
+
+  &.selected {
+    background: var(--primary);
+    color: var(--on-primary);
+    border-color: var(--primary);
+    box-shadow: 0 2px 8px rgba(var(--primary-rgb), 0.35);
+  }
+
+  &:disabled {
+    cursor: default;
+    opacity: 0.7;
+  }
+
+  @media (max-width: 480px) {
+    flex-direction: column;
+    gap: 2px;
+    font-size: 0.8rem;
+    padding: 6px 4px;
+  }
+}
+
+.segmentIcon {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
+
+.segmentLabel {
+  overflow-wrap: anywhere;
+}
+
+.segmentCheck {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
+/* ---------- Stepper ---------- */
+
+.stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--component-background-hover);
+  border: 1px solid var(--component-outline);
+  align-self: flex-start;
+}
+
+.stepperButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: none;
+  border-radius: 10px;
+  background: var(--component-background);
+  color: $fg;
+  font-size: 1.4rem;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.15s ease;
+
+  &:hover:not(:disabled) {
+    background: var(--primary);
+    color: var(--on-primary);
+  }
+
+  &:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+}
+
+.stepperValue {
+  min-width: 48px;
+  text-align: center;
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: $fg;
+}
+
+/* ---------- Players ---------- */
+
+.playerGrid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(150px, 100%), 1fr));
+  gap: 14px;
+}
+
+.playerCard {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 12px;
+  min-width: 0;
+  border-radius: 16px;
+  background: var(--component-background-hover);
+  border: 1px solid var(--component-outline);
+
+  &.currentUser {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 1px var(--primary);
+  }
+}
+
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+  min-height: 22px;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 20px;
+  font-size: 0.65rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--on-primary);
+  max-width: 100%;
+}
+
+.badgeYou {
+  background: var(--primary);
+}
+
+.badgeOwner {
+  background: #d97706;
+  color: #fff;
+}
+
+.badgeLocal {
+  background: transparent;
+  color: $fg;
+  border: 1px dashed var(--font-color-muted);
+  text-transform: none;
+  letter-spacing: 0;
+  white-space: normal;
+  text-align: center;
+}
+
+.avatar {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--primary) 0%, #059669 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: #fff;
+  text-transform: uppercase;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.avatarImage {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.playerName {
+  margin: 0;
+  max-width: 100%;
+  font-size: 1rem;
+  font-weight: 600;
+  color: $fg;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78rem;
+  color: var(--font-color-muted);
+}
+
+.statusDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #22c55e;
+  flex-shrink: 0;
+
+  &.offline {
+    background: var(--danger);
+    border-radius: 2px; // shape differs as well as colour
+  }
+}
+
+.removeButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--component-outline);
+  background: transparent;
+  color: var(--danger);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--component-background);
+    border-color: var(--danger);
+  }
+}
+
+.addPlayer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 140px;
+  padding: 16px 12px;
+  border-radius: 16px;
+  border: 2px dashed var(--component-outline);
+  background: transparent;
+  color: var(--font-color-muted);
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 0.2s ease, color 0.2s ease, background 0.2s ease;
+  width: 100%;
+
+  &:hover,
+  &[data-state="open"] {
+    border-color: var(--primary);
+    color: var(--primary);
+    background: rgba(var(--primary-rgb), 0.06);
+  }
+}
+
+.addIcon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--component-background-hover);
+}
+
+/* ---------- Add player popover ---------- */
+
+.popover {
+  z-index: 60;
+  padding: 16px;
+  border-radius: 14px;
+  background: var(--component-background);
+  border: 1px solid var(--component-outline);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+  color: $fg;
+  width: min(340px, calc(100vw - 24px));
+  max-height: min(80vh, 520px);
+  overflow-y: auto;
+  outline: none;
+}
+
+.popoverStack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.popoverTitle {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.popoverText {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--font-color-muted);
+  overflow-wrap: anywhere;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.fieldLabel {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--font-color-muted);
+}
+
+.friendList {
+  border: 1px solid var(--component-outline);
+  border-radius: 10px;
+  background: var(--component-background-hover);
+  padding: 4px;
+}
+
+.friendItem {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 40px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 0.9rem;
+  color: $fg;
+
+  &[data-selected="true"] {
+    background: var(--component-background);
+  }
+
+  &[data-disabled="true"] {
+    opacity: 0.5;
+    cursor: default;
+  }
+}
+
+.friendMeta {
+  font-size: 0.72rem;
+  color: var(--font-color-muted);
+  white-space: nowrap;
+}
+
+.friendSearch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  border-bottom: 1px solid var(--component-outline);
+
+  input {
+    width: 100%;
+    min-height: 40px;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: $fg;
+    font-size: 0.9rem;
+
+    &::placeholder {
+      color: var(--font-color-muted);
+    }
+  }
+}
+
+.friendEmpty {
+  padding: 16px 8px;
+  text-align: center;
+  font-size: 0.85rem;
+  color: var(--font-color-muted);
+}
+
+.actionButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--component-outline);
+  background: var(--component-background-hover);
+  color: $fg;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: center;
+
+  &:hover:not(:disabled) {
+    border-color: var(--primary);
+  }
+
+  &:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+
+  &.primary {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: var(--on-primary);
+
+    &:hover:not(:disabled) {
+      background: var(--primary-hover);
+    }
+  }
+}
+
+.linkButton {
+  align-self: flex-start;
+  min-height: 40px;
+  padding: 0 4px;
+  border: none;
+  background: transparent;
+  color: var(--primary);
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.buttonRow {
+  display: flex;
+  gap: 8px;
+}
+
+/* ---------- Share ---------- */
+
+.share {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  text-align: center;
+}
+
+.codeLabel {
+  font-size: 0.8rem;
+  color: var(--font-color-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+
+.code {
+  font-family: monospace;
+  font-size: clamp(1.6rem, 8vw, 2.4rem);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: $fg;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.shareActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.shareButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex: 1 1 120px;
+  max-width: 200px;
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--component-outline);
+  background: var(--component-background-hover);
+  color: $fg;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover {
+    border-color: var(--primary);
+  }
+}
+
+/* Small code chip used while a game is running. */
+.codeChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.85rem;
+  color: var(--font-color-muted);
+}
+
+.codeChipValue {
+  font-family: monospace;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: $fg;
+}
+
+.iconButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  border: none;
+  background: transparent;
+  color: $fg;
+  cursor: pointer;
+
+  &:hover {
+    color: var(--primary);
+    background: var(--component-background-hover);
+  }
+}
+
+/* ---------- Actions ---------- */
+
+.actionBar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: center;
+  align-items: stretch;
+}
+
+.startReason {
+  width: 100%;
+  margin: 0;
+  text-align: center;
+  font-size: 0.85rem;
+  color: var(--warning);
+}
+
+.buttonPrimary,
+.buttonSecondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex: 1 1 150px;
+  max-width: 260px;
+  min-height: 48px;
+  padding: 12px 20px;
+  border-radius: 12px;
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+.buttonPrimary {
+  background: var(--primary);
+  border: 1px solid var(--primary);
+  color: var(--on-primary);
+
+  &:hover:not(:disabled) {
+    background: var(--primary-hover);
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+}
+
+.buttonSecondary {
+  background: transparent;
+  border: 1px solid var(--component-outline);
+  color: $fg;
+
+  &:hover {
+    border-color: var(--font-color-muted);
+    background: var(--component-background-hover);
+  }
 }
