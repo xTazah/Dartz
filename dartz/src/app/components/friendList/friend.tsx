@@ -15,11 +15,14 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import FriendsService from "@/app/services/backend/friendsService";
+import { prefetchPageData } from "@/app/services/backend/queries";
 import { UserContext } from "../userProvider/userProvider";
 import { useFriendsStore } from "@/app/utils/globalStore";
 import { toast } from "sonner";
 import { useCurrentLobbyStore } from "@/app/utils/currentLobbyStore";
 import { inviteFriend } from "../DragDrop/inviteFriend";
+
+const friendsService = new FriendsService();
 
 interface FriendProps {
   friendlistUser: FriendlistUser;
@@ -27,17 +30,23 @@ interface FriendProps {
 
 export default function Friend({ friendlistUser }: FriendProps) {
   const router = useRouter();
-  const friendsService = new FriendsService();
   const { user, inLobby } = useContext(UserContext)!;
   const inviteTarget = useCurrentLobbyStore((s) => s.target);
-  const { fetchFriends } = useFriendsStore();
+  const fetchFriends = useFriendsStore((s) => s.fetchFriends);
   const [open, setOpen] = useState(false);
   const [confirmingRemove, setConfirmingRemove] = useState(false);
   const username = friendlistUser.user!.username;
+  const profilePath = `/profile/${friendlistUser.user!.id}`;
 
   const handleOpenChange = (next: boolean) => {
     setOpen(next);
-    if (!next) setConfirmingRemove(false);
+    if (!next) {
+      setConfirmingRemove(false);
+      return;
+    }
+    // "Show Profile" is one click away now.
+    router.prefetch(profilePath);
+    prefetchPageData(profilePath, user?.id);
   };
 
   const handleRemoveFriend = async () => {
@@ -61,7 +70,7 @@ export default function Friend({ friendlistUser }: FriendProps) {
 
   const handleShowProfile = () => {
     setOpen(false);
-    router.push(`/profile/${friendlistUser.user!.id}`);
+    router.push(profilePath);
   };
 
   return (

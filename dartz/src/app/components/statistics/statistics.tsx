@@ -1,28 +1,16 @@
 "use client";
 
-import React, { useContext, useEffect, useState } from "react";
+import React, { useContext } from "react";
 import styles from "../../styles/statistics.module.scss";
-import MatchService from "@/app/services/backend/matchService";
-import { PlayerStatsResponse } from "@/app/utils/types";
+import { playerStatsQuery } from "@/app/services/backend/queries";
+import { useQuery } from "@/app/services/backend/useQuery";
 import { UserContext } from "../userProvider/userProvider";
 
 export default function Statistics() {
   const context = useContext(UserContext);
   const user = context?.user;
 
-  const [stats, setStats] = useState<PlayerStatsResponse | null>(null);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    if (!user?.id) return;
-
-    const matchService = new MatchService();
-    matchService
-      .getPlayerStats(user.id)
-      .then((res) => setStats(res.data))
-      .catch((err) => console.error("Failed to load stats:", err))
-      .finally(() => setLoading(false));
-  }, [user?.id]);
+  const { data: stats, loading } = useQuery(user?.id ? playerStatsQuery(user.id) : null);
 
   if (loading) {
     return (

@@ -8,18 +8,21 @@ import Image from "next/image";
 import Statistics from "../statistics/statistics";
 import { MODE_FAMILIES } from "@/app/utils/constants";
 import ModeTile from "./modeTile";
-import { PlayerStatsResponse } from "@/app/utils/types";
-import MatchService from "@/app/services/backend/matchService";
+import { playerStatsQuery, prefetchPageData } from "@/app/services/backend/queries";
+import { useQuery } from "@/app/services/backend/useQuery";
 import { UserContext } from "../userProvider/userProvider";
 import { Button } from "@nextui-org/button";
 import {
   ClipboardDocumentIcon,
   ExclamationTriangleIcon,
 } from "@heroicons/react/24/solid";
-import { Tooltip } from "@nextui-org/react";
+import { Tooltip } from "@nextui-org/tooltip";
 import LobbyHandler from "@/app/handlers/lobbyHandler";
 import { toast } from "sonner";
 import RejoinBanner from "./RejoinBanner";
+
+/** Leaves the network to the dashboard's own requests first. */
+const IDLE_PREFETCH_MS = 1000;
 
 export default function Dashboard() {
   const router = useRouter();
@@ -30,16 +33,16 @@ export default function Dashboard() {
   const [lobbyKey, setLobbyKey] = useState("");
   const codeInputRef = useRef<HTMLInputElement>(null);
   const [isLobbyLoading, setIsLobbyLoading] = useState(false);
-  const [dashStats, setDashStats] = useState<PlayerStatsResponse | null>(null);
 
+  const userId = user?.id;
+  const { data: dashStats, loading: statsLoading } = useQuery(userId ? playerStatsQuery(userId) : null);
+
+  // Once this page has its data, get what the statistics and profile pages need on top.
   useEffect(() => {
-    if (!user?.id) return;
-    const matchService = new MatchService();
-    matchService
-      .getPlayerStats(user.id)
-      .then((res) => setDashStats(res.data))
-      .catch((err) => console.error("Dashboard stats error:", err));
-  }, [user?.id]);
+    if (statsLoading) return;
+    const timer = setTimeout(() => prefetchPageData("/statistics", userId), IDLE_PREFETCH_MS);
+    return () => clearTimeout(timer);
+  }, [statsLoading, userId]);
 
   // Codes are generated as upper-case letters and digits (see IdGenerator), so
   // whitespace is never part of a code and case can safely be normalised.

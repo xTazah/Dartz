@@ -1,17 +1,29 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import styles from "../../styles/matchHistory.module.scss";
 import MatchService from "@/app/services/backend/matchService";
+import { HISTORY_PAGE_SIZE, matchHistoryQuery } from "@/app/services/backend/queries";
+import { useQuery } from "@/app/services/backend/useQuery";
 import { MatchHistoryEntry } from "@/app/utils/types";
 import HistoryItem from "./historyItem";
 import { ArrowPathIcon } from "@heroicons/react/24/solid";
 import { ClockIcon } from "@heroicons/react/24/outline";
 
+const NO_MATCHES: MatchHistoryEntry[] = [];
+
+/** Pages after the first; only valid as long as the first page is still `firstPage`. */
+interface OlderMatches {
+  firstPage: MatchHistoryEntry[];
+  matches: MatchHistoryEntry[];
+  page: number;
+  hasMore: boolean;
+}
+
 interface HistoryListProps {
   playerId?: number;
   compact?: boolean; // For dashboard embed
-  limit?: number; // Max items for dashboard
+  limit?: number; // Max items for dashboard, at most one page
 }
 
 export default function HistoryList({
@@ -19,47 +31,32 @@ export default function HistoryList({
   compact = false,
   limit,
 }: HistoryListProps) {
-  const [history, setHistory] = useState<MatchHistoryEntry[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [page, setPage] = useState(1);
-  const [hasMore, setHasMore] = useState(true);
+  const { data, loading } = useQuery(playerId ? matchHistoryQuery(playerId) : null);
+  const firstPage = data ?? NO_MATCHES;
+  const [older, setOlder] = useState<OlderMatches | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
 
-  const pageSize = limit ?? 10;
-
-  useEffect(() => {
-    if (!playerId) return;
-
-    setLoading(true);
-    const matchService = new MatchService();
-    matchService
-      .getMatchHistory(playerId, 1, pageSize)
-      .then((res) => {
-        const data = res.data ?? [];
-        setHistory(data);
-        setHasMore(data.length === pageSize);
-        setPage(1);
-      })
-      .catch((err) => console.error("Failed to load match history:", err))
-      .finally(() => setLoading(false));
-  }, [playerId, pageSize]);
+  // A newly finished match shifts all pages, so older ones have to be loaded again.
+  const current = older?.firstPage === firstPage ? older : null;
+  const hasMore = current?.hasMore ?? firstPage.length === HISTORY_PAGE_SIZE;
+  const history = limit
+    ? firstPage.slice(0, limit)
+    : [...firstPage, ...(current?.matches ?? NO_MATCHES)];
 
   const loadMore = async () => {
     if (!playerId || loadingMore) return;
 
     setLoadingMore(true);
-    const nextPage = page + 1;
-    const matchService = new MatchService();
+    const page = (current?.page ?? 1) + 1;
     try {
-      const res = await matchService.getMatchHistory(
-        playerId,
-        nextPage,
-        pageSize
-      );
-      const data = res.data ?? [];
-      setHistory((prev) => [...prev, ...data]);
-      setHasMore(data.length === pageSize);
-      setPage(nextPage);
+      const res = await new MatchService().getMatchHistory(playerId, page, HISTORY_PAGE_SIZE);
+      const next: MatchHistoryEntry[] = res.data ?? [];
+      setOlder({
+        firstPage,
+        matches: [...(current?.matches ?? NO_MATCHES), ...next],
+        page,
+        hasMore: next.length === HISTORY_PAGE_SIZE,
+      });
     } catch (err) {
       console.error("Failed to load more history:", err);
     } finally {

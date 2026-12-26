@@ -1,6 +1,6 @@
 "use client";
 
-import { useContext, useEffect, useState } from 'react'
+import { useContext, useState } from 'react'
 import { PencilIcon, CheckIcon, CalendarDaysIcon, TrophyIcon, UsersIcon, SparklesIcon } from '@heroicons/react/24/outline'
 import {
   FlameIcon,
@@ -15,8 +15,8 @@ import PlayerService, { getApiErrorMessage } from '@/app/services/backend/player
 import { formatCount, formatMemberSince, formatNumber, formatPercent, validateProfilePicture } from './format';
 import { toast } from 'sonner';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import MatchService from '@/app/services/backend/matchService';
-import { PlayerStatsResponse } from '@/app/utils/types';
+import { playerStatsQuery } from '@/app/services/backend/queries';
+import { useQuery } from '@/app/services/backend/useQuery';
 
 const BIO_MAX_LENGTH = 1000;
 
@@ -27,37 +27,13 @@ export default function ProfilePage() {
   const [tempUsername, setTempUsername] = useState(user?.username || '')
   const [tempBio, setTempBio] = useState(user?.bio || '')
   const [tempProfilePicture, setTempProfilePicture] = useState(user?.profilePicture || '')
-  const [stats, setStats] = useState<PlayerStatsResponse | null>(null);
-  const [loading, setLoading] = useState(true);
+  // Everything else on this page is known already, so the numbers fill in when they arrive.
+  const { data: stats } = useQuery(user?.id ? playerStatsQuery(user.id) : null);
   const [saving, setSaving] = useState(false);
   const [pictureBroken, setPictureBroken] = useState(false);
   const [previewBroken, setPreviewBroken] = useState(false);
 
   const pictureError = validateProfilePicture(tempProfilePicture);
-
-  useEffect(() => {
-    if (!user?.id) return;
-    const matchService = new MatchService();
-    matchService
-      .getPlayerStats(user.id)
-      .then((res) => setStats(res.data))
-      .catch((err) => console.error("Failed to load stats:", err))
-      .finally(() => setLoading(false));
-  }, [user?.id]);
-
-    if (loading) {
-    return (
-      <div className={statisticsStyles.page}>
-        <div className={styles.header}>
-          <h1 className={styles.title}>Profile</h1>
-          <p className={statisticsStyles.subtitle}>Loading your profile data…</p>
-        </div>
-        <div className={statisticsStyles.grid}>
-          {[1, 2, 3, 4].map((i) => <div key={i} className={statisticsStyles.skeleton} />)}
-        </div>
-      </div>
-    );
-  }
 
   if (!user) {
     return (

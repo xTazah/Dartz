@@ -18,8 +18,10 @@ import PlayerService, {
   getApiErrorStatus,
 } from "@/app/services/backend/playerService";
 import FriendsService from "@/app/services/backend/friendsService";
+import { refreshAfterMatch } from "@/app/services/backend/queries";
+import { listenToGameFinished } from "@/app/services/gameServer/lobbyService";
 import { UserContext } from "../userProvider/userProvider";
-import { Button as NextUiButton } from "@nextui-org/react";
+import { Button as NextUiButton } from "@nextui-org/button";
 import { Badge } from "@/components/ui/badge";
 import { SettingsDropdown } from "../settingsDropdown/settingsDropdown";
 import {
@@ -41,7 +43,7 @@ import {
   sendFriendRequest as sendFriendRequestSignalR,
 } from "@/app/services/gameServer/userService";
 import Draggable from "../DragDrop/draggable";
-import { Tooltip } from "@nextui-org/react";
+import { Tooltip } from "@nextui-org/tooltip";
 import { useRouter } from "next/navigation";
 import {
   Popover,
@@ -58,11 +60,14 @@ export default function FriendList() {
 
   const { friends, fetchFriends } = useFriendsStore();
 
+  // By id: the user object is replaced whenever the profile or settings are saved.
+  const userId = user?.id;
   useEffect(() => {
-    if (user) {
-      fetchFriends(user.id);
-    }
-  }, [user, fetchFriends]);
+    if (userId !== undefined) fetchFriends(userId);
+  }, [userId, fetchFriends]);
+
+  // This component stays mounted across all pages, including a running game.
+  useEffect(() => listenToGameFinished(refreshAfterMatch), []);
 
   const [friendUsername, setFriendUsername] = useState("");
   const [addStatus, setAddStatus] = useState<AddStatus>(null);
@@ -108,8 +113,8 @@ export default function FriendList() {
     });
 
     return () => { unsubInvites(); unsubRemoved(); unsubFriendAdded(); unsubRequests(); unsubPending(); unsubPendingFR(); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- fetchFriends is a stable store action
-  }, [user]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only the id is used, fetchFriends is a stable store action
+  }, [userId]);
 
   const handleAcceptFriend = (key: string) => {
     // The game server verifies the pending request and persists the friendship.

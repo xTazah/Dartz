@@ -2,9 +2,9 @@
 
 import React, { useEffect, useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
-import MatchService from "@/app/services/backend/matchService";
+import { matchDetailQuery } from "@/app/services/backend/queries";
+import { useQuery } from "@/app/services/backend/useQuery";
 import {
-  MatchDetail,
   MatchDetailLeg,
   MatchDetailTurn,
   MatchDetailDart,
@@ -50,39 +50,21 @@ export default function MatchDetailPage() {
   const router = useRouter();
   const matchId = searchParams.get("id");
 
-  const [match, setMatch] = useState<MatchDetail | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
-  const [expandedLegs, setExpandedLegs] = useState<Set<number>>(new Set());
+  const { data: match, loading: matchLoading } = useQuery(
+    matchId ? matchDetailQuery(parseInt(matchId)) : null
+  );
+  const loading = !!matchId && matchLoading;
 
-  useEffect(() => {
-    if (!matchId) {
-      setError(true);
-      setLoading(false);
-      return;
-    }
-
-    const matchService = new MatchService();
-    matchService
-      .getMatchDetail(parseInt(matchId))
-      .then((res) => {
-        setMatch(res.data);
-        // Auto-expand first leg
-        if (res.data?.matchLegs?.length > 0) {
-          setExpandedLegs(new Set([res.data.matchLegs[0].legNumber]));
-        }
-      })
-      .catch(() => setError(true))
-      .finally(() => setLoading(false));
-  }, [matchId]);
+  // null = untouched: only the first leg is open
+  const [toggledLegs, setToggledLegs] = useState<Set<number> | null>(null);
+  useEffect(() => setToggledLegs(null), [matchId]);
+  const expandedLegs =
+    toggledLegs ?? new Set(match?.matchLegs?.slice(0, 1).map((leg) => leg.legNumber));
 
   const toggleLeg = (legNumber: number) => {
-    setExpandedLegs((prev) => {
-      const next = new Set(prev);
-      if (next.has(legNumber)) next.delete(legNumber);
-      else next.add(legNumber);
-      return next;
-    });
+    const next = new Set(expandedLegs);
+    if (!next.delete(legNumber)) next.add(legNumber);
+    setToggledLegs(next);
   };
 
   if (loading) {
@@ -103,7 +85,7 @@ export default function MatchDetailPage() {
     );
   }
 
-  if (error || !match) {
+  if (!match) {
     return (
       <div className={styles.matchDetailContainer}>
         <div className={styles.matchHeader}>

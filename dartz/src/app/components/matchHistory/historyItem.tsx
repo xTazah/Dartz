@@ -1,9 +1,14 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import styles from "../../styles/matchHistory.module.scss";
 import { MatchHistoryEntry } from "@/app/utils/types";
+import { matchDetailQuery } from "@/app/services/backend/queries";
+import { queryCache } from "@/app/services/backend/queryCache";
+
+/** Skips the entries the pointer only passes over. */
+const HOVER_INTENT_MS = 80;
 
 interface HistoryItemProps {
   match: MatchHistoryEntry;
@@ -18,6 +23,19 @@ const GAME_MODE_LABELS: Record<string, string> = {
 
 export default function HistoryItem({ match, playerId }: HistoryItemProps) {
   const router = useRouter();
+  const hoverTimer = useRef<ReturnType<typeof setTimeout>>();
+  const href = `/match?id=${match.matchId}`;
+
+  const cancelPrefetch = () => clearTimeout(hoverTimer.current);
+  const prefetchSoon = () => {
+    cancelPrefetch();
+    hoverTimer.current = setTimeout(() => {
+      router.prefetch(href);
+      queryCache.prefetch(matchDetailQuery(match.matchId));
+    }, HOVER_INTENT_MS);
+  };
+  useEffect(() => () => clearTimeout(hoverTimer.current), []);
+
   const isWin = match.winnerPlayerId === playerId;
   const playerNames = match.players.map((p) => p.username).join(", ");
 
@@ -36,7 +54,9 @@ export default function HistoryItem({ match, playerId }: HistoryItemProps) {
   return (
     <div
       className={styles.historyEntry}
-      onClick={() => router.push(`/match?id=${match.matchId}`)}
+      onClick={() => router.push(href)}
+      onMouseEnter={prefetchSoon}
+      onMouseLeave={cancelPrefetch}
       style={{ cursor: "pointer" }}
     >
       <div className={styles.entryLeft}>
