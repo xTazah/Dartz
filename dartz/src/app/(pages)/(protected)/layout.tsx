@@ -16,6 +16,8 @@ import PhoneNavigation from "@/app/components/navigation/phoneNavigation";
 import "@/app/styles/dashboard.module.scss";
 import "@/app/styles/profile.module.scss";
 import "@/app/styles/statistics.module.scss";
+import "@/app/styles/coach.module.scss";
+import "@/app/styles/heatmap.module.scss";
 import "@/app/styles/matchHistory.module.scss";
 import "@/app/styles/lobby.module.scss";
 import "@/app/styles/bots.module.scss";
