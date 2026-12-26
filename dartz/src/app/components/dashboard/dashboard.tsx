@@ -102,7 +102,7 @@ export default function Dashboard() {
       >
         <Image
           className="dz-logo"
-          src="/images/DartsLogo.png"
+          src="/images/dartz-logo.svg"
           width={150}
           height={100}
           alt="Logo"

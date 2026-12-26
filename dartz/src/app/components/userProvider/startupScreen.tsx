@@ -23,7 +23,7 @@ export function StartupScreen() {
       className="flex flex-col items-center justify-center gap-6 h-screen px-6 text-center bg-[var(--background)]"
     >
       <Image
-        src="/images/DartsLogo.png"
+        src="/images/dartz-logo.svg"
         width={180}
         height={90}
         alt="Dartz"

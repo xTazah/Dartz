@@ -40,8 +40,8 @@ export default function Navigation({ collapsed, setCollapsed }: NavigationProps)
         className={styles.logo}
       >
         {/* The same image twice, cut into symbol and text, so the text can fade out on its own. */}
-        <Image src="/images/DartsLogo.png" width={130} height={65} alt="" className={`dz-logo ${styles.logoSymbol}`} />
-        <Image src="/images/DartsLogo.png" width={130} height={65} alt="" className={`dz-logo ${styles.logoText}`} />
+        <Image src="/images/dartz-logo.svg" width={130} height={65} alt="" className={`dz-logo ${styles.logoSymbol}`} />
+        <Image src="/images/dartz-logo.svg" width={130} height={65} alt="" className={`dz-logo ${styles.logoText}`} />
       </Link>
 
       {NAV_ITEMS.map(({ key, label, path, Icon, isActive }) => {
