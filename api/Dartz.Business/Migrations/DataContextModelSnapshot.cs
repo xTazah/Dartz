@@ -140,6 +140,9 @@ namespace Dartz.Business.Migrations
                     b.Property<int>("Legs")
                         .HasColumnType("integer");
 
+                    b.Property<string>("OutMode")
+                        .HasColumnType("text");
+
                     b.Property<int>("Sets")
                         .HasColumnType("integer");
 
