@@ -5,6 +5,7 @@ import { TrophyIcon } from "@heroicons/react/24/solid";
 import { Lobby } from "@/app/utils/types";
 import type { LegWonEvent } from "@/app/services/gameServer/lobbyService";
 import { getMatchFormat } from "@/app/gameLogic/matchFormat";
+import { countOf } from "@/app/utils/plural";
 import styles from "@/app/styles/game.module.scss";
 
 const AUTO_DISMISS_MS = 4000;
@@ -54,8 +55,8 @@ export default function LegWonOverlay({ event, lobby, meId, onDismiss }: LegWonO
             <li key={p.user?.id} className={p.user?.id === event.winnerUserId ? styles.legOverlayWinner : ""}>
               <span>{p.user?.username}</span>
               <span>
-                {showSets && <>{p.sets} sets · </>}
-                {p.legs} legs
+                {showSets && <>{countOf(p.sets, "set")} · </>}
+                {countOf(p.legs, "leg")}
               </span>
             </li>
           ))}

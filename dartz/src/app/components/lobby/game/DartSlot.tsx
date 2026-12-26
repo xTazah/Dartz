@@ -38,7 +38,7 @@ export default function DartSlot({ index, dart, isNext, ignored, onRemove, disab
       <span className={styles.dartSlotLabel} aria-label={dartSpokenLabel(dart.score, dart.multiplier)}>
         {dartLabel(dart.score, dart.multiplier)}
       </span>
-      <span className={styles.dartSlotPoints}>{ignored ? "not counted" : dart.score * dart.multiplier}</span>
+      <span className={styles.dartSlotPoints}>{ignored ? "no score" : dart.score * dart.multiplier}</span>
       {onRemove && (
         <button
           type="button"

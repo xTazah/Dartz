@@ -24,6 +24,7 @@ interface TurnPanelProps {
   darts: { score: number; multiplier: number }[];
   /** Darts from this index on do not count (after checkout/bust). */
   countedDarts: number;
+  /** Empty while there is none, so that the line keeps its place; undefined for no line at all. */
   checkoutHint?: string;
   onRemoveDart?: (index: number) => void;
   onClear?: () => void;
@@ -69,9 +70,15 @@ export default function TurnPanel({
         <span className={styles.previewDelta}>{preview.delta ?? "\u00a0"}</span>
       </div>
 
-      {checkoutHint && (
+      {checkoutHint !== undefined && (
         <p className={styles.checkoutHint}>
-          <span className={styles.checkoutHintLabel}>Checkout</span> {checkoutHint}
+          {checkoutHint ? (
+            <>
+              <span className={styles.checkoutHintLabel}>Checkout</span> {checkoutHint}
+            </>
+          ) : (
+            "\u00a0"
+          )}
         </p>
       )}
 
