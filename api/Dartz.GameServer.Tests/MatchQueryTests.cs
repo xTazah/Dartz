@@ -221,8 +221,9 @@ public sealed class MatchQueryTests : IDisposable
         await matches.GetPlayerStatsWithUsername(1);
         await matches.GetOpponentMatches(1);
         await matches.GetMatchDates(1);
+        await matches.GetSegmentCounts(1, DateTime.UtcNow, "x01");
         await new FriendsRepository(Postgres()).IsFriend(1, 2);
-        log.Sql.Should().HaveCount(7).And.OnlyContain(sql => !sql.Contains("ProfilePicture"));
+        log.Sql.Should().HaveCount(8).And.OnlyContain(sql => !sql.Contains("ProfilePicture"));
 
         var players = new PlayerRepository(Postgres());
         await players.GetSessionUser(1);
@@ -231,7 +232,7 @@ public sealed class MatchQueryTests : IDisposable
         await players.GetPublicPlayers();
         await players.GetPlayerSettingsAsync(1);
         await new FriendsRepository(Postgres()).GetFriends(1);
-        log.Sql.Should().HaveCount(13).And.OnlyContain(sql => !sql.Contains("PasswordHash"));
+        log.Sql.Should().HaveCount(14).And.OnlyContain(sql => !sql.Contains("PasswordHash"));
     }
 
     /// <summary>Records each query and answers it with no rows.</summary>

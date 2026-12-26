@@ -19,4 +19,12 @@ namespace Dartz.Model.DTO
         public double Average { get; set; }
         public bool Won { get; set; }
     }
+
+    /// <summary>How often a player's darts landed in one segment. BaseScore 0 is a miss.</summary>
+    public class SegmentCountDto
+    {
+        public int BaseScore { get; set; }
+        public int Multiplier { get; set; }
+        public int Count { get; set; }
+    }
 }

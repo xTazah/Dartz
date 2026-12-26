@@ -525,6 +525,18 @@ namespace Dartz.Service
             return (hits, target, completed);
         }
 
+        /// <summary>Whether <paramref name="mode"/> can be used to filter the segment counts.</summary>
+        public static bool IsSegmentMode(string mode) =>
+            mode is "x01" or "301" or "501" or "701" || IsSequenceMode(mode);
+
+        public Task<List<SegmentCountDto>> GetSegmentCounts(int playerId, int? days, string? mode)
+        {
+            // A period reaching back before the first DateTime is simply "all time".
+            var now = DateTime.UtcNow;
+            DateTime? since = days < (now - DateTime.MinValue).TotalDays ? now.AddDays(-days.Value) : null;
+            return _matchRepository.GetSegmentCounts(playerId, since, mode);
+        }
+
         /// <summary>
         /// Returns match counts per date for the GitHub-style activity heatmap.
         /// </summary>

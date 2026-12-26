@@ -24,6 +24,7 @@ public class MatchServiceTests
         public Task<PlayerStatsRow?> GetPlayerStatsWithUsername(int playerId) => throw new NotImplementedException();
         public Task<List<OpponentMatchRow>> GetOpponentMatches(int playerId) => throw new NotImplementedException();
         public Task<List<DateTime>> GetMatchDates(int playerId) => throw new NotImplementedException();
+        public Task<List<SegmentCountDto>> GetSegmentCounts(int playerId, DateTime? since, string? mode) => throw new NotImplementedException();
     }
 
     private static MatchSubmissionThrowDto T(int leg, int seq, int s1, int m1, int s2 = 0, int m2 = 1, int s3 = 0, int m3 = 1)

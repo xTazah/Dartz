@@ -1,4 +1,5 @@
 using Dartz.Model.DTO;
+using Dartz.Service;
 using Dartz.Service.Interfaces;
 using Dartz_API.Auth;
 using Microsoft.AspNetCore.Authorization;
@@ -146,6 +147,33 @@ namespace Dartz_API.Controllers
             {
                 _logger.LogError(ex, "Error fetching activity data for player {PlayerId}", playerId);
                 return StatusCode(500, new { error = "Failed to fetch activity data" });
+            }
+        }
+
+        /// <summary>
+        /// Get how often the player's darts landed in each segment (for the board heatmap).
+        /// </summary>
+        [HttpGet("analytics/segments/{playerId}")]
+        public async Task<ActionResult> GetSegmentCounts(int playerId, [FromQuery] int? days = null, [FromQuery] string? mode = null)
+        {
+            if (days <= 0)
+            {
+                return BadRequest(new { error = "days must be a positive number" });
+            }
+            if (mode != null && !MatchService.IsSegmentMode(mode))
+            {
+                return BadRequest(new { error = "Unknown game mode" });
+            }
+
+            try
+            {
+                var segments = await _matchService.GetSegmentCounts(playerId, days, mode);
+                return Ok(segments);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error fetching segment counts for player {PlayerId}", playerId);
+                return StatusCode(500, new { error = "Failed to fetch segment counts" });
             }
         }
 

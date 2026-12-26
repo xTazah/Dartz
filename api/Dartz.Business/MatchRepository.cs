@@ -239,5 +239,35 @@ namespace Dartz.Business
         {
             return await MatchesOf(playerId).Select(m => m.FinishedAt).ToListAsync();
         }
+
+        public async Task<List<SegmentCountDto>> GetSegmentCounts(int playerId, DateTime? since, string? mode)
+        {
+            var turns = _dataContext.Turns
+                .AsNoTracking()
+                .Where(t => t.MatchPlayer.PlayerID == playerId);
+
+            if (since != null)
+                turns = turns.Where(t => t.MatchPlayer.Match.FinishedAt >= since);
+
+            if (mode == "x01")
+                turns = turns.Where(t => System.Text.RegularExpressions.Regex.IsMatch(t.MatchPlayer.Match.GameModeKey, "^[0-9]+$"));
+            else if (mode != null)
+                turns = turns.Where(t => t.MatchPlayer.Match.GameModeKey == mode);
+
+            // Multiplier 0 marks a dart that was never thrown. Bust turns are padded
+            // with 0 x 1 after the busting dart, so their zeros are not misses.
+            return await turns
+                .SelectMany(t => t.Darts, (t, d) => new { t.IsBust, d.BaseScore, d.Multiplier })
+                .Where(d => d.Multiplier != 0 && !(d.IsBust && d.BaseScore == 0))
+                .GroupBy(d => new { d.BaseScore, d.Multiplier })
+                .OrderBy(g => g.Key.BaseScore).ThenBy(g => g.Key.Multiplier)
+                .Select(g => new SegmentCountDto
+                {
+                    BaseScore = g.Key.BaseScore,
+                    Multiplier = g.Key.Multiplier,
+                    Count = g.Count(),
+                })
+                .ToListAsync();
+        }
     }
 }
