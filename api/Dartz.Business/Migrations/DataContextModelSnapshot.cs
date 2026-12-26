@@ -80,6 +80,79 @@ namespace Dartz.Business.Migrations
                     b.ToTable("Darts");
                 });
 
+            modelBuilder.Entity("Dartz.Model.DirectMessage", b =>
+                {
+                    b.Property<int>("ID")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("ID"));
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("GifHeight")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("GifTitle")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("GifUrl")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<int?>("GifWidth")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("ReadAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("RecipientID")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("SenderID")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("SentAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Text")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.HasKey("ID");
+
+                    b.HasIndex("RecipientID", "SenderID")
+                        .HasFilter("\"ReadAt\" IS NULL");
+
+                    b.HasIndex("SenderID", "RecipientID", "ID");
+
+                    b.ToTable("DirectMessages");
+                });
+
+            modelBuilder.Entity("Dartz.Model.DirectMessageReaction", b =>
+                {
+                    b.Property<int>("MessageID")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("PlayerID")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Emoji")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("MessageID", "PlayerID", "Emoji");
+
+                    b.HasIndex("PlayerID");
+
+                    b.ToTable("DirectMessageReactions");
+                });
+
             modelBuilder.Entity("Dartz.Model.GameSession", b =>
                 {
                     b.Property<int>("ID")
@@ -492,6 +565,44 @@ namespace Dartz.Business.Migrations
                     b.Navigation("Turn");
                 });
 
+            modelBuilder.Entity("Dartz.Model.DirectMessage", b =>
+                {
+                    b.HasOne("Dartz.Model.Player", "Recipient")
+                        .WithMany()
+                        .HasForeignKey("RecipientID")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Dartz.Model.Player", "Sender")
+                        .WithMany()
+                        .HasForeignKey("SenderID")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Recipient");
+
+                    b.Navigation("Sender");
+                });
+
+            modelBuilder.Entity("Dartz.Model.DirectMessageReaction", b =>
+                {
+                    b.HasOne("Dartz.Model.DirectMessage", "Message")
+                        .WithMany("Reactions")
+                        .HasForeignKey("MessageID")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Dartz.Model.Player", "Player")
+                        .WithMany()
+                        .HasForeignKey("PlayerID")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Message");
+
+                    b.Navigation("Player");
+                });
+
             modelBuilder.Entity("Dartz.Model.Leg", b =>
                 {
                     b.HasOne("Dartz.Model.Match", "Match")
@@ -635,6 +746,11 @@ namespace Dartz.Business.Migrations
                         .HasForeignKey("PlayerId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Dartz.Model.DirectMessage", b =>
+                {
+                    b.Navigation("Reactions");
                 });
 
             modelBuilder.Entity("Dartz.Model.GameSession", b =>

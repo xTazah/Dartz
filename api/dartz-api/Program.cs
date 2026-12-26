@@ -43,6 +43,7 @@ builder.Services.AddSingleton<JwtTokenService>();
 builder.Services.AddSingleton<ServiceKeyValidator>();
 builder.Services.AddSingleton<TokenRevocationService>();
 builder.Services.AddSingleton<PasswordAttemptLimiter>();
+builder.Services.AddSingleton<ChatRateLimiter>();
 
 // The service runs behind a reverse proxy (Render); honour X-Forwarded-For so
 // rate limiting partitions on the real client address rather than the proxy.
@@ -134,6 +135,7 @@ builder.Services.AddTransient<IGameSessionRepository, GameSessionRepository>();
 builder.Services.AddTransient<IFriendsRepository, FriendsRepository>();
 builder.Services.AddTransient<IMatchRepository, MatchRepository>();
 builder.Services.AddTransient<ITrainingRepository, TrainingRepository>();
+builder.Services.AddTransient<IChatRepository, ChatRepository>();
 //Services
 builder.Services.AddTransient<IPlayerService, PlayerService>();
 builder.Services.AddTransient<IFriendsService, FriendsService>();
@@ -141,6 +143,7 @@ builder.Services.AddTransient<IGameSessionService, GameSessionService>();
 builder.Services.AddTransient<IPasswordService, PasswordService>();
 builder.Services.AddTransient<IMatchService, MatchService>();
 builder.Services.AddTransient<ITrainingService, TrainingService>();
+builder.Services.AddTransient<IChatService, ChatService>();
 
 builder.Services.AddCors();
 
