@@ -9,9 +9,49 @@
     padding:20px;
 }
 
-.navigation.collapsed {
-    width: fit-content;
-  }
+/* Collapsing only narrows the column (see the protected layout) and fades the
+   texts out: symbols and icons keep their size and position. */
+.label,
+.logoText
+{
+    white-space: nowrap;
+    transition: opacity 0.2s ease;
+
+    .collapsed &{
+        opacity: 0;
+        transition-duration: 0.12s;
+    }
+}
+
+.toggleIcon
+{
+    transition: transform 0.25s ease;
+
+    .collapsed &{
+        transform: rotate(180deg);
+    }
+}
+
+.logo
+{
+    display: block;
+    position: relative;
+    height: 65px;
+    overflow: hidden;
+
+    img{
+        position: absolute;
+        inset: 0 auto auto 0;
+        width: 130px;
+        max-width: none;
+    }
+}
+
+/* The gap between the symbol and the text of DartsLogo.png. */
+$logo-split: 26.4%;
+
+.logoSymbol { clip-path: inset(0 (100% - $logo-split) 0 0); }
+.logoText { clip-path: inset(0 0 0 $logo-split); }
 
 .navigationButton
 {
@@ -25,6 +65,7 @@
     margin-top:20px;
     font-weight: bold;
     text-align:left;
+    overflow:hidden;
     transition:0.3s;
 
     &:hover{
@@ -89,7 +130,4 @@
     }
 }
 
-.Logo{
-    margin-bottom:20px;
-}
 

@@ -88,12 +88,14 @@ function ProtectedLayout({
         Skip to content
       </a>
       {/* Desktop: both sidebars are sticky at viewport height and scroll on
-          their own, so only the middle column moves with the page. */}
+          their own, so only the middle column moves with the page. They are a
+          sixth of the width each; plain lengths (no fr or auto), because only
+          those animate. 5rem is a menu icon plus its padding. */}
       <div
-        className={`grid grid-cols-1 gap-7 relative min-h-screen ${
+        className={`grid grid-cols-1 gap-7 relative min-h-screen lg:transition-[grid-template-columns] lg:duration-[250ms] lg:ease-[ease] ${
           collapsed
-            ? "lg:grid-cols-[auto_minmax(0,1fr)_minmax(13rem,0.22fr)]"
-            : "lg:grid-cols-[minmax(10rem,0.25fr)_minmax(0,1fr)_minmax(13rem,0.25fr)]"
+            ? "lg:grid-cols-[5rem_minmax(0,1fr)_max(13rem,calc((100%-3.5rem)/6))]"
+            : "lg:grid-cols-[max(10.75rem,calc((100%-3.5rem)/6))_minmax(0,1fr)_max(13rem,calc((100%-3.5rem)/6))]"
         }`}
       >
         <div className="hidden lg:block lg:sticky lg:top-0 lg:self-start lg:h-screen">
