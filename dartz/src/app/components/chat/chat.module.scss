@@ -1,0 +1,503 @@
+// Next to the emote button, which has the outer place (see emotes.module.scss).
+.lobbyButton {
+  position: fixed;
+  z-index: 35;
+  top: 10px;
+  right: 116px;
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  border: 1px solid var(--border-color);
+  background: var(--component-background);
+  color: var(--primary);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+
+  > svg {
+    width: 24px;
+    height: 24px;
+  }
+
+  &:hover {
+    background: var(--component-background-hover);
+  }
+
+  @media (min-width: 1024px) {
+    top: auto;
+    right: 72px;
+    bottom: 20px;
+  }
+}
+
+.badge {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #dc2626;
+  color: #fff;
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+}
+
+// Phones: the whole screen, above the friend list. Desktop: a window over the friend
+// list's column, above the lobby buttons.
+.panel {
+  position: fixed;
+  z-index: 55;
+  inset: 0;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--component-background);
+  color: rgb(var(--foreground-rgb));
+
+  @media (min-width: 1024px) {
+    // As wide as the column on a 1920 px screen, so it doesn't cover the game there.
+    inset: auto 12px 76px auto;
+    width: 320px;
+    height: min(560px, calc(100dvh - 96px));
+    overflow: hidden;
+    border: 1px solid var(--border-color);
+    border-radius: 16px;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+  }
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 8px 8px 16px;
+  border-bottom: 1px solid var(--border-color);
+
+  h2 {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 700;
+  }
+
+  > button {
+    margin-left: auto;
+  }
+}
+
+.presence {
+  font-size: 0.75rem;
+  color: var(--font-color-muted);
+}
+
+.iconButton {
+  position: relative;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  color: var(--font-color-muted);
+
+  > svg {
+    width: 24px;
+    height: 24px;
+  }
+
+  &:hover:not(:disabled),
+  &[aria-expanded="true"] {
+    background: var(--component-background-hover);
+    color: var(--primary);
+  }
+}
+
+// Reversed, so that the browser keeps the distance to the bottom: the chat starts at
+// the newest message and doesn't jump when older ones are added above.
+.messages {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column-reverse;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 8px 12px 12px;
+
+  // Short chats start at the top.
+  > div {
+    margin-bottom: auto;
+  }
+
+  // Browsers keep an element at the top of the view in place. It must not be the button,
+  // which stays on top: all older messages would load one page after the other.
+  .textButton {
+    overflow-anchor: none;
+  }
+}
+
+.empty {
+  flex: 1;
+  padding: 32px 16px;
+  text-align: center;
+  font-size: 0.9rem;
+  color: var(--font-color-muted);
+}
+
+.textButton {
+  display: block;
+  margin: 6px auto;
+  padding: 6px 12px;
+  border-radius: 8px;
+  font-size: 0.8rem;
+  color: var(--primary);
+
+  &:hover:not(:disabled) {
+    background: var(--component-background-hover);
+  }
+}
+
+.day {
+  margin: 14px 0 6px;
+  text-align: center;
+  font-size: 0.72rem;
+  color: var(--font-color-muted);
+}
+
+.message {
+  display: flex;
+  gap: 8px;
+  margin-top: 3px;
+
+  &.groupStart {
+    margin-top: 12px;
+  }
+
+  &.mine {
+    flex-direction: row-reverse;
+  }
+}
+
+.avatar {
+  flex: none;
+  width: 30px;
+
+  > * {
+    width: 30px;
+    height: 30px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    object-fit: cover;
+    background: var(--secondary);
+    color: #fff;
+    font-size: 0.8rem;
+    font-weight: 700;
+  }
+}
+
+.body {
+  min-width: 0;
+  max-width: 82%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+
+  .mine & {
+    align-items: flex-end;
+  }
+}
+
+.meta {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  max-width: 100%;
+  margin-bottom: 2px;
+  font-size: 0.72rem;
+  color: var(--font-color-muted);
+
+  strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.bubbleRow {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+
+  .mine & {
+    flex-direction: row-reverse;
+  }
+}
+
+.bubble {
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--component-background-hover);
+  font-size: 0.9rem;
+
+  p {
+    padding: 7px 12px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  a {
+    text-decoration: underline;
+  }
+
+  .mine & {
+    background: rgba(var(--primary-rgb), 0.22);
+  }
+
+  &.deleted {
+    padding: 6px 12px;
+    background: none;
+    border: 1px dashed var(--border-color);
+    font-style: italic;
+    color: var(--font-color-muted);
+  }
+}
+
+.gif {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+// Shown for the message under the pointer or with focus; always where nothing hovers.
+.actions {
+  flex: none;
+  display: flex;
+  opacity: 0;
+
+  .message:hover &,
+  .message:focus-within &,
+  &:has([data-state="open"]) {
+    opacity: 1;
+  }
+
+  @media (hover: none) {
+    opacity: 0.6;
+  }
+
+  button {
+    width: 28px;
+    height: 28px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 8px;
+    color: var(--font-color-muted);
+
+    &:hover {
+      background: var(--component-background-hover);
+      color: rgb(var(--foreground-rgb));
+    }
+  }
+
+  svg {
+    width: 18px;
+    height: 18px;
+  }
+}
+
+.confirm {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+  font-size: 0.8rem;
+
+  button {
+    padding: 4px 8px;
+    border-radius: 8px;
+
+    &:hover {
+      background: var(--component-background-hover);
+    }
+  }
+
+  .danger {
+    color: var(--danger);
+    font-weight: 700;
+  }
+}
+
+.reactions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+
+  .mine & {
+    justify-content: flex-end;
+  }
+
+  button {
+    padding: 2px 8px;
+    border-radius: 999px;
+    border: 1px solid var(--border-color);
+    font-size: 0.78rem;
+
+    &:hover {
+      background: var(--component-background-hover);
+    }
+
+    &[aria-pressed="true"] {
+      border-color: var(--primary);
+      background: rgba(var(--primary-rgb), 0.18);
+    }
+  }
+}
+
+.composer {
+  border-top: 1px solid var(--border-color);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.composerRow {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  padding: 8px;
+}
+
+.field {
+  flex: 1;
+  min-width: 0;
+  max-height: 124px;
+  resize: none;
+  // Smaller text makes iOS zoom in on focus.
+  font-size: 16px;
+  line-height: 1.4;
+
+  @media (min-width: 1024px) {
+    font-size: 0.9rem;
+  }
+}
+
+.sendButton:not(:disabled) {
+  color: var(--primary);
+}
+
+.sendButton:disabled {
+  opacity: 0.5;
+}
+
+.emojiPicker {
+  z-index: 70;
+  width: min(312px, calc(100vw - 16px));
+  padding: 8px;
+  border-radius: 14px;
+  border: 1px solid var(--border-color);
+  background: var(--component-background);
+  color: rgb(var(--foreground-rgb));
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+}
+
+.quickEmojis {
+  display: flex;
+  justify-content: space-between;
+  padding-bottom: 6px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.emojiGroups {
+  max-height: min(220px, calc(var(--radix-popover-content-available-height) - 70px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+
+  h4 {
+    margin: 6px 4px 2px;
+    font-size: 0.7rem;
+    color: var(--font-color-muted);
+  }
+}
+
+.emojiGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(38px, 1fr));
+}
+
+.emoji {
+  height: 38px;
+  min-width: 38px;
+  border-radius: 8px;
+  font-size: 1.35rem;
+  line-height: 1;
+
+  &:hover,
+  &:focus-visible {
+    background: var(--component-background-hover);
+  }
+}
+
+.gifPicker {
+  display: flex;
+  flex-direction: column;
+  height: min(300px, 45dvh);
+  padding: 8px 8px 0;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.gifResults {
+  flex: 1;
+  min-height: 0;
+  margin-top: 8px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.gifGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+
+  button {
+    height: 96px;
+    overflow: hidden;
+    border-radius: 8px;
+    background: var(--component-background-hover);
+
+    &:hover,
+    &:focus-visible {
+      outline: 2px solid var(--primary);
+      outline-offset: -2px;
+    }
+  }
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+}
+
+.gifStatus {
+  padding: 4px;
+  text-align: center;
+  font-size: 0.8rem;
+  color: var(--font-color-muted);
+}
+
+.gifCredit {
+  padding: 4px 0;
+  text-align: right;
+  font-size: 0.68rem;
+  color: var(--font-color-muted);
+}

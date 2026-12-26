@@ -68,8 +68,16 @@ Test it live at [dartz.finn-koehler.com](https://dartz.finn-koehler.com).
   emotes that pop up for everyone in the lobby. Rate limited, and can be muted
   in Settings.
 
+- **Lobby chat** — players and spectators chat before, during and after the
+  game. It is kept in memory (the last 100 messages) and gone with the lobby.
+
 ### Friends and social
 
+- **Direct messages** — chat with a friend from the friend list, with unread
+  badges on every open tab. Stored in PostgreSQL.
+- **GIFs, emojis and reactions** in both chats, and you can delete your own
+  messages. GIF search is by [KLIPY](https://klipy.com) and needs an API key,
+  see below. Pop-ups for new messages can be turned off in Settings.
 - **Friend requests** with accept/decline from an in-app notifications
   popover.
 - **Online status** for friends, updated in real time when they connect or
@@ -118,6 +126,18 @@ The REST API persists to PostgreSQL. The Game Server posts completed matches
 to the REST API via `ApiBaseUrl` for historization, so the authoritative game
 logic and the history store stay consistent.
 
+### Chat
+
+Direct messages are sent and read through the REST API. The Game Server only
+passes on that a message was sent or changed (its id, no content), and the
+other client then loads it from the REST API. So nobody can forge a message,
+and a slow REST API never holds up a running game. Lobby chat goes through the
+Game Server alone.
+
+The browser calls KLIPY directly, as their terms require. Both servers only
+accept GIFs from `klipy.com`, so a message can't make someone's browser contact
+any other server.
+
 ### Authentication
 
 Players authenticate with a username/password. On login/signup the REST API
@@ -159,6 +179,13 @@ Required environment variables (set on each service / `.env`):
 | `JWT_ISSUER`         |    ✓     |      ✓      | Optional, defaults to `dartz-api`.               |
 | `JWT_AUDIENCE`       |    ✓     |      ✓      | Optional, defaults to `dartz-clients`.           |
 | `GAMESERVER_API_KEY` |    ✓     |      ✓      | Shared secret for match submission.              |
+
+Optional, for the frontend at build time:
+
+- `NEXT_PUBLIC_KLIPY_API_KEY` — turns on GIFs in the chat. Create a key at
+  [partner.klipy.com](https://partner.klipy.com/api-keys). It is visible in the
+  browser by design. Test keys are limited to 100 requests per hour, production
+  access is requested there too. Without a key the GIF button is hidden.
 
 ## Running locally
 

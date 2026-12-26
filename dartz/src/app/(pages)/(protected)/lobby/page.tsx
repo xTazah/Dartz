@@ -28,6 +28,7 @@ const Game = dynamic(loadGame, {
 });
 const WinnerScreen = dynamic(loadWinnerScreen);
 const EmoteLayer = dynamic(() => import("@/app/components/lobby/emotes/EmoteLayer"));
+const LobbyChatButton = dynamic(() => import("@/app/components/chat/LobbyChatButton"));
 
 /** `?mode=x01` means "X01 with the user's preferred starting score". */
 function resolveGameMode(paramMode: string | null): GameMode | undefined {
@@ -276,6 +277,7 @@ export default function LobbyPage() {
       })()}
 
       {lobby && <EmoteLayer lobby={lobby} />}
+      {lobby && <LobbyChatButton lobby={lobby} />}
     </>
   );
 }

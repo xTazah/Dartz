@@ -6,6 +6,7 @@ import {
   EllipsisHorizontalIcon,
   UserIcon,
   PaperAirplaneIcon,
+  ChatBubbleLeftEllipsisIcon,
 } from "@heroicons/react/24/solid";
 import { FriendlistUser } from "@/app/utils/types";
 import UserComponent from "./User";
@@ -21,6 +22,8 @@ import { useFriendsStore } from "@/app/utils/globalStore";
 import { toast } from "sonner";
 import { useCurrentLobbyStore } from "@/app/utils/currentLobbyStore";
 import { inviteFriend } from "../DragDrop/inviteFriend";
+import UnreadBadge from "../chat/UnreadBadge";
+import { openChat, useChatStore } from "@/app/utils/chatStore";
 
 const friendsService = new FriendsService();
 
@@ -33,6 +36,7 @@ export default function Friend({ friendlistUser }: FriendProps) {
   const { user, inLobby } = useContext(UserContext)!;
   const inviteTarget = useCurrentLobbyStore((s) => s.target);
   const fetchFriends = useFriendsStore((s) => s.fetchFriends);
+  const unread = useChatStore((s) => s.unread[friendlistUser.user!.id] ?? 0);
   const [open, setOpen] = useState(false);
   const [confirmingRemove, setConfirmingRemove] = useState(false);
   const username = friendlistUser.user!.username;
@@ -90,6 +94,15 @@ export default function Friend({ friendlistUser }: FriendProps) {
         />
       </div>
 
+      <button
+        type="button"
+        onClick={() => openChat({ kind: "friend", friendId: friendlistUser.user!.id })}
+        aria-label={`Chat with ${username}${unread > 0 ? `, ${unread} unread` : ""}`}
+        className="relative shrink-0 p-1 ml-auto mr-1 rounded hover:bg-[var(--component-background-hover)] transition-colors"
+      >
+        <ChatBubbleLeftEllipsisIcon className="size-5" color="#6F7172" aria-hidden="true" />
+        <UnreadBadge count={unread} />
+      </button>
       <Popover open={open} onOpenChange={handleOpenChange}>
         <PopoverTrigger asChild>
           <button

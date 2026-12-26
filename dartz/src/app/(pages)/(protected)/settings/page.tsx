@@ -322,6 +322,17 @@ export default function SettingsPage() {
           )}
         </SettingRow>
 
+        <SettingRow label="Chat notifications" scope="device" hint="Pop-ups for new messages while the chat is closed.">
+          {({ labelId, hintId }) => (
+            <Switch
+              checked={prefs.chatNotifications}
+              onChange={(v) => setPreference("chatNotifications", v)}
+              labelledBy={labelId}
+              describedBy={hintId}
+            />
+          )}
+        </SettingRow>
+
         <SettingRow label="Score caller" scope="device" hint="Reads out the score after each turn.">
           {({ labelId, hintId }) => (
             <Switch

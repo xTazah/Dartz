@@ -8,6 +8,8 @@ import Image from "next/image";
 import { UserGroupIcon } from "@heroicons/react/24/solid";
 import { NAV_ITEMS } from "./navConfig";
 import { useGuardedNavigation } from "./useGuardedNavigation";
+import UnreadBadge from "../chat/UnreadBadge";
+import { selectTotalUnread, useChatStore } from "@/app/utils/chatStore";
 
 interface PhoneNavigationProps {
   friendListOpen: boolean;
@@ -22,6 +24,7 @@ export default function PhoneNavigation({
 }: PhoneNavigationProps) {
   const pathname = usePathname();
   const { linkProps, leaveModal } = useGuardedNavigation();
+  const unread = useChatStore(selectTotalUnread);
 
   return (
     <>
@@ -32,13 +35,14 @@ export default function PhoneNavigation({
           </Link>
           <button
             type="button"
-            className={styles.phoneTopButton}
+            className={`relative ${styles.phoneTopButton}`}
             onClick={onToggleFriendList}
-            aria-label="Friends and notifications"
+            aria-label={`Friends and notifications${unread > 0 ? `, ${unread} unread messages` : ""}`}
             aria-expanded={friendListOpen}
             aria-controls={friendListId}
           >
             <UserGroupIcon className="size-6" color="#6F7172" aria-hidden="true" />
+            <UnreadBadge count={unread} />
           </button>
         </div>
       </div>
