@@ -51,7 +51,7 @@ function SortableCard({ index, count, onMove, ...card }: SortableCardProps) {
         className: `cursor-grab select-none touch-manipulation ${isDragging ? "opacity-40" : ""}`,
       }}
     >
-      <div className="flex items-center gap-1">
+      <div className="flex items-center gap-1 mt-auto">
         <button
           type="button"
           className={orderButton}

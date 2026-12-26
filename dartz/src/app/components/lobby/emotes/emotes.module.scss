@@ -152,9 +152,16 @@
   font-size: 0.72rem;
   color: var(--font-color-muted);
   white-space: nowrap;
+
+  > :first-child {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
 }
 
 .spectator {
+  flex: none;
   padding: 0 6px;
   border-radius: 999px;
   border: 1px solid var(--border-color);
@@ -162,10 +169,12 @@
 }
 
 .phrase {
+  color: rgb(var(--foreground-rgb));
   font-weight: 800;
 }
 
 .emoji {
+  flex: none;
   display: inline-block;
   font-size: 2rem;
   line-height: 1;

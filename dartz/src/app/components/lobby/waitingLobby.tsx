@@ -7,6 +7,7 @@ import { Lobby, Player } from "@/app/utils/types";
 import LobbyHandler from "@/app/handlers/lobbyHandler";
 import { OUT_MODE_LABELS, describeFormat, isLocalPlayer } from "@/app/gameLogic/matchFormat";
 import { isBot } from "@/app/gameLogic/bots";
+import { MAX_LOBBY_PLAYERS } from "@/app/utils/constants";
 import { removeBot } from "@/app/services/gameServer/botService";
 import { leaveLobby } from "@/app/services/gameServer/lobbyService";
 import { UserContext } from "../userProvider/userProvider";
@@ -95,9 +96,11 @@ const WaitingLobby = ({ lobby }: WaitingLobbyProps) => {
             connectedOf={connectedOf}
             onRemove={removePlayer}
           >
-            <li>
-              <AddPlayerPopover lobby={lobby} user={user} />
-            </li>
+            {players.length < MAX_LOBBY_PLAYERS && (
+              <li>
+                <AddPlayerPopover lobby={lobby} user={user} />
+              </li>
+            )}
           </SortablePlayerGrid>
           <BotSettings lobby={lobby} isOwner={isOwner} />
         </section>
