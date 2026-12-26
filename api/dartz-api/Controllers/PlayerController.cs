@@ -4,6 +4,7 @@ using Dartz_API.Auth;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 
@@ -40,6 +41,10 @@ namespace Dartz_API.Controllers
         // returns it so it can also be handed to the SignalR client.
         private string IssueAuthCookie(int playerId, string username)
         {
+            // Compressing a secret next to user-controlled text can leak it (BREACH).
+            if (HttpContext.Features.Get<IHttpsCompressionFeature>() is { } compression)
+                compression.Mode = HttpsCompressionMode.DoNotCompress;
+
             var token = _tokenService.CreateToken(playerId, username);
             Response.Cookies.Append(AuthConstants.TokenCookieName, token, new CookieOptions
             {
@@ -55,31 +60,31 @@ namespace Dartz_API.Controllers
         // Player lookups return PublicPlayer, never the raw entity, so PasswordHash
         // and navigation properties are never serialized to clients.
         [HttpGet("")]
-        public ActionResult<IEnumerable<PublicPlayer>> GetAll()
+        public async Task<ActionResult<IEnumerable<PublicPlayer>>> GetAll()
         {
-            return Ok(_playerService.GetAllPlayers().Select(PublicPlayer.FromPlayer));
+            return Ok(await _playerService.GetPublicPlayers());
         }
 
         [HttpGet("username/{username}")]
-        public ActionResult<PublicPlayer> GetByUsername(string username)
+        public async Task<ActionResult<PublicPlayer>> GetByUsername(string username)
         {
-            var result = _playerService.GetPlayerByUsername(username);
+            var result = await _playerService.GetPublicPlayer(username);
             if(result == null)
             {
                 return NotFound();
             }
-            return Ok(PublicPlayer.FromPlayer(result));
+            return Ok(result);
         }
 
         [HttpGet("{id}")]
-        public ActionResult<PublicPlayer> GetById(int id)
+        public async Task<ActionResult<PublicPlayer>> GetById(int id)
         {
-            var result = _playerService.GetPlayerById(id);
+            var result = await _playerService.GetPublicPlayer(id);
             if (result == null)
             {
                 return NotFound();
             }
-            return Ok(PublicPlayer.FromPlayer(result));
+            return Ok(result);
         }
 
         [HttpPost("signup")]
@@ -112,8 +117,8 @@ namespace Dartz_API.Controllers
             // "auto" login the user by issuing a JWT in the HttpOnly cookie
             var token = IssueAuthCookie(player.ID, player.Username);
 
-            var dartColor = _playerService.GetDartColor(player.ID);
             var settings = _playerService.GetPlayerSettings(player.ID);
+            var dartColor = settings?.DartColor ?? PlayerSettings.FallbackDartColor;
             return Ok(new FrontendUser { Id = player.ID, Initial = player.Initial, Username = player.Username, DartColor = dartColor, AllowNoAuth = settings?.AllowNoAuth ?? false, Token = token });
         }
 
@@ -144,8 +149,8 @@ namespace Dartz_API.Controllers
 
             var token = IssueAuthCookie(user.ID, user.Username);
 
-            var dartColor = _playerService.GetDartColor(user.ID);
             var settings = _playerService.GetPlayerSettings(user.ID);
+            var dartColor = settings?.DartColor ?? PlayerSettings.FallbackDartColor;
             return Ok(new FrontendUser { Id = user.ID, Initial = user.Initial, Username = user.Username, DartColor = dartColor, AllowNoAuth = settings?.AllowNoAuth ?? false, ProfilePicture=user.ProfilePicture, Bio=user.Bio, MemberSince=user.MemberSince, Token = token });
         }
 
@@ -190,7 +195,7 @@ namespace Dartz_API.Controllers
         // Returns the current user based on the JWT in the cookie. Replaces the old
         // server-side session lookup.
         [HttpPost("login/sessionId")]
-        public ActionResult<FrontendUser> LoginPlayerBySessionID()
+        public async Task<ActionResult<FrontendUser>> LoginPlayerBySessionID()
         {
             var callerId = User.GetPlayerId();
             if (callerId == null)
@@ -198,7 +203,7 @@ namespace Dartz_API.Controllers
                 return Unauthorized("Not authenticated. Please login manually");
             }
 
-            var user = _playerService.GetPlayerById(callerId.Value);
+            var user = await _playerService.GetSessionUser(callerId.Value);
 
             if (user == null)
             {
@@ -207,11 +212,8 @@ namespace Dartz_API.Controllers
 
             // Re-issue a fresh token so the SignalR client (which can't read the
             // HttpOnly cookie) has one in memory after a page reload.
-            var token = IssueAuthCookie(user.ID, user.Username);
-
-            var dartColor = _playerService.GetDartColor(user.ID);
-            var settings = _playerService.GetPlayerSettings(user.ID);
-            return Ok(new FrontendUser { Id = user.ID, Initial = user.Initial, Username = user.Username, ProfilePicture=user.ProfilePicture, Bio=user.Bio, MemberSince=user.MemberSince, DartColor = dartColor, AllowNoAuth = settings?.AllowNoAuth ?? false, Token = token });
+            user.Token = IssueAuthCookie(user.Id, user.Username);
+            return Ok(user);
         }
 
         /// <summary>
@@ -254,7 +256,7 @@ namespace Dartz_API.Controllers
         /// </summary>
         [HttpPost("local-player/verify")]
         [AllowAnonymous] // auth is the service key, not a user JWT
-        public ActionResult VerifyLocalPlayer([FromBody] LocalPlayerVerifyDTO dto)
+        public async Task<ActionResult> VerifyLocalPlayer([FromBody] LocalPlayerVerifyDTO dto)
         {
             var fromGameServer = _serviceKey.IsValid(
                 Request.Headers[AuthConstants.ServiceKeyHeader].FirstOrDefault());
@@ -268,7 +270,7 @@ namespace Dartz_API.Controllers
 
             var settings = _playerService.GetPlayerSettings(target.ID);
             bool authorised = settings?.AllowNoAuth == true
-                && _friendsService.CheckFriendship(dto.CallerUserId, target.ID);
+                && await _friendsService.CheckFriendship(dto.CallerUserId, target.ID);
 
             if (!authorised)
             {
@@ -289,7 +291,7 @@ namespace Dartz_API.Controllers
                 username = target.Username,
                 initial = target.Initial,
                 profilePicture = target.ProfilePicture,
-                dartColor = _playerService.GetDartColor(target.ID),
+                dartColor = settings?.DartColor ?? PlayerSettings.FallbackDartColor,
             });
         }
 
@@ -318,14 +320,14 @@ namespace Dartz_API.Controllers
         }
 
         [HttpGet("settings/{playerId}")]
-        public ActionResult<PlayerSettings> GetSettings(int playerId)
+        public async Task<ActionResult<PlayerSettings>> GetSettings(int playerId)
         {
             // Settings are private to their owner.
             var callerId = User.GetPlayerId();
             if (callerId == null) return Unauthorized();
             if (playerId != callerId.Value) return Forbid();
 
-            var settings = _playerService.GetPlayerSettings(playerId);
+            var settings = await _playerService.GetPlayerSettingsAsync(playerId);
             if (settings == null)
             {
                 return NotFound("Settings not found for this player");
@@ -335,9 +337,9 @@ namespace Dartz_API.Controllers
 
         [HttpGet("settings/allowNoAuth/{playerId}")]
         [AllowAnonymous]
-        public ActionResult<bool> CheckAllowNoAuth(int playerId)
+        public async Task<ActionResult<bool>> CheckAllowNoAuth(int playerId)
         {
-            var settings = _playerService.GetPlayerSettings(playerId);
+            var settings = await _playerService.GetPlayerSettingsAsync(playerId);
             return Ok(settings?.AllowNoAuth ?? false);
         }
 

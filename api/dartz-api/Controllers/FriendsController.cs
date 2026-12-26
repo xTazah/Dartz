@@ -24,9 +24,9 @@ namespace Dartz_API.Controllers
         }
 
         [HttpGet("{id}")]
-        public ActionResult GetFriends(int id)
+        public async Task<ActionResult> GetFriends(int id)
         {
-            return Ok(_friendsService.GetFriends(id));
+            return Ok(await _friendsService.GetFriends(id));
         }
 
         /// <summary>
@@ -37,7 +37,7 @@ namespace Dartz_API.Controllers
         /// </summary>
         [HttpPost("add")]
         [AllowAnonymous] // auth is the service key, not a user JWT
-        public ActionResult AddFriend([FromBody] Relationship rs)
+        public async Task<ActionResult> AddFriend([FromBody] Relationship rs)
         {
             var fromGameServer = _serviceKey.IsValid(
                 Request.Headers[AuthConstants.ServiceKeyHeader].FirstOrDefault());
@@ -45,7 +45,7 @@ namespace Dartz_API.Controllers
 
             if (rs.userId1 == rs.userId2) return BadRequest("Cannot befriend yourself");
 
-            var isFriend = _friendsService.CheckFriendship(rs.userId1, rs.userId2);
+            var isFriend = await _friendsService.CheckFriendship(rs.userId1, rs.userId2);
             if (!isFriend)
             {
                 _friendsService.AddFriend(rs.userId1, rs.userId2);
@@ -57,14 +57,14 @@ namespace Dartz_API.Controllers
         }
 
         [HttpPost("isFriend")]
-        public ActionResult IsFriend([FromBody] Relationship rs)
+        public async Task<ActionResult> IsFriend([FromBody] Relationship rs)
         {
             // Only allow querying relationships the caller is part of.
             var callerId = User.GetPlayerId();
             if (callerId == null) return Unauthorized();
             if (rs.userId1 != callerId.Value && rs.userId2 != callerId.Value) return Forbid();
 
-            var isFriend = _friendsService.CheckFriendship(rs.userId1, rs.userId2);
+            var isFriend = await _friendsService.CheckFriendship(rs.userId1, rs.userId2);
             if (!isFriend)
                 return Ok();
 
@@ -72,13 +72,13 @@ namespace Dartz_API.Controllers
         }
 
         [HttpDelete("remove")]
-        public ActionResult DeleteFriend([FromBody] Relationship rs)
+        public async Task<ActionResult> DeleteFriend([FromBody] Relationship rs)
         {
             var callerId = User.GetPlayerId();
             if (callerId == null) return Unauthorized();
             if (rs.userId1 != callerId.Value && rs.userId2 != callerId.Value) return Forbid();
 
-            var isFriend = _friendsService.CheckFriendship(rs.userId1, rs.userId2);
+            var isFriend = await _friendsService.CheckFriendship(rs.userId1, rs.userId2);
             if (isFriend)
             {
                 _friendsService.DeleteFriend(rs.userId1, rs.userId2);

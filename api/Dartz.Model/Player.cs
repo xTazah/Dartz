@@ -20,8 +20,9 @@ namespace Dartz.Model
         public virtual ICollection<Player> Friends {get; set;}
 
         [NotMapped]
-        public string Initial { get =>
-             Username.Substring(0, 1).ToUpper();
-             }
+        public string Initial => InitialOf(Username);
+
+        /// <summary>For queries that select only the username instead of the whole player.</summary>
+        public static string InitialOf(string username) => username.Substring(0, 1).ToUpper();
     }
 }

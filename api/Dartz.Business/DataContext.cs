@@ -30,6 +30,10 @@ namespace Dartz.Business
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
+            // Not unique: existing data was never checked for duplicates.
+            modelBuilder.Entity<Player>().HasIndex(p => p.Username);
+            modelBuilder.Entity<PlayerSettings>().HasIndex(s => s.PlayerID);
+
             // Existing friendship relationship
             modelBuilder.Entity<Player>()
                 .HasMany(p => p.Friends)

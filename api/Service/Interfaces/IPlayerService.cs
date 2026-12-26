@@ -10,11 +10,14 @@ namespace Dartz.Service.Interfaces
         void SetPassword(int playerId, string newPassword);
         Player GetPlayerByUsername(string username);
         Player GetPlayerById(int id);
-        Player GetPlayerWithFriends(int id);
-        IEnumerable<Player> GetAllPlayers();
+        Task<PublicPlayer?> GetPublicPlayer(int id);
+        Task<PublicPlayer?> GetPublicPlayer(string username);
+        Task<List<PublicPlayer>> GetPublicPlayers();
+        /// <summary>The player with their settings; the caller adds the token.</summary>
+        Task<FrontendUser?> GetSessionUser(int id);
         PlayerSettings GetPlayerSettings(int playerId);
+        Task<PlayerSettings?> GetPlayerSettingsAsync(int playerId);
         void UpdatePlayerSettings(PlayerSettings settings);
         void CreatePlayerSettings(int playerId, string? dartColor = null);
-        string? GetDartColor(int playerId);
     }
 }

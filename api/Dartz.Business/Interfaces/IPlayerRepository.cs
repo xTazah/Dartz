@@ -11,9 +11,14 @@ namespace Dartz.Business.Interfaces
         void UpdatePasswordHash(int playerId, string passwordHash);
         Player GetPlayerByUsername(string username);
         Player GetPlayerById(int id);
-        Player GetPlayerWithFriends(int id);
-        IEnumerable<Player> GetAllPlayers();
+        Task<PublicPlayer?> GetPublicPlayer(int id);
+        Task<PublicPlayer?> GetPublicPlayer(string username);
+        Task<List<PublicPlayer>> GetPublicPlayers();
+        /// <summary>The player with their settings (without a token), in one round trip.</summary>
+        Task<FrontendUser?> GetSessionUser(int id);
+        /// <summary>The change-tracked settings, for updating them.</summary>
         PlayerSettings GetPlayerSettings(int playerId);
+        Task<PlayerSettings?> GetPlayerSettingsAsync(int playerId);
         void UpdatePlayerSettings(PlayerSettings settings);
         void CreatePlayerSettings(int playerId, string? dartColor = null);
     }

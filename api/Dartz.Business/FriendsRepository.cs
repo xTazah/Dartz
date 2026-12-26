@@ -18,13 +18,28 @@ namespace Dartz.Business
             dataContext = context;
         }
 
-        public IEnumerable<Player> GetFriends(int playerId)
+        public Task<List<FrontendUser>> GetFriends(int playerId)
         {
-            var player = dataContext.Players.Include(x=>x.Friends).FirstOrDefault(x => x.ID== playerId);
-            if(player!= null && player.Friends != null && player.Friends.Count!=0)
-                return player.Friends;
+            return dataContext.Players
+                .Where(x => x.ID == playerId)
+                .SelectMany(x => x.Friends)
+                .OrderBy(f => f.ID)
+                .Select(f => new FrontendUser
+                {
+                    Id = f.ID,
+                    Initial = Player.InitialOf(f.Username),
+                    Username = f.Username,
+                    ProfilePicture = f.ProfilePicture,
+                })
+                .ToListAsync();
+        }
 
-            return [];
+        public Task<bool?> IsFriend(int playerId, int friendId)
+        {
+            return dataContext.Players
+                .Where(x => x.ID == playerId)
+                .Select(x => (bool?)x.Friends.Any(f => f.ID == friendId))
+                .FirstOrDefaultAsync();
         }
 
         public void AddFriend(int playerId1, int playerId2)
@@ -50,14 +65,12 @@ namespace Dartz.Business
 
         public void DeleteFriend(int playerId1, int playerId2)
         {
-            var player1 = dataContext.Players.Include(x=>x.Friends).FirstOrDefault(x => x.ID== playerId1);
-            var player2 = dataContext.Players.Include(x => x.Friends).FirstOrDefault(x => x.ID== playerId2);
-            if (player1 != null && player2 != null && player1.Friends != null && player2.Friends != null)
-            {
-                player1.Friends.Remove(player2);
-                player2.Friends.Remove(player1);
-            }
-            dataContext.SaveChanges();
+            // Deletes the two link rows directly; loading both friend lists would
+            // read every friend's profile picture.
+            dataContext.Set<Dictionary<string, object>>("PlayerFriendship")
+                .Where(x => ((int)x["PlayerId"] == playerId1 && (int)x["FriendId"] == playerId2)
+                    || ((int)x["PlayerId"] == playerId2 && (int)x["FriendId"] == playerId1))
+                .ExecuteDelete();
         }
     }
 }

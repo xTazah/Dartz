@@ -18,10 +18,12 @@ public class MatchServiceTests
         public Task<PlayerStats?> GetPlayerStats(int playerId) =>
             Task.FromResult(Stats.TryGetValue(playerId, out var s) ? s : null);
         public Task<PlayerStats> UpsertPlayerStats(PlayerStats stats) { Stats[stats.PlayerID] = stats; return Task.FromResult(stats); }
-        public Task<List<Match>> GetMatchesByPlayer(int playerId, int page, int pageSize) => throw new NotImplementedException();
+        public Task<List<MatchSummaryRow>> GetMatchSummaries(int playerId, int page, int pageSize, bool ownRowOnly = false) => throw new NotImplementedException();
         public Task<int> GetMatchCountByPlayer(int playerId) => throw new NotImplementedException();
-        public Task<Match?> GetMatchDetail(int matchId) => throw new NotImplementedException();
-        public Task<List<Match>> GetMatchesWithOpponents(int playerId) => throw new NotImplementedException();
+        public Task<MatchDetailDto?> GetMatchDetail(int matchId) => throw new NotImplementedException();
+        public Task<PlayerStatsRow?> GetPlayerStatsWithUsername(int playerId) => throw new NotImplementedException();
+        public Task<List<OpponentMatchRow>> GetOpponentMatches(int playerId) => throw new NotImplementedException();
+        public Task<List<DateTime>> GetMatchDates(int playerId) => throw new NotImplementedException();
     }
 
     private static MatchSubmissionThrowDto T(int leg, int seq, int s1, int m1, int s2 = 0, int m2 = 1, int s3 = 0, int m3 = 1)

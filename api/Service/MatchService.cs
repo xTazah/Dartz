@@ -65,91 +65,44 @@ namespace Dartz.Service
 
         public async Task<List<MatchHistoryDto>> GetMatchHistory(int playerId, int page, int pageSize)
         {
-            var matches = await _matchRepository.GetMatchesByPlayer(playerId, page, pageSize);
+            var matches = await _matchRepository.GetMatchSummaries(playerId, page, pageSize);
 
             return matches.Select(m => new MatchHistoryDto
             {
-                MatchId = m.ID,
+                MatchId = m.MatchId,
                 GameModeKey = m.GameModeKey,
                 FinishedAt = m.FinishedAt,
-                WinnerUsername = m.WinnerPlayer?.Username ?? "Unknown",
-                WinnerPlayerId = m.WinnerPlayerID ?? 0,
+                WinnerUsername = m.WinnerUsername ?? "Unknown",
+                WinnerPlayerId = m.WinnerPlayerId ?? 0,
                 Sets = m.Sets,
                 Legs = m.Legs,
-                Players = m.MatchPlayers.Select(mp =>
+                Players = m.Players.Select(p => new MatchHistoryPlayerDto
                 {
-                    var totalPoints = mp.Turns.Sum(t => t.TotalPoints);
-                    var turnCount = mp.Turns.Count;
-                    return new MatchHistoryPlayerDto
-                    {
-                        PlayerId = mp.PlayerID,
-                        Username = mp.Player.Username,
-                        Initial = mp.Player.Initial,
-                        FinalSets = mp.FinalSets,
-                        FinalLegs = mp.FinalLegs,
-                        Average = turnCount > 0 ? Math.Round((double)totalPoints / turnCount, 2) : 0,
-                    };
+                    PlayerId = p.PlayerId,
+                    Username = p.Username,
+                    Initial = Player.InitialOf(p.Username),
+                    FinalSets = p.FinalSets,
+                    FinalLegs = p.FinalLegs,
+                    Average = AverageOf(p),
                 }).ToList(),
             }).ToList();
         }
 
-        public async Task<MatchDetailDto?> GetMatchDetail(int matchId)
-        {
-            var match = await _matchRepository.GetMatchDetail(matchId);
-            if (match == null) return null;
+        private static double AverageOf(MatchSummaryPlayerRow? player) =>
+            player is { TurnCount: > 0 } ? Math.Round((double)player.TotalPoints / player.TurnCount, 2) : 0;
 
-            return new MatchDetailDto
-            {
-                MatchId = match.ID,
-                GameModeKey = match.GameModeKey,
-                Sets = match.Sets,
-                Legs = match.Legs,
-                StartedAt = match.StartedAt,
-                FinishedAt = match.FinishedAt,
-                WinnerPlayerId = match.WinnerPlayerID ?? 0,
-                WinnerUsername = match.WinnerPlayer?.Username ?? "Unknown",
-                Players = match.MatchPlayers.OrderBy(mp => mp.PlayerIndex).Select(mp => new MatchDetailPlayerDto
-                {
-                    PlayerId = mp.PlayerID,
-                    Username = mp.Player.Username,
-                    Initial = mp.Player.Initial,
-                    PlayerIndex = mp.PlayerIndex,
-                    FinalSets = mp.FinalSets,
-                    FinalLegs = mp.FinalLegs,
-                }).ToList(),
-                MatchLegs = match.MatchLegs.OrderBy(l => l.LegNumber).Select(l => new MatchDetailLegDto
-                {
-                    LegNumber = l.LegNumber,
-                    WinnerPlayerId = l.WinnerPlayerID,
-                    Turns = l.Turns.OrderBy(t => t.TurnNumber).Select(t => new MatchDetailTurnDto
-                    {
-                        TurnNumber = t.TurnNumber,
-                        PlayerId = t.MatchPlayer.PlayerID,
-                        Username = t.MatchPlayer.Player.Username,
-                        ScoreBefore = t.ScoreBefore,
-                        ScoreAfter = t.ScoreAfter,
-                        TotalPoints = t.TotalPoints,
-                        IsBust = t.IsBust,
-                        Darts = t.Darts.OrderBy(d => d.DartNumber).Select(d => new MatchDetailDartDto
-                        {
-                            DartNumber = d.DartNumber,
-                            BaseScore = d.BaseScore,
-                            Multiplier = d.Multiplier,
-                        }).ToList(),
-                    }).ToList(),
-                }).ToList(),
-            };
-        }
+        public Task<MatchDetailDto?> GetMatchDetail(int matchId) => _matchRepository.GetMatchDetail(matchId);
 
         public async Task<PlayerStatsDto?> GetPlayerStats(int playerId)
         {
-            var stats = await _matchRepository.GetPlayerStats(playerId);
-            if (stats == null) return null;
+            var row = await _matchRepository.GetPlayerStatsWithUsername(playerId);
+            if (row == null) return null;
+            var stats = row.Stats;
 
             return new PlayerStatsDto
             {
                 PlayerId = stats.PlayerID,
-                Username = stats.Player.Username,
+                Username = row.Username,
                 TotalMatches = stats.TotalMatches,
                 TotalWins = stats.TotalWins,
                 WinRate = stats.TotalMatches > 0 ? Math.Round((double)stats.TotalWins / stats.TotalMatches * 100, 1) : 0,
@@ -180,39 +133,29 @@ namespace Dartz.Service
         }
         public async Task<List<OpponentStatsDto>> GetOpponentStats(int playerId)
         {
-            var matches = await _matchRepository.GetMatchesWithOpponents(playerId);
+            var rows = await _matchRepository.GetOpponentMatches(playerId);
 
             // Group by opponent
             var opponentMap = new Dictionary<int, OpponentStatsDto>();
 
-            foreach (var match in matches)
+            foreach (var row in rows)
             {
-                var opponents = match.MatchPlayers
-                    .Where(mp => mp.PlayerID != playerId)
-                    .ToList();
-
-                bool playerWon = match.WinnerPlayerID == playerId;
-
-                foreach (var opp in opponents)
+                if (!opponentMap.TryGetValue(row.OpponentPlayerId, out var stats))
                 {
-                    if (!opponentMap.ContainsKey(opp.PlayerID))
+                    opponentMap[row.OpponentPlayerId] = stats = new OpponentStatsDto
                     {
-                        opponentMap[opp.PlayerID] = new OpponentStatsDto
-                        {
-                            OpponentPlayerId = opp.PlayerID,
-                            OpponentUsername = opp.Player.Username,
-                            OpponentInitial = opp.Player.Initial,
-                        };
-                    }
-
-                    var stats = opponentMap[opp.PlayerID];
-                    stats.MatchesPlayed++;
-                    if (playerWon) stats.Wins++;
-                    else stats.Losses++;
-
-                    if (stats.LastPlayedAt == null || match.FinishedAt > stats.LastPlayedAt)
-                        stats.LastPlayedAt = match.FinishedAt;
+                        OpponentPlayerId = row.OpponentPlayerId,
+                        OpponentUsername = row.OpponentUsername,
+                        OpponentInitial = Player.InitialOf(row.OpponentUsername),
+                    };
                 }
+
+                stats.MatchesPlayed++;
+                if (row.WinnerPlayerId == playerId) stats.Wins++;
+                else stats.Losses++;
+
+                if (stats.LastPlayedAt == null || row.FinishedAt > stats.LastPlayedAt)
+                    stats.LastPlayedAt = row.FinishedAt;
             }
 
             // Calculate win rates and sort
@@ -583,10 +526,10 @@ namespace Dartz.Service
         /// </summary>
         public async Task<List<ActivityDayDto>> GetActivityData(int playerId)
         {
-            var matches = await _matchRepository.GetMatchesWithOpponents(playerId);
+            var dates = await _matchRepository.GetMatchDates(playerId);
 
-            return matches
-                .GroupBy(m => m.FinishedAt.Date)
+            return dates
+                .GroupBy(d => d.Date)
                 .Select(g => new ActivityDayDto
                 {
                     Date = g.Key.ToString("yyyy-MM-dd"),
@@ -601,22 +544,16 @@ namespace Dartz.Service
         /// </summary>
         public async Task<List<MatchTrendPointDto>> GetMatchTrends(int playerId)
         {
-            var matches = await _matchRepository.GetMatchesByPlayer(playerId, 1, 100);
+            var matches = await _matchRepository.GetMatchSummaries(playerId, 1, 100, ownRowOnly: true);
 
             return matches
                 .OrderBy(m => m.FinishedAt)
-                .Select(m =>
+                .Select(m => new MatchTrendPointDto
                 {
-                    var mp = m.MatchPlayers.FirstOrDefault(p => p.PlayerID == playerId);
-                    var totalPoints = mp?.Turns.Sum(t => t.TotalPoints) ?? 0;
-                    var turnCount = mp?.Turns.Count ?? 0;
-                    return new MatchTrendPointDto
-                    {
-                        MatchId = m.ID,
-                        Date = m.FinishedAt,
-                        Average = turnCount > 0 ? Math.Round((double)totalPoints / turnCount, 2) : 0,
-                        Won = m.WinnerPlayerID == playerId,
-                    };
+                    MatchId = m.MatchId,
+                    Date = m.FinishedAt,
+                    Average = AverageOf(m.Players.FirstOrDefault()),
+                    Won = m.WinnerPlayerId == playerId,
                 })
                 .ToList();
         }

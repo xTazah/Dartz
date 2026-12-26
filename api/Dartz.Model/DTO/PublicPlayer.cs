@@ -13,15 +13,5 @@ namespace Dartz.Model
         public string? ProfilePicture { get; set; }
         public string? Bio { get; set; }
         public DateOnly? MemberSince { get; set; }
-
-        public static PublicPlayer FromPlayer(Player p) => new()
-        {
-            Id = p.ID,
-            Username = p.Username,
-            Initial = p.Initial,
-            ProfilePicture = p.ProfilePicture,
-            Bio = p.Bio,
-            MemberSince = p.MemberSince,
-        };
     }
 }

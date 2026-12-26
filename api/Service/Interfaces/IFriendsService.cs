@@ -4,9 +4,10 @@ namespace Dartz.Service.Interfaces
 {
     public interface IFriendsService
     {
-        IEnumerable<FrontendUser> GetFriends(int playerId);
+        Task<List<FrontendUser>> GetFriends(int playerId);
         void AddFriend(int playerId1, int playerId2);
         void DeleteFriend(int playerId1, int playerId2);
-        bool CheckFriendship(int playerId1, int playerId2);
+        /// <summary>True if they are friends, and also if the first player does not exist.</summary>
+        Task<bool> CheckFriendship(int playerId1, int playerId2);
     }
 }
