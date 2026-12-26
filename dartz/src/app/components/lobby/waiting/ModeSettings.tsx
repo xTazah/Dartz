@@ -3,7 +3,7 @@
 import React from "react";
 import LobbyHandler from "@/app/handlers/lobbyHandler";
 import { MODE_FAMILIES, OUT_MODES, X01_STARTS, modeFamilyOf, x01Key } from "@/app/utils/constants";
-import type { Lobby, OutMode } from "@/app/utils/types";
+import type { CheckoutDifficulty, Lobby, OutMode } from "@/app/utils/types";
 import styles from "@/app/styles/lobby.module.scss";
 import GameModeSwitch from "../gameModeSwitch";
 import SegmentedControl, { SegmentOption } from "./SegmentedControl";
@@ -17,6 +17,22 @@ const OUT_OPTIONS: readonly SegmentOption<OutMode>[] = OUT_MODES.map((o) => ({
   value: o.key,
   label: o.label.replace(/ out$/i, ""),
 }));
+
+const CHECKOUT_DIFFICULTIES: readonly SegmentOption<CheckoutDifficulty>[] = [
+  { value: "easy", label: "Easy · 1 dart" },
+  { value: "medium", label: "Medium · 2 darts" },
+  { value: "hard", label: "Hard · 3 darts" },
+];
+
+const CHECKOUT_RESET_OPTIONS: readonly SegmentOption<string>[] = [
+  { value: "reset", label: "Reset after 3 darts" },
+  { value: "continue", label: "Keep score and continue" },
+];
+
+const CHECKOUT_SETUP_OPTIONS: readonly SegmentOption<string>[] = [
+  { value: "same", label: "Same for everyone" },
+  { value: "different", label: "Different per player" },
+];
 
 interface ModeSettingsProps {
   lobby: Lobby;
@@ -64,6 +80,43 @@ export default function ModeSettings({ lobby, isOwner }: ModeSettingsProps) {
               onChange={(outMode) => LobbyHandler.changeOutMode(lobby.id, outMode)}
             />
             {outDescription && <p className={styles.hint}>{outDescription}</p>}
+          </div>
+        </>
+      )}
+
+      {mode.key === "checkout-training" && (
+        <>
+          <div className={styles.settingGroup}>
+            <span className={styles.settingLabel}>Difficulty</span>
+            <SegmentedControl
+              label="Checkout difficulty"
+              options={CHECKOUT_DIFFICULTIES}
+              value={lobby.checkoutDifficulty}
+              disabled={!isOwner}
+              onChange={(difficulty) => LobbyHandler.changeCheckoutDifficulty(lobby.id, difficulty)}
+            />
+            <p className={styles.hint}>Scores are random and finishable in up to the selected number of darts.</p>
+          </div>
+          <div className={styles.settingGroup}>
+            <span className={styles.settingLabel}>After 3 darts without a finish</span>
+            <SegmentedControl
+              label="After three darts without a finish"
+              options={CHECKOUT_RESET_OPTIONS}
+              value={lobby.checkoutResetAfterThreeDarts ? "reset" : "continue"}
+              disabled={!isOwner}
+              onChange={(value) => LobbyHandler.changeCheckoutResetAfterThreeDarts(lobby.id, value === "reset")}
+            />
+          </div>
+          <div className={styles.settingGroup}>
+            <span className={styles.settingLabel}>Checkout setup</span>
+            <SegmentedControl
+              label="Checkout setup"
+              options={CHECKOUT_SETUP_OPTIONS}
+              value={lobby.checkoutSameSetupForAll ? "same" : "different"}
+              disabled={!isOwner}
+              onChange={(value) => LobbyHandler.changeCheckoutSameSetupForAll(lobby.id, value === "same")}
+            />
+            <p className={styles.hint}>Each new leg gets a fresh random setup.</p>
           </div>
         </>
       )}

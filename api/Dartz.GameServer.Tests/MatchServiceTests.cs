@@ -53,6 +53,7 @@ public class MatchServiceTests
     [InlineData("501", null, null)] // unknown, not "double"
     [InlineData("around-the-clock", "double", null)]
     [InlineData("double-training", "double", null)]
+    [InlineData("checkout-training", "straight", "double")]
     public async Task Out_mode_is_saved_for_x01_matches(string mode, string? submitted, string? saved)
     {
         var repo = new FakeMatchRepository();
@@ -167,5 +168,32 @@ public class MatchServiceTests
         var leg = repo.Saved!.MatchLegs.Single();
         leg.WinnerPlayerID.Should().Be(1);
         leg.Turns.Should().HaveCount(5);
+    }
+
+    [Fact]
+    public async Task Checkout_training_reconstruction_uses_server_scores_for_random_setups_and_resets()
+    {
+        var resetTurn = T(1, 1, 10, 1, 10, 1, 10, 1);
+        resetTurn.ScoreBefore = 32;
+        resetTurn.ScoreAfter = 32;
+        var finishTurn = T(1, 2, 16, 2);
+        finishTurn.ScoreBefore = 32;
+        finishTurn.ScoreAfter = 0;
+        var sub = Submission("checkout-training", "straight", winner: 1,
+            p1: new() { resetTurn, finishTurn },
+            p2: new());
+
+        var repo = new FakeMatchRepository();
+        await new MatchService(repo).SubmitMatch(sub);
+
+        var leg = repo.Saved!.MatchLegs.Single();
+        var turns = leg.Turns.OrderBy(turn => turn.TurnNumber).ToArray();
+        leg.WinnerPlayerID.Should().Be(1);
+        turns[0].ScoreBefore.Should().Be(32);
+        turns[0].ScoreAfter.Should().Be(32);
+        turns[0].IsBust.Should().BeFalse();
+        turns[1].ScoreBefore.Should().Be(32);
+        turns[1].ScoreAfter.Should().Be(0);
+        repo.Saved.OutMode.Should().Be("double");
     }
 }

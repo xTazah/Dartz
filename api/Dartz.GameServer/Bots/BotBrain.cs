@@ -61,6 +61,9 @@ public static class BotBrain
     public static TurnState Evaluate(string gameModeKey, string outMode, int scoreBefore,
         IReadOnlyList<DartPosition> darts)
     {
+        if (gameModeKey == GameModeLogic.ModeCheckoutTraining)
+            outMode = GameModeLogic.OutDouble;
+
         int remaining = scoreBefore;
         bool sequence = GameModeLogic.IsSequenceMode(gameModeKey);
         bool doublesOnly = gameModeKey == GameModeLogic.ModeDoubleTraining;
@@ -87,8 +90,12 @@ public static class BotBrain
 
     // ==================== TARGET CHOICE ====================
 
-    public static Target ChooseTarget(string gameModeKey, string outMode, int remaining, int dartsLeft) =>
-        gameModeKey switch
+    public static Target ChooseTarget(string gameModeKey, string outMode, int remaining, int dartsLeft)
+    {
+        if (gameModeKey == GameModeLogic.ModeCheckoutTraining)
+            outMode = GameModeLogic.OutDouble;
+
+        return gameModeKey switch
         {
             GameModeLogic.ModeAroundTheClock => remaining == GameModeLogic.BullScore
                 ? DoubleBull // dead centre: the best chance to hit any part of the bull
@@ -96,6 +103,7 @@ public static class BotBrain
             GameModeLogic.ModeDoubleTraining => new Target(remaining, 2),
             _ => ChooseX01Target(remaining, dartsLeft, outMode),
         };
+    }
 
     /// <summary>
     /// First dart of the shortest checkout route. A route needing more darts than

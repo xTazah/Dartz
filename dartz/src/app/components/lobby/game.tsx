@@ -76,6 +76,7 @@ const Game = ({ lobby }: { lobby: Lobby }) => {
   // their real account or removed mid-game.
   const isMyTurn = canThrowFor(currentPlayer, meId);
   const sequenceKey = isSequenceMode(lobby.gameMode.key) ? lobby.gameMode.key : null;
+  const outMode = lobby.gameMode.key === "checkout-training" ? "double" : lobby.outMode;
   const totalTurns = players.reduce((n, p) => n + (p.throws?.length ?? 0), 0);
   /** Changes whenever a turn is submitted, undone or skipped. */
   const turnKey = `${lobby.currentPlayerIndex}:${currentPlayerId}:${totalTurns}`;
@@ -268,7 +269,7 @@ const Game = ({ lobby }: { lobby: Lobby }) => {
     }
 
     const start = currentPlayer.score;
-    const r = simulateX01Turn(start, shownDarts, lobby.outMode);
+    const r = simulateX01Turn(start, shownDarts, outMode);
     const preview: TurnPreview = r.bust
       ? { caption: "Remaining", value: "BUST", delta: `Back to ${start}`, state: "bust" }
       : r.finished
@@ -282,7 +283,7 @@ const Game = ({ lobby }: { lobby: Lobby }) => {
     const dartsLeft = MAX_DARTS - shownDarts.length;
     const checkout =
       showCheckoutHints && !r.bust && !r.finished && dartsLeft > 0
-        ? getCheckoutPath(r.remaining, dartsLeft, lobby.outMode)
+        ? getCheckoutPath(r.remaining, dartsLeft, outMode)
         : "";
     return {
       preview,
@@ -291,7 +292,7 @@ const Game = ({ lobby }: { lobby: Lobby }) => {
       checkout,
       total: r.scored,
     };
-  }, [currentPlayer, sequenceKey, shownDarts, lobby.outMode, showCheckoutHints]);
+  }, [currentPlayer, sequenceKey, shownDarts, outMode, showCheckoutHints]);
 
   // Bust feedback the moment the entered darts bust.
   const previewState = isMyTurn ? evaluation?.preview.state : undefined;
@@ -423,7 +424,7 @@ const Game = ({ lobby }: { lobby: Lobby }) => {
       <aside className={styles.sidebar}>
         <div className={styles.matchInfo}>
           <span>{lobby.gameMode.name}</span>
-          {!sequenceKey && <span>{OUT_MODE_LABELS[lobby.outMode]}</span>}
+          {!sequenceKey && <span>{OUT_MODE_LABELS[outMode]}</span>}
           <span>{describeFormat(lobby)}</span>
         </div>
 
