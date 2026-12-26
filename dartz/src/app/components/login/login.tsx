@@ -156,7 +156,7 @@ export const LoginPage = () => {
       </div>
       <div className="w-full max-w-[400px] p-6 flex flex-col items-center justify-center shadow-lg rounded bg-[var(--component-background)] text-[var(--font-color)]">
         <Image
-          src="/images/DartsLogo.png"
+          src="/images/dartz-logo.svg"
           width={200}
           height={100}
           alt="Dartz"

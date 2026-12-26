@@ -28,7 +28,7 @@ export default function PhoneNavigation({
       <div className="shadow-lg lg:hidden fixed z-30 w-full px-3 py-2 rounded-b-xl bg-[var(--component-background)] top-0">
         <div className="flex justify-between items-center">
           <Link {...linkProps("/")} aria-label="Dartz home">
-            <Image src="/images/DartsLogo.png" width={80} height={100} alt="" className="dz-logo" />
+            <Image src="/images/dartz-logo.svg" width={80} height={100} alt="" className="dz-logo" />
           </Link>
           <button
             type="button"
