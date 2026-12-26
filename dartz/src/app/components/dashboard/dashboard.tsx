@@ -163,37 +163,38 @@ export default function Dashboard() {
       <div
         className={"row-span-2 col-span-2 lg:col-span-1 flex flex-col gap-5"}
       >
-        <div className={styles.tile + " flex justify-around " + styles.score}>
+        <div className={styles.tile + " flex justify-around gap-2 " + styles.score}>
           <div>180s</div>
           <div className={styles.scoreAmount}>{dashStats?.count180s ?? "—"} Times</div>
         </div>
-        <div className={styles.tile + " flex justify-around " + styles.score}>
-          <div>140 +</div>
+        <div className={styles.tile + " flex justify-around gap-2 " + styles.score}>
+          <div>140+</div>
           <div className={styles.scoreAmount}>{dashStats?.count140Plus ?? "—"} Times</div>
         </div>
-        <div className={styles.tile + " flex justify-around " + styles.score}>
-          <div>100 +</div>
+        <div className={styles.tile + " flex justify-around gap-2 " + styles.score}>
+          <div>100+</div>
           <div className={styles.scoreAmount}>{dashStats?.count100Plus ?? "—"} Times</div>
         </div>
       </div>
-      <div className={"col-span-2 " + styles.title}>Create Lobby</div>
-      <div className={"hidden lg:block col-span-1 " + styles.title}>
-        Your Statistics
+      {/* Two independent columns on large screens; on small ones the statistics
+          come before the match history. */}
+      <div className="contents lg:flex lg:flex-col lg:gap-8 lg:col-span-2">
+        <div className={"col-span-2 " + styles.title}>Create Lobby</div>
+        <div className={"col-span-2 grid grid-cols-3 gap-3 md:gap-4 xl:gap-8"}>
+          {MODE_FAMILIES.map((family) => (
+            <ModeTile key={family.id} family={family} />
+          ))}
+        </div>
+        <div className={"order-1 lg:order-none col-span-2 " + styles.title}>Match History</div>
+        <div className={styles.tile + " order-1 lg:order-none lg:flex-1 col-span-2 min-w-0"}>
+          <HistoryList playerId={user?.id} compact limit={5} />
+        </div>
       </div>
-      <div className={"col-span-2 grid grid-cols-3 gap-3 md:gap-4 lg:gap-8"}>
-        {MODE_FAMILIES.map((family) => (
-          <ModeTile key={family.id} family={family} />
-        ))}
-      </div>
-      <div className={"block lg:hidden col-span-1 " + styles.title}>
-        Your Statistics
-      </div>
-      <div className={styles.tile + " row-span-4 col-span-2 lg:col-span-1 "}>
-        <Statistics />
-      </div>
-      <div className={"col-span-2 " + styles.title}>Match History</div>
-      <div className={styles.tile + " row-span-2 col-span-2"}>
-        <HistoryList playerId={user?.id} compact limit={5} />
+      <div className="contents lg:flex lg:flex-col lg:gap-8">
+        <div className={"col-span-2 " + styles.title}>Your Statistics</div>
+        <div className={styles.tile + " lg:flex-1 col-span-2"}>
+          <Statistics />
+        </div>
       </div>
     </div>
   );
