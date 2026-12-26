@@ -3,6 +3,7 @@
 import React, { useContext, useEffect, useMemo, useState } from "react";
 import { UserContext } from "@/app/components/userProvider/userProvider";
 import DartColorPicker from "@/app/components/settings/DartColorPicker";
+import CameraSettings from "@/app/components/settings/CameraSettings";
 import ChangePasswordForm from "@/app/components/settings/ChangePasswordForm";
 import {
   SettingRow,
@@ -196,6 +197,7 @@ export default function SettingsPage() {
               options={[
                 { value: "dartboard", label: "Dartboard" },
                 { value: "manual", label: "Manual" },
+                ...(prefs.cameraEnabled ? [{ value: "camera" as const, label: "Camera" }] : []),
               ]}
             />
           )}
@@ -292,6 +294,8 @@ export default function SettingsPage() {
           )}
         </SettingRow>
       </section>
+
+      <CameraSettings />
 
       {/* Sound & feedback */}
       <section className={styles.settingsSection} aria-labelledby="sec-sound">
