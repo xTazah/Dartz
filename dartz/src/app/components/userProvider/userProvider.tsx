@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useLayoutEffect, useMemo } from "react";
+import React, { useState, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { User } from "@/app/utils/types";
 import PlayerService from "@/app/services/backend/playerService";
 import { StartupScreen } from "./startupScreen";
@@ -9,6 +9,7 @@ import {
   setGameServerToken,
   wakeGameServer,
 } from "@/app/services/gameServer/signalRClient";
+import { isOversizedInlinePicture } from "@/app/utils/profilePicture";
 
 // React warns about useLayoutEffect during server rendering.
 const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
@@ -56,6 +57,22 @@ export const UserProvider: React.FC<{ children: React.ReactNode }> = ({
     setGameServerToken(user?.token ?? null);
     if (user) registerUser(user.id, user.username);
   }, [user]);
+
+  const userRef = useRef(user);
+  useEffect(() => {
+    userRef.current = user;
+  }, [user]);
+
+  // Pictures saved before the size limit are shrunk once. Loaded on demand, so
+  // nobody else downloads the code.
+  const userId = user?.id;
+  const picture = user?.profilePicture;
+  useEffect(() => {
+    if (!userId || !isOversizedInlinePicture(picture)) return;
+    import("@/app/utils/shrinkStoredPicture")
+      .then((m) => m.shrinkStoredPicture(() => userRef.current, setUser))
+      .catch((error) => console.warn("Could not shrink the profile picture", error));
+  }, [userId, picture]);
 
   const context = useMemo(() => ({ user, setUser, inLobby, setInLobby }), [user, inLobby]);
 

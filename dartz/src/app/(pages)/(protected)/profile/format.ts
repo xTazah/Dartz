@@ -1,3 +1,5 @@
+import { MAX_INLINE_PICTURE_LENGTH } from "@/app/utils/profilePicture";
+
 /** Rounds to at most `digits` decimals; falls back to "--" for missing values. */
 export function formatNumber(value: number | null | undefined, digits = 1): string {
   if (value === null || value === undefined || Number.isNaN(value)) return "--";
@@ -22,13 +24,13 @@ export function formatMemberSince(value: Date | string | null | undefined): stri
 
 /**
  * Mirrors the server's profile picture rules: empty, an https URL (max 2048
- * characters) or an inline image data URI (max ~2 MB). Returns an error message or null.
+ * characters) or a small inline image data URI. Returns an error message or null.
  */
 export function validateProfilePicture(value: string): string | null {
   const v = value.trim();
   if (!v) return null;
   if (/^data:image\//i.test(v)) {
-    return v.length <= 2_000_000 ? null : "That image is too large.";
+    return v.length <= MAX_INLINE_PICTURE_LENGTH ? null : "That image is too large.";
   }
   if (v.length > 2048) return "That URL is too long.";
   try {
