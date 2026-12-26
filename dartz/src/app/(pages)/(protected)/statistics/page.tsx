@@ -24,6 +24,7 @@ import {
 import OpponentStats from "@/app/components/statistics/opponentStats";
 import ActivityGraph from "@/app/components/statistics/activityGraph";
 import BoardHeatmap from "@/app/components/statistics/boardHeatmap";
+import CoachCard from "@/app/components/coach/coachCard";
 
 /** SVG donut ring */
 function WinRateRing({ winRate, wins, losses }: { winRate: number; wins: number; losses: number }) {
@@ -124,6 +125,8 @@ export default function StatisticsPage() {
 
       {/* Main Dashboard Grid */}
       <div className={styles.grid}>
+
+        <CoachCard userId={userId} />
 
         {/* Win Rate Ring */}
         <WinRateRing winRate={stats.winRate} wins={stats.totalWins} losses={losses} />
