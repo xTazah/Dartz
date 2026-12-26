@@ -33,7 +33,7 @@ var trustCert = builder.Configuration["DB_TRUST_CERT"] ?? Environment.GetEnviron
 var connectionString = $"Server={server}; Port={port}; Database={database}; User Id={user}; Password={password}; Trust Server Certificate={trustCert};";
 
 
-builder.Services.AddDbContext<DataContext>(options =>
+builder.Services.AddDbContextPool<DataContext>(options =>
     options.UseNpgsql(connectionString));
 
 // ==================== Authentication / Authorization ====================
@@ -142,6 +142,9 @@ builder.Services.AddTransient<IMatchService, MatchService>();
 
 builder.Services.AddCors();
 
+// Responses that carry a token opt out, see PlayerController.IssueAuthCookie.
+builder.Services.AddResponseCompression(options => options.EnableForHttps = true);
+
 var app = builder.Build();
 
 // Configure the HTTP request pipeline.
@@ -153,12 +156,16 @@ if (app.Environment.IsDevelopment())
 
 app.UseForwardedHeaders();
 
+app.UseResponseCompression();
+
 // global cors policy
 app.UseCors(x => x
     .AllowAnyMethod()
     .AllowAnyHeader()
     .WithOrigins("http://localhost:3000", "https://localhost:3000", "https://dartz.onrender.com", "https://dartz.finn-koehler.de", "https://dartz.finn-koehler.com")
     .AllowCredentials()
+    // Without this browsers repeat the preflight round trip every few seconds.
+    .SetPreflightMaxAge(TimeSpan.FromHours(24))
     .WithExposedHeaders());
 
 app.UseHttpsRedirection();
@@ -168,5 +175,22 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+// Lets the frontend wake a sleeping instance without needing a login.
+app.MapGet("/health", () => Results.Ok());
+
+// Run the query behind login/sessionId once, so building the EF model and opening
+// the first database connection does not slow down the first visitor.
+app.Lifetime.ApplicationStarted.Register(() => _ = Task.Run(async () =>
+{
+    try
+    {
+        using var scope = app.Services.CreateScope();
+        await scope.ServiceProvider.GetRequiredService<IPlayerRepository>().GetSessionUser(0);
+    }
+    catch (Exception ex)
+    {
+        app.Logger.LogWarning(ex, "Database warm-up failed");
+    }
+}));
 
 app.Run();
