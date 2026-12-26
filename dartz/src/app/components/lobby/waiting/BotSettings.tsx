@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { CpuChipIcon, InformationCircleIcon } from "@heroicons/react/24/solid";
 import { BOT_DIFFICULTIES, hasBots } from "@/app/gameLogic/bots";
+import { MAX_LOBBY_PLAYERS } from "@/app/utils/constants";
 import { addBot } from "@/app/services/gameServer/botService";
 import type { BotDifficulty, Lobby } from "@/app/utils/types";
 import lobbyStyles from "@/app/styles/lobby.module.scss";
@@ -21,6 +22,7 @@ export default function BotSettings({ lobby, isOwner }: { lobby: Lobby; isOwner:
     setBusy(false);
   };
 
+  const full = lobby.players.length >= MAX_LOBBY_PLAYERS;
   const withBots = hasBots(lobby);
   if (!isOwner && !withBots) return null;
 
@@ -39,13 +41,13 @@ export default function BotSettings({ lobby, isOwner }: { lobby: Lobby; isOwner:
                 onChange={setDifficulty}
               />
             </div>
-            <button type="button" className={styles.addButton} onClick={add} aria-disabled={busy}>
+            <button type="button" className={styles.addButton} onClick={add} aria-disabled={busy} disabled={full}>
               <CpuChipIcon aria-hidden="true" className="size-5" />
               Add bot
             </button>
           </div>
           <p className={lobbyStyles.hint} aria-live="polite">
-            Scores {average} points per turn on average.
+            {full ? "The lobby is full." : `Scores ${average} points per turn on average.`}
           </p>
         </>
       )}

@@ -29,6 +29,8 @@ export default function AddPlayerPopover({ lobby, user }: AddPlayerPopoverProps)
   const friends = useFriendsStore((s) => s.friends);
 
   const [open, setOpen] = useState(false);
+  /** Phones on their side have no room above or below the button. */
+  const [side, setSide] = useState<"bottom" | "right">("bottom");
   const [view, setView] = useState<View>("pick");
   const [target, setTarget] = useState<Target | null>(null);
   /** null while the friend's setting is being fetched. */
@@ -53,6 +55,7 @@ export default function AddPlayerPopover({ lobby, user }: AddPlayerPopoverProps)
   };
 
   const onOpenChange = (next: boolean) => {
+    if (next) setSide(window.innerHeight < 500 ? "right" : "bottom");
     setOpen(next);
     if (!next) reset();
   };
@@ -168,7 +171,7 @@ export default function AddPlayerPopover({ lobby, user }: AddPlayerPopoverProps)
           Add player
         </button>
       </PopoverTrigger>
-      <PopoverContent sideOffset={8} align="start" collisionPadding={12} className={styles.popover}>
+      <PopoverContent side={side} sideOffset={8} align="start" collisionPadding={12} className={styles.popover}>
         <div className={styles.popoverStack}>
           {view === "pick" && (
             <>
@@ -194,7 +197,7 @@ export default function AddPlayerPopover({ lobby, user }: AddPlayerPopoverProps)
                           className={styles.friendItem}
                           onSelect={() => !already && selectFriend(u)}
                         >
-                          <span>{u.username}</span>
+                          <span className="min-w-0 truncate">{u.username}</span>
                           <span className={styles.friendMeta}>
                             {already ? "In lobby" : friend.online ? "Online" : "Offline"}
                           </span>

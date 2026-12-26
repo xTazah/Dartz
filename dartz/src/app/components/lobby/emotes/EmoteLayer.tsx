@@ -121,7 +121,7 @@ function Emotes({ lobby }: { lobby: Lobby }) {
               </span>
               <span className={styles.text}>
                 <span className={styles.name}>
-                  {b.name}
+                  <span>{b.name}</span>
                   {b.spectator && <span className={styles.spectator}>spectator</span>}
                 </span>
                 <span className={styles.phrase}>{b.emote.phrase}</span>

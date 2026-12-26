@@ -28,14 +28,19 @@
   border-radius: 14px;
   border: 1px solid var(--component-outline);
   background: var(--component-background-hover);
-  color: var(--font-color);
+  color: rgb(var(--foreground-rgb));
   font-size: 0.9rem;
   font-weight: 600;
   cursor: pointer;
 
-  &:hover {
+  &:hover:not(:disabled) {
     border-color: var(--primary);
     color: var(--primary);
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
   }
 
   @media (max-width: 480px) {
@@ -59,7 +64,7 @@
   padding: 2px 8px;
   border-radius: 999px;
   border: 1px solid var(--primary);
-  color: var(--font-color);
+  color: rgb(var(--foreground-rgb));
   font-size: 0.68rem;
   font-weight: 700;
   line-height: 1.4;

@@ -17,6 +17,9 @@ export const GAME_MODES: readonly GameMode[] = [
   { key: "701", name: "701", Icon: PlayIcon, kind: "x01", startScore: 701 },
 ];
 
+/** Enforced by the game server (GameHub.MaxPlayersPerLobby). */
+export const MAX_LOBBY_PLAYERS = 16;
+
 export const X01_STARTS = [301, 501, 701] as const;
 
 /** A mode as shown to the user: X01 is one entry covering 301/501/701. */

@@ -21,7 +21,7 @@ const LOBBY_WARNING: LeaveWarning = {
 export default function LeaveGameModal({ isOpen, onClose, onConfirm, warning = LOBBY_WARNING }: LeaveGameModalProps) {
   return (
     <Modal isOpen={isOpen} onClose={onClose} backdrop="blur">
-      <ModalContent className="bg-[var(--component-background)] text-[var(--font-color)]">
+      <ModalContent className="bg-[var(--component-background)] text-[rgb(var(--foreground-rgb))]">
         <ModalHeader className="flex gap-2 items-center">
           <ExclamationTriangleIcon className="w-6 h-6 text-warning" />
           {warning.title}
@@ -34,11 +34,11 @@ export default function LeaveGameModal({ isOpen, onClose, onConfirm, warning = L
           <Button
             variant="light"
             onPress={onClose}
-            className="text-[var(--font-color)] data-[hover=true]:bg-[var(--component-background-hover)]"
+            className="text-[rgb(var(--foreground-rgb))] data-[hover=true]:bg-[var(--component-background-hover)]"
           >
             Stay
           </Button>
-          <Button color="danger" onPress={onConfirm}>
+          <Button className="bg-red-600 text-white" onPress={onConfirm}>
             {warning.confirmLabel}
           </Button>
         </ModalFooter>

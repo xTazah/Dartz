@@ -33,17 +33,17 @@ export default function SkipPlayerPopover({
         {children}
       </PopoverTrigger>
       <PopoverContent
-        side="right"
+        side="bottom"
         align="start"
         sideOffset={8}
         collisionPadding={8}
         className="w-64 p-3 bg-[var(--component-background)] rounded-md shadow-lg outline outline-[var(--component-background-hover)]"
         onOpenAutoFocus={(e) => e.preventDefault()}
       >
-        <div className="grid gap-2">
+        <div className="grid grid-cols-1 gap-2">
           <div className="flex items-center gap-2">
             <SignalSlashIcon className="size-5 text-red-400 shrink-0" />
-            <h4 className="font-medium leading-none text-sm text-[var(--font-color)]">
+            <h4 className="min-w-0 break-words font-medium leading-tight text-sm">
               {playerName} disconnected
             </h4>
           </div>

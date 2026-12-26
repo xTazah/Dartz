@@ -244,10 +244,17 @@ export default function LobbyPage() {
 
   return (
     <>
-      <div className="flex items-center justify-between gap-3 mb-3">
-        <h1 className="text-2xl text-center flex-grow">Lobby</h1>
-        {lobby && lobby.gameStatus === GameStatus.Running && <LobbyCodeBadge lobbyId={lobby.id} />}
-      </div>
+      {/* The winner screen has a heading of its own. */}
+      {lobby?.gameStatus !== GameStatus.Finished && (
+        <div
+          className={`flex items-center justify-between gap-3 mb-3 ${
+            lobby?.gameStatus === GameStatus.Running ? "" : "max-w-[800px] mx-auto"
+          }`}
+        >
+          <h1 className="text-xl font-bold">{lobby?.gameStatus === GameStatus.Running ? "Game" : "Lobby"}</h1>
+          {lobby?.gameStatus === GameStatus.Running && <LobbyCodeBadge lobbyId={lobby.id} />}
+        </div>
+      )}
 
       {(() => {
         switch (lobby?.gameStatus) {
