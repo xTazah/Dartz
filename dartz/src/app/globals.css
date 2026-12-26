@@ -92,6 +92,16 @@ body {
   }
 }
 
+/* Loading placeholders: invisible at first so that fast loads do not flash. */
+.dz-delayed-fade-in {
+  animation: dz-fade-in 200ms ease-out 150ms both;
+}
+@keyframes dz-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
 /* Shared text input used by the login, friend list and settings forms. */
 .dz-input {
   width: 100%;

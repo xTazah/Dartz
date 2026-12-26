@@ -1,10 +1,11 @@
 "use client";
 
-import React, { Suspense, useEffect, useState } from "react";
-import { Canvas } from "@react-three/fiber";
-import { OrbitControls } from "@react-three/drei";
-import DartModel from "../dartboard/DartModel";
+import React, { useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import styles from "@/app/styles/settings.module.scss";
+
+// three.js is by far the heaviest dependency; load it after the page is visible.
+const DartPreview = dynamic(() => import("./DartPreview"), { ssr: false });
 
 // Preset dart colors
 const DART_COLOR_PRESETS = [
@@ -40,6 +41,19 @@ export default function DartColorPicker({
     setCustomColor(selectedColor);
   }, [selectedColor]);
 
+  // Mount the 3D preview once its box is on screen, pause it when scrolled away.
+  const previewRef = useRef<HTMLDivElement>(null);
+  const [previewVisible, setPreviewVisible] = useState(false);
+  const [previewMounted, setPreviewMounted] = useState(false);
+  useEffect(() => {
+    const observer = new IntersectionObserver(([entry]) => {
+      setPreviewVisible(entry.isIntersecting);
+      if (entry.isIntersecting) setPreviewMounted(true);
+    });
+    observer.observe(previewRef.current!);
+    return () => observer.disconnect();
+  }, []);
+
   const handlePresetClick = (color: string) => {
     setCustomColor(color);
     onColorChange(color);
@@ -54,26 +68,8 @@ export default function DartColorPicker({
   return (
     <div className={styles.colorPickerContainer}>
       {/* 3D Dart Preview */}
-      <div className={styles.dartPreview}>
-        <Canvas aria-hidden="true" camera={{ position: [0, 0, 1.8], fov: 45 }}>
-          <ambientLight intensity={0.6} />
-          <directionalLight position={[5, 5, 5]} intensity={1} />
-          <pointLight position={[-5, -5, -5]} intensity={0.5} />
-          <Suspense fallback={null}>
-            <DartModel
-              position={[0, 0, 0]}
-              rotation={[0.3, 0.5, 0]}
-              color={selectedColor}
-            />
-          </Suspense>
-          <OrbitControls
-            enableZoom={false}
-            enablePan={false}
-            enableRotate={false}
-            autoRotate
-            autoRotateSpeed={2}
-          />
-        </Canvas>
+      <div ref={previewRef} className={styles.dartPreview}>
+        {previewMounted && <DartPreview color={selectedColor} active={previewVisible} />}
       </div>
 
       {/* Color Selection */}

@@ -1,5 +1,5 @@
 "use client";
-import { useContext, useEffect, useState } from "react";
+import { useContext, useEffect } from "react";
 import { UserContext } from "./userProvider/userProvider";
 import { useRouter } from "next/navigation";
 import { LoadingSpinner } from "./loadingSpinner/loadingSpinner";
@@ -7,17 +7,15 @@ import { LoadingSpinner } from "./loadingSpinner/loadingSpinner";
 export const withAuth = (WrappedComponent: React.FC<any>) => {
   return function WithAuth(props: any) {
     const router = useRouter();
-    const userContext = useContext(UserContext);
-    const [loading, setLoading] = useState(true);
+    // UserProvider only renders its children once the session check is done, so
+    // a missing user means "not signed in", never "still loading".
+    const user = useContext(UserContext)?.user;
 
     useEffect(() => {
-      if (!userContext?.user) {
-        router.replace("/login"); // redirect to login if no user
-      }
-      setLoading(false); // session check complete
-    }, [userContext?.user, router]);
+      if (!user) router.replace("/login");
+    }, [user, router]);
 
-    if (loading || !userContext?.user) {
+    if (!user) {
       return (
         <div className="flex flex-col items-center justify-center h-screen">
           <LoadingSpinner />

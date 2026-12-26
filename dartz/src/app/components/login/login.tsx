@@ -6,7 +6,7 @@ import PlayerService, {
   getApiErrorStatus,
 } from "@/app/services/backend/playerService";
 import { toast } from "sonner";
-import React, { useContext, useRef, useState } from "react";
+import React, { useContext, useEffect, useRef, useState } from "react";
 import { UserContext } from "@/app/components/userProvider/userProvider";
 import { useRouter } from "next/navigation";
 import { Button } from "@nextui-org/button";
@@ -54,6 +54,11 @@ export const LoginPage = () => {
 
   const router = useRouter();
   const context = useContext(UserContext);
+
+  // The dashboard is where a successful login goes; have it ready by then.
+  useEffect(() => {
+    router.prefetch("/");
+  }, [router]);
 
   const selectMode = (next: Mode, focus = false) => {
     setMode(next);

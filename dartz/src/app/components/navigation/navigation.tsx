@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import Link from "next/link";
 import { usePathname } from "next/navigation";
 import styles from "../../styles/navigation.module.scss";
 import Image from "next/image";
@@ -15,7 +16,7 @@ interface NavigationProps {
 
 export default function Navigation({ collapsed, setCollapsed }: NavigationProps) {
   const pathname = usePathname();
-  const { navigate, leaveModal } = useGuardedNavigation();
+  const { linkProps, leaveModal } = useGuardedNavigation();
 
   return (
     <nav
@@ -37,11 +38,10 @@ export default function Navigation({ collapsed, setCollapsed }: NavigationProps)
         </button>
       </div>
 
-      <button
-        type="button"
+      <Link
+        {...linkProps("/")}
         aria-label="Dartz home"
-        className={collapsed ? "mt-3 mb-8" : ""}
-        onClick={() => navigate("/")}
+        className={`inline-block ${collapsed ? "mt-3 mb-8" : ""}`}
       >
         {collapsed ? (
           <Image
@@ -54,23 +54,22 @@ export default function Navigation({ collapsed, setCollapsed }: NavigationProps)
         ) : (
           <Image src="/images/DartsLogo.png" width={130} height={100} alt="" className="dz-logo" />
         )}
-      </button>
+      </Link>
 
       {NAV_ITEMS.map(({ key, label, path, Icon, isActive }) => {
         const active = isActive(pathname);
         return (
-          <button
+          <Link
             key={key}
-            type="button"
+            {...linkProps(path)}
             className={`${styles.navigationButton} ${active ? styles.selected : ""}`}
-            onClick={() => navigate(path)}
             aria-current={active ? "page" : undefined}
             aria-label={collapsed ? label : undefined}
             title={collapsed ? label : undefined}
           >
             <Icon className="size-5" color="#6F7172" aria-hidden="true" />
             {!collapsed && label}
-          </button>
+          </Link>
         );
       })}
 
