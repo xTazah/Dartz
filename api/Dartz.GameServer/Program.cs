@@ -90,6 +90,7 @@ builder.Services.AddSingleton<LobbyManager>();
 builder.Services.AddSingleton<PresenceTracker>();
 builder.Services.AddSingleton<InviteManager>();
 builder.Services.AddSingleton<EmoteRateLimiter>();
+builder.Services.AddSingleton<ChatRateLimiter>();
 builder.Services.AddHostedService<LobbyCleanupService>();
 builder.Services.Configure<BotOptions>(builder.Configuration.GetSection(BotOptions.Section));
 builder.Services.AddSingleton<BotTurnService>();

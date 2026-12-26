@@ -166,6 +166,7 @@ public class LobbyManager
             lobby.GameStatus = GameStatus.Waiting;
             lobby.SkipVotes.Clear();
             lobby.CurrentTurnDarts = null;
+            lobby.Chat.Clear();
         }
     }
 
