@@ -38,6 +38,7 @@ export function mapServerLobbyToLobby(serverLobby: any): Lobby {
         score2: t.score2, multiplier2: t.multiplier2,
         score3: t.score3, multiplier3: t.multiplier3,
         scoreBefore: typeof t.scoreBefore === "number" ? t.scoreBefore : undefined,
+        scoreAfter: typeof t.scoreAfter === "number" ? t.scoreAfter : undefined,
         isBust: t.isBust === true,
         legNumber: typeof t.legNumber === "number" && t.legNumber > 0 ? t.legNumber : undefined,
       })),
@@ -71,6 +72,9 @@ export function mapServerLobbyToLobby(serverLobby: any): Lobby {
     legs: serverLobby.targetLegs,
     sets: serverLobby.targetSets,
     outMode: toOutMode(serverLobby.outMode),
+    checkoutDifficulty: serverLobby.checkoutDifficulty ?? "easy",
+    checkoutResetAfterThreeDarts: serverLobby.checkoutResetAfterThreeDarts === true,
+    checkoutSameSetupForAll: serverLobby.checkoutSameSetupForAll !== false,
     legStarterIndex: typeof serverLobby.legStarterIndex === "number" ? serverLobby.legStarterIndex : 0,
     lastTurnUserId: toUserId(serverLobby.lastTurnUserId),
     winnerUserId: toUserId(serverLobby.winnerUserId),
@@ -165,6 +169,18 @@ class LobbyHandler {
 
   static async changeOutMode(lobbyId: string, outMode: OutMode): Promise<boolean> {
     return (await withHubToast(() => gameServerLobby.changeOutMode(lobbyId, outMode).then(() => true))) ?? false;
+  }
+
+  static async changeCheckoutDifficulty(lobbyId: string, difficulty: "easy" | "medium" | "hard"): Promise<boolean> {
+    return (await withHubToast(() => gameServerLobby.changeCheckoutDifficulty(lobbyId, difficulty).then(() => true))) ?? false;
+  }
+
+  static async changeCheckoutResetAfterThreeDarts(lobbyId: string, reset: boolean): Promise<boolean> {
+    return (await withHubToast(() => gameServerLobby.changeCheckoutResetAfterThreeDarts(lobbyId, reset).then(() => true))) ?? false;
+  }
+
+  static async changeCheckoutSameSetupForAll(lobbyId: string, sameSetup: boolean): Promise<boolean> {
+    return (await withHubToast(() => gameServerLobby.changeCheckoutSameSetupForAll(lobbyId, sameSetup).then(() => true))) ?? false;
   }
 
   /** Adds a local player; `password` null works only for no-auth friends. */

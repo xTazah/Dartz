@@ -12,7 +12,7 @@ import { Multiplier } from "@/app/utils/types";
 import { DartCoordinates } from "@/app/utils/dartCoordinates";
 import AnimatedDart from "./AnimatedDart";
 
-const BOARD_TEXTURE_URL = "/models/Dartboard/dartboard.jpg";
+const BOARD_TEXTURE_URL = "/models/Dartboard/dartboard.jpg?v=564a900b8c6b";
 
 // Fetched as soon as this chunk loads (the dart model preloads itself in DartModel).
 if (typeof window !== "undefined") useTexture.preload(BOARD_TEXTURE_URL);

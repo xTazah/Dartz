@@ -63,6 +63,21 @@ export async function changeOutMode(
   await conn.invoke("ChangeOutMode", lobbyId, outMode);
 }
 
+export async function changeCheckoutDifficulty(lobbyId: string, difficulty: string): Promise<void> {
+  const conn = await ensureConnected();
+  await conn.invoke("ChangeCheckoutDifficulty", lobbyId, difficulty);
+}
+
+export async function changeCheckoutResetAfterThreeDarts(lobbyId: string, reset: boolean): Promise<void> {
+  const conn = await ensureConnected();
+  await conn.invoke("ChangeCheckoutResetAfterThreeDarts", lobbyId, reset);
+}
+
+export async function changeCheckoutSameSetupForAll(lobbyId: string, sameSetup: boolean): Promise<void> {
+  const conn = await ensureConnected();
+  await conn.invoke("ChangeCheckoutSameSetupForAll", lobbyId, sameSetup);
+}
+
 /** Adds a local player (password null = no-auth friend). Returns the updated server lobby. */
 export async function addLocalPlayer(
   lobbyId: string,

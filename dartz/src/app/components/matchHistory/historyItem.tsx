@@ -19,6 +19,7 @@ const GAME_MODE_LABELS: Record<string, string> = {
   "501": "501",
   "around-the-clock": "ATC",
   "double-training": "Doubles",
+  "checkout-training": "Checkout",
 };
 
 export default function HistoryItem({ match, playerId }: HistoryItemProps) {

@@ -24,6 +24,7 @@ export type Throw = {
   multiplier3: Multiplier;
   /** Score (or sequence target) before this turn; set by the game server. */
   scoreBefore?: number;
+  scoreAfter?: number;
   /** X01 bust (recorded by the server as an all-zero throw). */
   isBust?: boolean;
   /** 1-based, match-wide leg number this turn belongs to. */
@@ -73,8 +74,11 @@ export type Lobby = {
   legs: number;
   /** Target sets; 0 = no sets. */
   sets: number;
-  /** X01 finishing rule; ignored by sequence modes. */
+  /** X01 finishing rule; Checkout Training always uses double-out. */
   outMode: OutMode;
+  checkoutDifficulty: CheckoutDifficulty;
+  checkoutResetAfterThreeDarts: boolean;
+  checkoutSameSetupForAll: boolean;
   /** Index of the player who threw first in the current leg. */
   legStarterIndex: number;
   /** User id of the player whose turn was submitted last (null = nothing to undo). */
@@ -100,14 +104,15 @@ export interface CurrentTurnDarts {
   }>;
 }
 
-export type GameModeKey = "301" | "501" | "701" | "around-the-clock" | "double-training";
+export type GameModeKey = "301" | "501" | "701" | "around-the-clock" | "double-training" | "checkout-training";
+export type CheckoutDifficulty = "easy" | "medium" | "hard";
 
 export interface GameMode {
   key: GameModeKey;
   name: string;
   Icon: ComponentType<SVGProps<SVGSVGElement>>;
-  /** "x01" counts points down to zero; "sequence" works through targets. */
-  kind: "x01" | "sequence";
+  /** "x01" counts down; "sequence" works through targets; checkout-training starts on a random finish. */
+  kind: "x01" | "sequence" | "checkout-training";
   /** Starting score for X01 modes. */
   startScore?: number;
 }

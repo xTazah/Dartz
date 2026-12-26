@@ -20,6 +20,7 @@ const GAME_MODE_LABELS: Record<string, string> = {
   "501": "501",
   "around-the-clock": "Around the Clock",
   "double-training": "Double Training",
+  "checkout-training": "Checkout Training",
 };
 
 // Sequence modes track target progression instead of a points countdown

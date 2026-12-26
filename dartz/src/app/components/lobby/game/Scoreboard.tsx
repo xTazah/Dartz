@@ -98,6 +98,7 @@ function PlayerCard({
 }: PlayerCardProps) {
   const key = lobby.gameMode.key;
   const sequence = isSequenceMode(key) ? key : null;
+  const outMode = key === "checkout-training" ? "double" : lobby.outMode;
   const stats = getPlayerLiveStats(lobby, player, legNumber);
   const isMe = player.user?.id === meId;
   const controller = controllerName(lobby, player);
@@ -115,7 +116,7 @@ function PlayerCard({
   }
 
   const checkout =
-    !sequence && showCheckoutHints && !preview ? getCheckoutPath(player.score, 3, lobby.outMode) : "";
+    !sequence && showCheckoutHints && !preview ? getCheckoutPath(player.score, 3, outMode) : "";
 
   return (
     <article
