@@ -43,7 +43,7 @@ export default function OpponentStats() {
               width: 32,
               height: 32,
               borderRadius: 8,
-              background: "var(--component-background-hover)",
+              background: "var(--component-background)",
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
@@ -55,10 +55,7 @@ export default function OpponentStats() {
           >
             {opp.opponentInitial}
           </div>
-          <span
-            className={styles.statLabel}
-            style={{ textTransform: "none", letterSpacing: 0 }}
-          >
+          <span className={styles.opponentName} title={opp.opponentUsername}>
             {opp.opponentUsername}
           </span>
           <span className={styles.statValueSmall}>

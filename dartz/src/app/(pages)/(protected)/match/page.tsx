@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import Link from "next/link";
 import { useSearchParams, useRouter } from "next/navigation";
 import { matchDetailQuery } from "@/app/services/backend/queries";
 import { useQuery } from "@/app/services/backend/useQuery";
@@ -9,10 +10,12 @@ import {
   MatchDetailTurn,
   MatchDetailDart,
 } from "@/app/utils/types";
+import { countOf } from "@/app/utils/plural";
 import styles from "@/app/styles/matchDetail.module.scss";
 import {
   ArrowLeftIcon,
   ChevronDownIcon,
+  ExclamationTriangleIcon,
   TrophyIcon,
 } from "@heroicons/react/24/solid";
 
@@ -97,7 +100,11 @@ export default function MatchDetailPage() {
           </div>
         </div>
         <div className={styles.errorState}>
+          <ExclamationTriangleIcon className="w-12 h-12 opacity-30" aria-hidden="true" />
           <p>This match could not be loaded.</p>
+          <Link href="/statistics" className={styles.errorLink}>
+            Go to your matches
+          </Link>
         </div>
       </div>
     );
@@ -131,7 +138,9 @@ export default function MatchDetailPage() {
           {" · "}
           {match.sets > 1
             ? `First to ${match.sets} sets`
-            : `First to ${match.legs} legs`}
+            : match.legs > 1
+            ? `First to ${match.legs} legs`
+            : "Single leg"}
         </p>
       </div>
 
@@ -154,11 +163,11 @@ export default function MatchDetailPage() {
                 {player.initial}
               </div>
               <div className={styles.playerInfo}>
-                <div className={styles.playerName}>{player.username}</div>
+                <div className={styles.playerName} title={player.username}>{player.username}</div>
                 <div className={styles.playerScore}>
                   {match.sets > 1
-                    ? `${player.finalSets} sets, ${player.finalLegs} legs`
-                    : `${player.finalLegs} legs`}
+                    ? `${countOf(player.finalSets, "set")}, ${countOf(player.finalLegs, "leg")}`
+                    : countOf(player.finalLegs, "leg")}
                 </div>
               </div>
               {isWinner && (
@@ -210,7 +219,6 @@ export default function MatchDetailPage() {
                     <div style={{ textAlign: "center" }}>
                       {isSequenceMode ? "Target" : "Score"}
                     </div>
-                    <div></div>
                     <div>Darts</div>
                   </div>
 
@@ -227,7 +235,7 @@ export default function MatchDetailPage() {
                           (p) => p.playerId === turn.playerId
                         )?.initial ?? "?"}
                       </div>
-                      <div className={styles.turnPlayer}>{turn.username}</div>
+                      <div className={styles.turnPlayer} title={turn.username}>{turn.username}</div>
                       <div className={styles.turnPoints}>
                         {turn.totalPoints}
                         {turn.isBust && (
@@ -239,7 +247,6 @@ export default function MatchDetailPage() {
                           ? `${formatSequenceScore(match.gameModeKey, turn.scoreBefore)} → ${formatSequenceScore(match.gameModeKey, turn.scoreAfter)}`
                           : `${turn.scoreBefore} → ${turn.scoreAfter}`}
                       </div>
-                      <div></div>
                       <div className={styles.turnDarts}>
                         {turn.darts.map((dart, di) => {
                           const { label, style } = formatDart(dart);

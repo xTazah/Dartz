@@ -59,8 +59,20 @@
 
 .grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
+}
+
+/* Cards of different height below each other, next to one tall card */
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+
+  > :last-child {
+    flex: 1;
+  }
 }
 
 /* Short card entrance; no stagger, so cached pages appear at once */
@@ -309,7 +321,6 @@
   align-items: center;
   gap: 10px;
   padding: 4px 0;
-  border-radius: 8px;
   transition: background 0.2s ease;
 }
 
@@ -376,6 +387,7 @@
   align-items: center;
   gap: 2px;
   text-align: center;
+  min-width: 0;
   transition: background 0.2s ease, transform 0.2s ease;
 }
 
@@ -403,11 +415,19 @@
 .heatmapContainer {
   width: 100%;
   overflow-x: auto;
+  overflow-y: hidden;
   padding: 4px 0;
 }
 
+/* A year needs this much width to stay readable; narrower screens scroll it. */
+.heatmapYear {
+  min-width: 640px;
+}
+
 .heatmapContainer :global(.react-calendar-heatmap) {
+  display: block;
   width: 100%;
+  margin-bottom: -4%; // the library leaves room for a second row of labels below
 }
 
 .heatmapContainer :global(.react-calendar-heatmap text) {
@@ -448,10 +468,13 @@
 
 /* react-tooltip renders inline, so it can follow the theme tokens. */
 .heatmapContainer :global(.react-tooltip) {
-  background: var(--component-background-hover);
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: var(--component-background);
   color: rgb(var(--foreground-rgb));
   border: 1px solid var(--component-outline);
-  font-size: 0.75rem;
+  font-size: 0.78rem;
+  font-weight: 600;
   z-index: 10;
 }
 
@@ -511,6 +534,8 @@
 .circle {
   aspect-ratio: 1;
   width: 75%;
+  min-width: 130px;
+  max-width: 240px;
   border-radius: 1000px;
   border: 3px solid var(--primary);
   box-shadow: 0px 0px 10px var(--primary);
@@ -533,7 +558,18 @@
   flex-direction: column;
   align-items: center;
   gap: 4px;
+  min-width: 0;
   transition: background 0.2s ease, transform 0.2s ease;
+}
+
+.opponentName {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: rgb(var(--foreground-rgb));
 }
 
 .statCard:hover {
@@ -573,7 +609,7 @@
 
 @media (max-width: 700px) {
   .grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .fullWidthCard {
@@ -581,7 +617,7 @@
   }
 
   .page {
-    padding: 16px;
+    padding: 0;
     gap: 14px;
   }
 
@@ -609,13 +645,5 @@
 
   .statsGrid {
     grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
-  }
-
-  .heatmapContainer {
-    min-height: 160px;
-  }
-
-  .heatmapContainer :global(.react-calendar-heatmap) {
-    min-height: 140px;
   }
 }

@@ -219,27 +219,29 @@ function Details({ summary }: { summary: HeatmapSummary }) {
         Many
       </div>
 
-      {/* The board as text */}
-      <table className="sr-only">
-        <caption>Darts per segment, most hit first</caption>
-        <thead>
-          <tr><th>Segment</th><th>Darts</th><th>Share</th></tr>
-        </thead>
-        <tbody>
-          {summary.ranked.map((s) => (
-            <tr key={s.key}>
-              <th scope="row">{s.label}</th>
-              <td>{s.count}</td>
-              <td>{formatShare(s.count, summary.total)}</td>
+      {/* The board as text. In a wrapper, because a table ignores the height of sr-only. */}
+      <div className="sr-only">
+        <table>
+          <caption>Darts per segment, most hit first</caption>
+          <thead>
+            <tr><th>Segment</th><th>Darts</th><th>Share</th></tr>
+          </thead>
+          <tbody>
+            {summary.ranked.map((s) => (
+              <tr key={s.key}>
+                <th scope="row">{s.label}</th>
+                <td>{s.count}</td>
+                <td>{formatShare(s.count, summary.total)}</td>
+              </tr>
+            ))}
+            <tr>
+              <th scope="row">Missed</th>
+              <td>{summary.misses}</td>
+              <td>{formatShare(summary.misses, summary.total)}</td>
             </tr>
-          ))}
-          <tr>
-            <th scope="row">Missed</th>
-            <td>{summary.misses}</td>
-            <td>{formatShare(summary.misses, summary.total)}</td>
-          </tr>
-        </tbody>
-      </table>
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

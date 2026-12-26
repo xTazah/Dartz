@@ -156,14 +156,49 @@ export default function StatisticsPage() {
           </div>
         </div>
 
-        {/* Score Highlights */}
-        <div className={styles.card}>
-          <div className={styles.cardLabel}>
-            <FireIcon className="w-4 h-4" /> Score Highlights
+        <div className={styles.stack}>
+          {/* Score Highlights */}
+          <div className={styles.card}>
+            <div className={styles.cardLabel}>
+              <FireIcon className="w-4 h-4" /> Score Highlights
+            </div>
+            <ScoreBar label="180s" value={stats.count180s} maxValue={maxHighlight} glow />
+            <ScoreBar label="140+" value={stats.count140Plus} maxValue={maxHighlight} />
+            <ScoreBar label="100+" value={stats.count100Plus} maxValue={maxHighlight} />
           </div>
-          <ScoreBar label="180s" value={stats.count180s} maxValue={maxHighlight} glow />
-          <ScoreBar label="140+" value={stats.count140Plus} maxValue={maxHighlight} />
-          <ScoreBar label="100+" value={stats.count100Plus} maxValue={maxHighlight} />
+
+          {/* Streaks & Extra */}
+          <div className={styles.card}>
+            <div className={styles.cardLabel}>
+              <FlameIcon className="w-4 h-4" /> Streaks & More
+            </div>
+            <div className={styles.miniGrid}>
+              <div className={styles.miniStat}>
+                <span className={styles.miniLabel}>Current Streak</span>
+                <span className={styles.miniValue}>{stats.currentWinStreak}W</span>
+              </div>
+              <div className={styles.miniStat}>
+                <span className={styles.miniLabel}>Longest Streak</span>
+                <span className={styles.miniValue}>{stats.longestWinStreak}W</span>
+              </div>
+              <div className={styles.miniStat}>
+                <span className={styles.miniLabel}>Total Busts</span>
+                <span className={styles.miniValue}>{stats.totalBusts}</span>
+              </div>
+              <div className={styles.miniStat}>
+                <span className={styles.miniLabel}>Highest Turn</span>
+                <span className={styles.miniValue}>{stats.highestTurnScore}</span>
+              </div>
+              <div className={styles.miniStat}>
+                <span className={styles.miniLabel}>Darts / Leg</span>
+                <span className={styles.miniValue}>{stats.dartsPerLeg.toFixed(0)}</span>
+              </div>
+              <div className={styles.miniStat}>
+                <span className={styles.miniLabel}>Total Darts</span>
+                <span className={styles.miniValue}>{stats.totalDarts}</span>
+              </div>
+            </div>
+          </div>
         </div>
 
         {/* Checkout & Records */}
@@ -204,41 +239,8 @@ export default function StatisticsPage() {
           </div>
         </div>
 
-        {/* Streaks & Extra */}
-        <div className={styles.card}>
-          <div className={styles.cardLabel}>
-            <FlameIcon className="w-4 h-4" /> Streaks & More
-          </div>
-          <div className={styles.miniGrid}>
-            <div className={styles.miniStat}>
-              <span className={styles.miniLabel}>Current Streak</span>
-              <span className={styles.miniValue}>{stats.currentWinStreak}W</span>
-            </div>
-            <div className={styles.miniStat}>
-              <span className={styles.miniLabel}>Longest Streak</span>
-              <span className={styles.miniValue}>{stats.longestWinStreak}W</span>
-            </div>
-            <div className={styles.miniStat}>
-              <span className={styles.miniLabel}>Total Busts</span>
-              <span className={styles.miniValue}>{stats.totalBusts}</span>
-            </div>
-            <div className={styles.miniStat}>
-              <span className={styles.miniLabel}>Highest Turn</span>
-              <span className={styles.miniValue}>{stats.highestTurnScore}</span>
-            </div>
-            <div className={styles.miniStat}>
-              <span className={styles.miniLabel}>Darts / Leg</span>
-              <span className={styles.miniValue}>{stats.dartsPerLeg.toFixed(0)}</span>
-            </div>
-            <div className={styles.miniStat}>
-              <span className={styles.miniLabel}>Total Darts</span>
-              <span className={styles.miniValue}>{stats.totalDarts}</span>
-            </div>
-          </div>
-        </div>
-
         {/* Players Faced */}
-        <div className={styles.card}>
+        <div className={styles.fullWidthCard}>
           <div className={styles.cardLabel}>
             <UsersIcon className="w-4 h-4" /> Players Faced
           </div>

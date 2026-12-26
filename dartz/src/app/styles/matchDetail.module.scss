@@ -42,9 +42,9 @@
 }
 
 .matchTitle {
-  font-size: 1.4rem;
+  font-size: 1.25rem;
   font-weight: 700;
-  color: var(--font-color);
+  color: rgb(var(--foreground-rgb));
   margin: 0;
 }
 
@@ -53,8 +53,9 @@
   color: var(--font-color-muted);
   margin: 0;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 4px 8px;
 }
 
 .modeBadge {
@@ -64,18 +65,19 @@
   background: rgba(var(--primary-rgb), 0.1);
   padding: 2px 8px;
   border-radius: 6px;
+  white-space: nowrap;
 }
 
 /* Player Summary */
 .playerSummary {
   display: grid;
   gap: 10px;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
 }
 
 .playerCard {
   background: var(--component-background);
-  border-radius: 12px;
+  border-radius: 14px;
   padding: 14px 16px;
   border: 1px solid var(--component-outline);
   display: flex;
@@ -115,13 +117,17 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
+  flex: 1;
   min-width: 0;
 }
 
 .playerName {
   font-size: 0.9rem;
   font-weight: 600;
-  color: var(--font-color);
+  color: rgb(var(--foreground-rgb));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .playerScore {
@@ -144,7 +150,7 @@
 
 .legCard {
   background: var(--component-background);
-  border-radius: 12px;
+  border-radius: 14px;
   border: 1px solid var(--component-outline);
   overflow: hidden;
 }
@@ -166,19 +172,23 @@
 .legTitle {
   font-size: 0.9rem;
   font-weight: 600;
-  color: var(--font-color);
+  color: rgb(var(--foreground-rgb));
   display: flex;
-  align-items: center;
-  gap: 8px;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
+  min-width: 0;
 }
 
 .legWinner {
   font-size: 0.75rem;
   color: var(--primary);
   font-weight: 500;
+  overflow-wrap: anywhere;
 }
 
 .chevron {
+  flex-shrink: 0;
   width: 16px;
   height: 16px;
   color: var(--font-color-muted);
@@ -196,7 +206,8 @@
 
 .turnRow {
   display: grid;
-  grid-template-columns: 32px 1fr 50px 70px 50px 1fr;
+  // Fixed widths, because every row is a grid of its own and has to line up.
+  grid-template-columns: 32px minmax(0, 1fr) 72px 84px minmax(116px, 0.8fr);
   gap: 8px;
   align-items: center;
   padding: 6px 0;
@@ -237,17 +248,23 @@
 }
 
 .turnPlayer {
+  min-width: 0;
   font-weight: 500;
   color: var(--font-color);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .turnPoints {
+  white-space: nowrap;
   font-weight: 700;
   color: var(--font-color);
   text-align: center;
 }
 
 .turnScore {
+  white-space: nowrap;
   color: var(--font-color-muted);
   text-align: center;
   font-size: 0.75rem;
@@ -304,7 +321,7 @@
   );
   background-size: 200% 100%;
   animation: shimmer 1.5s ease-in-out infinite;
-  border-radius: 12px;
+  border-radius: 14px;
 }
 
 @keyframes shimmer {
@@ -324,15 +341,43 @@
   text-align: center;
 }
 
+.errorLink {
+  padding: 10px 20px;
+  border-radius: 10px;
+  background: var(--primary);
+  color: var(--on-primary);
+  font-size: 0.85rem;
+  font-weight: 600;
+
+  &:hover {
+    background: var(--primary-hover);
+  }
+}
+
 /* Responsive */
-@media (max-width: 480px) {
+@media (max-width: 700px) {
   .matchDetailContainer {
-    padding: 16px;
+    padding: 0;
+  }
+}
+
+@media (max-width: 480px) {
+  .turnsTable {
+    padding-inline: 12px;
   }
 
+  // The darts move to a second line below the name.
   .turnRow {
-    grid-template-columns: 28px 1fr 40px 60px 40px 1fr;
-    gap: 4px;
+    grid-template-columns: 28px minmax(0, 1fr) 68px 78px;
+    gap: 4px 6px;
     font-size: 0.75rem;
+  }
+
+  .turnDarts {
+    grid-column: 2 / -1;
+  }
+
+  .turnRowHeader > :last-child {
+    display: none;
   }
 }
