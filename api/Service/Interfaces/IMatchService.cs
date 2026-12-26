@@ -12,5 +12,6 @@ namespace Dartz.Service.Interfaces
         Task<List<OpponentStatsDto>> GetOpponentStats(int playerId);
         Task<List<ActivityDayDto>> GetActivityData(int playerId);
         Task<List<MatchTrendPointDto>> GetMatchTrends(int playerId);
+        Task<List<SegmentCountDto>> GetSegmentCounts(int playerId, int? days, string? mode);
     }
 }

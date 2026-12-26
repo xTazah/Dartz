@@ -19,5 +19,9 @@ namespace Dartz.Business.Interfaces
         /// <summary>Every opponent of every match of the player, newest match first.</summary>
         Task<List<OpponentMatchRow>> GetOpponentMatches(int playerId);
         Task<List<DateTime>> GetMatchDates(int playerId);
+        /// <summary>The player's thrown darts counted per segment.</summary>
+        /// <param name="since">Only matches finished at or after this; null = all.</param>
+        /// <param name="mode">"x01" for every numeric game mode key, else an exact key; null = all.</param>
+        Task<List<SegmentCountDto>> GetSegmentCounts(int playerId, DateTime? since, string? mode);
     }
 }
