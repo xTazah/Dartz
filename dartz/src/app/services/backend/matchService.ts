@@ -7,6 +7,7 @@ import {
   PlayerStatsResponse,
   OpponentStatsEntry,
   ActivityDay,
+  SegmentCount,
   MatchTrendPoint,
   ApiResponse,
 } from "../../utils/types";
@@ -52,6 +53,17 @@ class MatchService extends ApiService {
     playerId: number
   ): Promise<ApiResponse<ActivityDay[]>> {
     return this.get(`analytics/activity/${playerId}`);
+  }
+
+  async getSegmentCounts(
+    playerId: number,
+    filters: { days?: string; mode?: string } = {}
+  ): Promise<ApiResponse<SegmentCount[]>> {
+    const query = new URLSearchParams();
+    if (filters.days) query.set("days", filters.days);
+    if (filters.mode) query.set("mode", filters.mode);
+    const search = query.toString();
+    return this.get(`analytics/segments/${playerId}${search ? `?${search}` : ""}`);
   }
 
   async getMatchTrends(

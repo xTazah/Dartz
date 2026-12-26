@@ -4,6 +4,7 @@ import {
   MatchHistoryEntry,
   OpponentStatsEntry,
   PlayerStatsResponse,
+  SegmentCount,
   User,
 } from "../../utils/types";
 import MatchService from "./matchService";
@@ -53,6 +54,26 @@ export const activityQuery = (playerId: number): Query<ActivityDay[]> => ({
   fetch: async () => (await matchService.getActivityData(playerId)).data ?? [],
 });
 
+export type SegmentPeriod = "all" | "90" | "30";
+export type SegmentMode = "all" | "x01" | "around-the-clock" | "double-training";
+
+/** Darts per board segment, for the heatmap. */
+export const segmentsQuery = (
+  playerId: number,
+  period: SegmentPeriod = "all",
+  mode: SegmentMode = "all"
+): Query<SegmentCount[]> => ({
+  key: `stats/${playerId}/segments/${period}/${mode}`,
+  staleTime: STALE_MS,
+  fetch: async () =>
+    (
+      await matchService.getSegmentCounts(playerId, {
+        days: period === "all" ? undefined : period,
+        mode: mode === "all" ? undefined : mode,
+      })
+    ).data ?? [],
+});
+
 export const matchDetailQuery = (matchId: number): Query<MatchDetail> => ({
   key: `match/${matchId}`,
   staleTime: MATCH_DETAIL_STALE_MS,
@@ -74,7 +95,7 @@ export function prefetchPageData(path: string, userId: number | undefined): void
   const friendId = /^\/profile\/(\d+)$/.exec(pathname)?.[1];
   if (friendId) {
     const id = Number(friendId);
-    [playerQuery(id), playerStatsQuery(id), activityQuery(id)].forEach((q) => queryCache.prefetch(q));
+    [playerQuery(id), playerStatsQuery(id), activityQuery(id), segmentsQuery(id)].forEach((q) => queryCache.prefetch(q));
     return;
   }
 
@@ -86,6 +107,7 @@ export function prefetchPageData(path: string, userId: number | undefined): void
       playerStatsQuery(userId),
       opponentStatsQuery(userId),
       activityQuery(userId),
+      segmentsQuery(userId),
       matchHistoryQuery(userId),
     ],
   };

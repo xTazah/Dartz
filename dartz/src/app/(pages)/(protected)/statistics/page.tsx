@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import OpponentStats from "@/app/components/statistics/opponentStats";
 import ActivityGraph from "@/app/components/statistics/activityGraph";
+import BoardHeatmap from "@/app/components/statistics/boardHeatmap";
 
 /** SVG donut ring */
 function WinRateRing({ winRate, wins, losses }: { winRate: number; wins: number; losses: number }) {
@@ -239,6 +240,14 @@ export default function StatisticsPage() {
             <UsersIcon className="w-4 h-4" /> Players Faced
           </div>
           <OpponentStats />
+        </div>
+
+        {/* Board Heatmap — full width */}
+        <div className={styles.fullWidthCard}>
+          <div className={styles.cardLabel}>
+            <TargetIcon className="w-4 h-4" /> Board Heatmap
+          </div>
+          <BoardHeatmap />
         </div>
 
         {/* Activity Heatmap — full width */}
