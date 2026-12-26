@@ -95,6 +95,8 @@ namespace Dartz.Business
                 Bio = row.Bio,
                 MemberSince = row.MemberSince,
                 DartColor = row.Settings?.DartColor ?? PlayerSettings.FallbackDartColor,
+                DartMaterial = row.Settings?.DartMaterial,
+                FlightPicture = row.Settings?.FlightPicture,
                 AllowNoAuth = row.Settings?.AllowNoAuth ?? false,
             };
         }
@@ -115,6 +117,8 @@ namespace Dartz.Business
             if (existing != null)
             {
                 existing.DartColor = settings.DartColor;
+                existing.DartMaterial = settings.DartMaterial;
+                existing.FlightPicture = settings.FlightPicture;
                 existing.AllowNoAuth = settings.AllowNoAuth;
                 dataContext.SaveChanges();
             }
@@ -158,14 +162,15 @@ namespace Dartz.Business
             dataContext.SaveChanges();
         }
 
-        public void CreatePlayerSettings(int playerId, string? dartColor = null)
+        public void CreatePlayerSettings(int playerId, DartDesign? dart = null)
         {
             var settings = new PlayerSettings
             {
                 PlayerID = playerId,
-                DartColor = dartColor ?? "#C0C0C0",
+                DartColor = PlayerSettings.FallbackDartColor,
                 AllowNoAuth = false
             };
+            if (dart != null) settings.Apply(dart);
             dataContext.PlayerSettings.Add(settings);
             dataContext.SaveChanges();
         }

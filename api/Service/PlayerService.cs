@@ -34,14 +34,14 @@ namespace Dartz.Service
             _playerRepository.UpdatePasswordHash(playerId, _passwordService.Hash(newPassword));
         }
 
-        public int AddPlayer(Player player, string? dartColor = null)
+        public int AddPlayer(Player player, DartDesign? dart = null)
         {
             player.PasswordHash = _passwordService.Hash(player.PasswordHash);
 
             var playerId = _playerRepository.AddPlayer(player);
             
-            // Create player settings with dart color
-            _playerRepository.CreatePlayerSettings(playerId, dartColor);
+            // Create player settings with the dart design
+            _playerRepository.CreatePlayerSettings(playerId, dart);
             
             return playerId;
         }
@@ -76,9 +76,9 @@ namespace Dartz.Service
             _playerRepository.UpdatePlayerSettings(settings);
         }
 
-        public void CreatePlayerSettings(int playerId, string? dartColor = null)
+        public void CreatePlayerSettings(int playerId, DartDesign? dart = null)
         {
-            _playerRepository.CreatePlayerSettings(playerId, dartColor);
+            _playerRepository.CreatePlayerSettings(playerId, dart);
         }
     }
 }
