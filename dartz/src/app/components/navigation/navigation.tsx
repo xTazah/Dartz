@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import styles from "../../styles/navigation.module.scss";
 import Image from "next/image";
-import { ChevronLeftIcon, ChevronRightIcon } from "@heroicons/react/24/solid";
+import { ChevronLeftIcon } from "@heroicons/react/24/solid";
 import { NAV_ITEMS } from "./navConfig";
 import { useGuardedNavigation } from "./useGuardedNavigation";
 
@@ -30,30 +30,18 @@ export default function Navigation({ collapsed, setCollapsed }: NavigationProps)
           aria-label={collapsed ? "Expand navigation" : "Collapse navigation"}
           aria-expanded={!collapsed}
         >
-          {collapsed ? (
-            <ChevronRightIcon className="size-5" aria-hidden="true" />
-          ) : (
-            <ChevronLeftIcon className="size-5" aria-hidden="true" />
-          )}
+          <ChevronLeftIcon className={`size-5 ${styles.toggleIcon}`} aria-hidden="true" />
         </button>
       </div>
 
       <Link
         {...linkProps("/")}
         aria-label="Dartz home"
-        className={`inline-block ${collapsed ? "mt-3 mb-8" : ""}`}
+        className={styles.logo}
       >
-        {collapsed ? (
-          <Image
-            src="/images/DartzIconTransparent.png"
-            width={40}
-            height={100}
-            alt=""
-            className="dz-logo"
-          />
-        ) : (
-          <Image src="/images/DartsLogo.png" width={130} height={100} alt="" className="dz-logo" />
-        )}
+        {/* The same image twice, cut into symbol and text, so the text can fade out on its own. */}
+        <Image src="/images/DartsLogo.png" width={130} height={65} alt="" className={`dz-logo ${styles.logoSymbol}`} />
+        <Image src="/images/DartsLogo.png" width={130} height={65} alt="" className={`dz-logo ${styles.logoText}`} />
       </Link>
 
       {NAV_ITEMS.map(({ key, label, path, Icon, isActive }) => {
@@ -64,11 +52,10 @@ export default function Navigation({ collapsed, setCollapsed }: NavigationProps)
             {...linkProps(path)}
             className={`${styles.navigationButton} ${active ? styles.selected : ""}`}
             aria-current={active ? "page" : undefined}
-            aria-label={collapsed ? label : undefined}
             title={collapsed ? label : undefined}
           >
-            <Icon className="size-5" color="#6F7172" aria-hidden="true" />
-            {!collapsed && label}
+            <Icon className="size-5 shrink-0" color="#6F7172" aria-hidden="true" />
+            <span className={styles.label}>{label}</span>
           </Link>
         );
       })}
