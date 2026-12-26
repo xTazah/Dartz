@@ -9,19 +9,11 @@ import {
 import styles from "@/app/styles/profile.module.scss";
 import ActivityGraph from '@/app/components/statistics/activityGraph';
 import statisticsStyles from "@/app/styles/statistics.module.scss";
-import PlayerService from '@/app/services/backend/playerService';
+import { playerQuery, playerStatsQuery } from '@/app/services/backend/queries';
+import { useQuery } from '@/app/services/backend/useQuery';
 import { formatCount, formatMemberSince, formatNumber, formatPercent } from '../format';
 import { toast } from 'sonner';
-import MatchService from '@/app/services/backend/matchService';
-import { PlayerStatsResponse } from '@/app/utils/types';
-
-interface UserProfile {
-  id: string
-  username: string
-  profilePicture: string
-  bio: string
-  memberSince: Date
-}
+import { useFriendsStore } from '@/app/utils/globalStore';
 
 interface Props {
   params: {
@@ -30,49 +22,27 @@ interface Props {
 }
 
 export default function FriendProfilePage({ params }: Props) {
-  const [user, setUser] = useState<UserProfile | null>(null);
-  const [stats, setStats] = useState<PlayerStatsResponse | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const userId = parseInt(params.userId);
+  const profile = useQuery(playerQuery(userId));
+  const { data: stats, error: statsError } = useQuery(playerStatsQuery(userId));
+  // Name and picture of a friend are known already; bio and join date follow with the profile.
+  const friend = useFriendsStore((s) => s.friends?.find((f) => f.user!.id === userId)?.user);
+  const user = profile.data ?? (profile.error ? undefined : friend);
   const [pictureBroken, setPictureBroken] = useState(false);
 
   useEffect(() => {
-    const fetchFriendProfile = async () => {
-      if (!params.userId) {
-        setError("User ID not provided");
-        setLoading(false);
-        return;
-      }
+    if (profile.error) toast.error("Failed to load profile");
+  }, [profile.error]);
 
-      try {
-        const playerService = new PlayerService();
-        const profileRes = await playerService.getById<UserProfile>(parseInt(params.userId));
-        setUser(profileRes.data);
+  const hasUser = !!user;
+  const hasNoStats = stats === null;
+  useEffect(() => {
+    if (!hasUser) return;
+    if (hasNoStats) toast.error("No statistics available for this user");
+    else if (statsError) toast.error("Failed to load statistics");
+  }, [hasUser, hasNoStats, statsError]);
 
-        const matchService = new MatchService();
-        matchService
-          .getPlayerStats(parseInt(params.userId))
-          .then((res) => setStats(res.data))
-          .catch((err) => {
-            console.error("Failed to load stats:", err);
-            if(err.response?.status === 404) 
-             toast.error("No statistics available for this user");
-            else
-             toast.error("Failed to load statistics");
-          })
-          .finally(() => setLoading(false));
-      } catch (error) {
-        console.error("Failed to load user profile:", error);
-        setError("Failed to load user profile");
-        setLoading(false);
-        toast.error("Failed to load profile");
-      }
-    };
-
-    fetchFriendProfile();
-  }, [params.userId]);
-
-  if (loading) {
+  if (!user && profile.loading) {
     return (
       <div className={statisticsStyles.page}>
         <div className={styles.header}>
@@ -86,11 +56,11 @@ export default function FriendProfilePage({ params }: Props) {
     );
   }
 
-  if (error || !user) {
+  if (!user) {
     return (
       <div className="flex items-center justify-center min-h-screen">
         <div className="text-center text-[var(--font-color-muted)]">
-          <p>{error || "User profile not found."}</p>
+          <p>{profile.error ? "Failed to load user profile" : "User profile not found."}</p>
         </div>
       </div>
     )
@@ -126,8 +96,8 @@ export default function FriendProfilePage({ params }: Props) {
           {/* User Info */}
           <div className={styles.userInfoSection}>
             <h2 className={styles.username}>{user.username}</h2>
-            <p className={styles.bio}>{user.bio || "No bio yet."}</p>
-            <span className={styles.bio}>Member since: {formatMemberSince(user.memberSince)}</span>
+            <p className={styles.bio}>{profile.data ? user.bio || "No bio yet." : "…"}</p>
+            <span className={styles.bio}>Member since: {profile.data ? formatMemberSince(user.memberSince) : "…"}</span>
           </div>
         </div>
 
@@ -155,7 +125,7 @@ export default function FriendProfilePage({ params }: Props) {
         {/* Stats Summary Cards */}
         <div className={statisticsStyles.fullWidthCard }>
           <div className={statisticsStyles.cardLabel}><CalendarDaysIcon className="w-4 h-4" /> Activity Overview</div>
-          <ActivityGraph userId={parseInt(params.userId)} />
+          <ActivityGraph userId={userId} />
         </div>
 
           {/* Win Rate Card */}

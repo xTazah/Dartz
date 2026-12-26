@@ -1,4 +1,5 @@
 import ApiService from "./apiService";
+import { queryCache } from "./queryCache";
 import axios from "axios";
 import { ApiResponse } from "../../utils/types";
 
@@ -24,6 +25,15 @@ export function getApiErrorStatus(error: unknown): number | undefined {
   return axios.isAxiosError(error) ? error.response?.status : undefined;
 }
 
+/** Whose data the cache holds; undefined until the session is known. */
+let cacheOwnerId: number | undefined;
+
+/** Drops everything cached for the previous user. */
+function startCacheFor(userId: number | undefined) {
+  queryCache.clear();
+  cacheOwnerId = userId;
+}
+
 class PlayerService extends ApiService {
   constructor() {
     super("player");
@@ -41,23 +51,36 @@ class PlayerService extends ApiService {
     payload: T,
     setCookies: boolean = true
   ): Promise<ApiResponse<T>> {
-    return this.post("login", payload, setCookies);
+    const response = await this.post("login", payload, setCookies);
+    startCacheFor(response.data?.id);
+    return response;
   }
 
   async logout<T>(): Promise<ApiResponse<T>> {
-    return this.post("logout", undefined, true);
+    const response = await this.post("logout", undefined, true);
+    startCacheFor(undefined);
+    return response;
   }
 
   async signup<T>(payload: T): Promise<ApiResponse<T>> {
-    return this.post("signup", payload, false);
+    const response = await this.post("signup", payload, false);
+    startCacheFor(response.data?.id);
+    return response;
   }
 
   async getUserBySession<T>(): Promise<ApiResponse<T>> {
-    return this.post("login/sessionId", undefined, true);
+    const response = await this.post("login/sessionId", undefined, true);
+    const userId = response.data?.id;
+    // Another tab may have signed in as somebody else in the meantime.
+    if (cacheOwnerId !== undefined && cacheOwnerId !== userId) startCacheFor(userId);
+    else cacheOwnerId = userId;
+    return response;
   }
 
   async updateUserProfile<T>(ID: number, username: string, profilePicture: string, bio: string): Promise<ApiResponse<T>> {
-    return this.post("editProfile", { ID, username, profilePicture, bio }, true);
+    const response = await this.post("editProfile", { ID, username, profilePicture, bio }, true);
+    queryCache.invalidate(`player/${ID}`);
+    return response;
   }
 
   async updateDartColor<T>(playerId: number, dartColor: string): Promise<ApiResponse<T>> {

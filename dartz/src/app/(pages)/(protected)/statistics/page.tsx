@@ -1,9 +1,9 @@
 "use client";
 
-import React, { useContext, useEffect, useState } from "react";
+import React, { useContext, useEffect } from "react";
 import { UserContext } from "@/app/components/userProvider/userProvider";
-import MatchService from "@/app/services/backend/matchService";
-import { PlayerStatsResponse } from "@/app/utils/types";
+import { playerStatsQuery, prefetchPageData } from "@/app/services/backend/queries";
+import { useQuery } from "@/app/services/backend/useQuery";
 import styles from "@/app/styles/statistics.module.scss";
 import HistoryList from "@/app/components/matchHistory/historyList";
 import {
@@ -73,18 +73,11 @@ export default function StatisticsPage() {
   const context = useContext(UserContext);
   const user = context?.user;
 
-  const [stats, setStats] = useState<PlayerStatsResponse | null>(null);
-  const [loading, setLoading] = useState(true);
+  const userId = user?.id;
+  const { data: stats, loading } = useQuery(userId ? playerStatsQuery(userId) : null);
 
-  useEffect(() => {
-    if (!user?.id) return;
-    const matchService = new MatchService();
-    matchService
-      .getPlayerStats(user.id)
-      .then((res) => setStats(res.data))
-      .catch((err) => console.error("Failed to load stats:", err))
-      .finally(() => setLoading(false));
-  }, [user?.id]);
+  // The cards below only mount once the stats are in; start their requests now.
+  useEffect(() => prefetchPageData("/statistics", userId), [userId]);
 
   if (loading) {
     return (

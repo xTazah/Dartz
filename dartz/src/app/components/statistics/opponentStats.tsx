@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useContext, useEffect, useState } from "react";
-import MatchService from "@/app/services/backend/matchService";
-import { OpponentStatsEntry } from "@/app/utils/types";
+import React, { useContext } from "react";
+import { opponentStatsQuery } from "@/app/services/backend/queries";
+import { useQuery } from "@/app/services/backend/useQuery";
 import { UserContext } from "../userProvider/userProvider";
 import styles from "../../styles/statistics.module.scss";
 import { UsersIcon } from "@heroicons/react/24/solid";
@@ -11,19 +11,7 @@ export default function OpponentStats() {
   const context = useContext(UserContext);
   const user = context?.user;
 
-  const [opponents, setOpponents] = useState<OpponentStatsEntry[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    if (!user?.id) return;
-
-    const matchService = new MatchService();
-    matchService
-      .getOpponentStats(user.id)
-      .then((res) => setOpponents(res.data ?? []))
-      .catch((err) => console.error("Failed to load opponent stats:", err))
-      .finally(() => setLoading(false));
-  }, [user?.id]);
+  const { data: opponents, loading } = useQuery(user?.id ? opponentStatsQuery(user.id) : null);
 
   if (loading) {
     return (
@@ -35,7 +23,7 @@ export default function OpponentStats() {
     );
   }
 
-  if (opponents.length === 0) {
+  if (!opponents?.length) {
     return (
       <div className={styles.emptyState} style={{ padding: "24px 16px" }}>
         <UsersIcon className={styles.emptyIcon} />

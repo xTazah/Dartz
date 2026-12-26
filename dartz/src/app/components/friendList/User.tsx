@@ -11,7 +11,7 @@ const UserComponent = ({ username, ProfilePicture }: UserProps) => {
     <div className="flex flex-row items-center gap-3">
       <div className={`${styles.friendCircle}`}>
         {ProfilePicture ? (
-          <img src={ProfilePicture} alt="" className={`${styles.friendListImage}`} />
+          <img loading="lazy" decoding="async" src={ProfilePicture} alt="" className={`${styles.friendListImage}`} />
         ) : (
           <UserIcon className="size-5" aria-hidden="true" />
         )}

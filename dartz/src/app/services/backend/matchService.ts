@@ -1,4 +1,5 @@
 import ApiService from "./apiService";
+import { queryCache } from "./queryCache";
 import {
   MatchSubmissionPayload,
   MatchHistoryEntry,
@@ -18,7 +19,9 @@ class MatchService extends ApiService {
   async submitMatch(
     payload: MatchSubmissionPayload
   ): Promise<ApiResponse<{ matchId: number }>> {
-    return this.post("", payload);
+    const response = await this.post("", payload);
+    queryCache.invalidate("stats");
+    return response;
   }
 
   async getMatchHistory(
