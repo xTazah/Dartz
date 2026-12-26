@@ -107,7 +107,11 @@ $logo-split: 26.4%;
 @media (max-width: 400px)
 {
     .phoneNavList { gap:1px; }
-    .phoneNavigationButton { padding-inline:0; font-size:0.64rem; }
+    .phoneNavigationButton { padding-inline:0; font-size:0.62rem; white-space:nowrap; }
+}
+@media (max-width: 350px)
+{
+    .phoneNavigationButton { font-size:0.55rem; }
 }
 
 .phoneTopButton

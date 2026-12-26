@@ -139,10 +139,11 @@ body {
 }
 
 /* ===== Scrollbar CSS ===== */
-/* Firefox */
-* {
-  scrollbar-width: auto;
-  scrollbar-color: var(--component-background);
+/* Firefox. Elsewhere this would switch off the ::-webkit-scrollbar rules below. */
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-color: var(--component-background-hover) var(--component-background);
+  }
 }
 
 /* Chrome, Edge, and Safari */

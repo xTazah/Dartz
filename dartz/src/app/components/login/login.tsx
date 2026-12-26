@@ -92,7 +92,6 @@ export const LoginPage = () => {
       }
     } catch (err) {
       const message = authErrorMessage(err, "Invalid username or password.");
-      toast(message);
       setError(message);
     } finally {
       setIsLoginLoading(false);
@@ -133,7 +132,6 @@ export const LoginPage = () => {
       }
     } catch (err) {
       const message = authErrorMessage(err, "Failed to create account.");
-      toast(message);
       setSignupError(message);
       // Validation problems (e.g. "Username already exists") belong to step 1.
       const status = getApiErrorStatus(err);
@@ -155,7 +153,7 @@ export const LoginPage = () => {
       <div className="absolute top-3 right-3">
         <ThemeSwitcher />
       </div>
-      <div className="w-full max-w-[400px] p-6 flex flex-col items-center justify-center shadow-lg rounded bg-[var(--component-background)] text-[var(--font-color)]">
+      <div className="w-full max-w-[400px] p-6 flex flex-col items-center justify-center shadow-lg rounded-2xl bg-[var(--component-background)] text-[var(--font-color)]">
         <Image
           src="/images/dartz-logo.svg"
           width={200}
