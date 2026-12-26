@@ -44,24 +44,74 @@ namespace Dartz.Business
             return dataContext.Players.FirstOrDefault(x => x.ID == id);
         }
 
-        public Player GetPlayerWithFriends(int id)
+        public Task<PublicPlayer?> GetPublicPlayer(int id)
         {
-            return dataContext.Players.Include(x=>x.Friends).FirstOrDefault(x => x.ID == id);
+            return PublicPlayers(dataContext.Players.Where(x => x.ID == id)).FirstOrDefaultAsync();
         }
 
-        public IEnumerable<Player> GetAllPlayers()
+        public Task<PublicPlayer?> GetPublicPlayer(string username)
         {
-            return dataContext.Players.ToList();
+            return PublicPlayers(dataContext.Players.Where(x => x.Username == username)).FirstOrDefaultAsync();
+        }
+
+        public Task<List<PublicPlayer>> GetPublicPlayers()
+        {
+            return PublicPlayers(dataContext.Players).ToListAsync();
+        }
+
+        private static IQueryable<PublicPlayer> PublicPlayers(IQueryable<Player> players) =>
+            players.Select(x => new PublicPlayer
+            {
+                Id = x.ID,
+                Username = x.Username,
+                Initial = Player.InitialOf(x.Username),
+                ProfilePicture = x.ProfilePicture,
+                Bio = x.Bio,
+                MemberSince = x.MemberSince,
+            });
+
+        public async Task<FrontendUser?> GetSessionUser(int id)
+        {
+            var row = await dataContext.Players
+                .AsNoTracking()
+                .Where(x => x.ID == id)
+                .Select(x => new
+                {
+                    x.Username,
+                    x.ProfilePicture,
+                    x.Bio,
+                    x.MemberSince,
+                    Settings = dataContext.PlayerSettings.Where(s => s.PlayerID == x.ID).OrderBy(s => s.ID).FirstOrDefault(),
+                })
+                .FirstOrDefaultAsync();
+            if (row == null) return null;
+
+            return new FrontendUser
+            {
+                Id = id,
+                Initial = Player.InitialOf(row.Username),
+                Username = row.Username,
+                ProfilePicture = row.ProfilePicture,
+                Bio = row.Bio,
+                MemberSince = row.MemberSince,
+                DartColor = row.Settings?.DartColor ?? PlayerSettings.FallbackDartColor,
+                AllowNoAuth = row.Settings?.AllowNoAuth ?? false,
+            };
         }
 
         public PlayerSettings GetPlayerSettings(int playerId)
         {
-            return dataContext.PlayerSettings.FirstOrDefault(x => x.PlayerID == playerId);
+            return dataContext.PlayerSettings.OrderBy(x => x.ID).FirstOrDefault(x => x.PlayerID == playerId);
+        }
+
+        public Task<PlayerSettings?> GetPlayerSettingsAsync(int playerId)
+        {
+            return dataContext.PlayerSettings.AsNoTracking().OrderBy(x => x.ID).FirstOrDefaultAsync(x => x.PlayerID == playerId);
         }
 
         public void UpdatePlayerSettings(PlayerSettings settings)
         {
-            var existing = dataContext.PlayerSettings.FirstOrDefault(x => x.ID == settings.ID);
+            var existing = dataContext.PlayerSettings.Find(settings.ID); // no query if already loaded
             if (existing != null)
             {
                 existing.DartColor = settings.DartColor;
@@ -72,7 +122,7 @@ namespace Dartz.Business
 
         public void UpdatePlayer(Player player)
         {
-            var existing = dataContext.Players.FirstOrDefault(x => x.ID == player.ID);
+            var existing = dataContext.Players.Find(player.ID); // no query if already loaded
             if (existing == null) return;
 
             // Only update values that are provided (not null)
@@ -102,7 +152,7 @@ namespace Dartz.Business
 
         public void UpdatePasswordHash(int playerId, string passwordHash)
         {
-            var existing = dataContext.Players.FirstOrDefault(x => x.ID == playerId);
+            var existing = dataContext.Players.Find(playerId);
             if (existing == null) return;
             existing.PasswordHash = passwordHash;
             dataContext.SaveChanges();

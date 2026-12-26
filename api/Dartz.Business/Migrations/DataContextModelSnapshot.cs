@@ -17,7 +17,7 @@ namespace Dartz.Business.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "8.0.8")
+                .HasAnnotation("ProductVersion", "8.0.31")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -215,6 +215,8 @@ namespace Dartz.Business.Migrations
 
                     b.HasKey("ID");
 
+                    b.HasIndex("Username");
+
                     b.ToTable("Players");
                 });
 
@@ -236,6 +238,8 @@ namespace Dartz.Business.Migrations
                         .HasColumnType("integer");
 
                     b.HasKey("ID");
+
+                    b.HasIndex("PlayerID");
 
                     b.ToTable("PlayerSettings");
                 });

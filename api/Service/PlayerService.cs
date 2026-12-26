@@ -56,15 +56,15 @@ namespace Dartz.Service
             return _playerRepository.GetPlayerById(id);
         }
 
-        public Player GetPlayerWithFriends(int id)
-        {
-            return _playerRepository.GetPlayerWithFriends(id);
-        }
+        public Task<PublicPlayer?> GetPublicPlayer(int id) => _playerRepository.GetPublicPlayer(id);
 
-        public IEnumerable<Player> GetAllPlayers()
-        {
-            return _playerRepository.GetAllPlayers();
-        }
+        public Task<PublicPlayer?> GetPublicPlayer(string username) => _playerRepository.GetPublicPlayer(username);
+
+        public Task<List<PublicPlayer>> GetPublicPlayers() => _playerRepository.GetPublicPlayers();
+
+        public Task<FrontendUser?> GetSessionUser(int id) => _playerRepository.GetSessionUser(id);
+
+        public Task<PlayerSettings?> GetPlayerSettingsAsync(int playerId) => _playerRepository.GetPlayerSettingsAsync(playerId);
 
         public PlayerSettings GetPlayerSettings(int playerId)
         {
@@ -79,12 +79,6 @@ namespace Dartz.Service
         public void CreatePlayerSettings(int playerId, string? dartColor = null)
         {
             _playerRepository.CreatePlayerSettings(playerId, dartColor);
-        }
-
-        public string? GetDartColor(int playerId)
-        {
-            var settings = _playerRepository.GetPlayerSettings(playerId);
-            return settings?.DartColor ?? "#C0C0C0";
         }
     }
 }

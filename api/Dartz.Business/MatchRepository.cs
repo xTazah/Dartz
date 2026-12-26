@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Dartz.Business.Interfaces;
 using Dartz.Model;
+using Dartz.Model.DTO;
 
 namespace Dartz.Business
 {
@@ -20,18 +21,40 @@ namespace Dartz.Business
             return match;
         }
 
-        public async Task<List<Match>> GetMatchesByPlayer(int playerId, int page, int pageSize)
+        private IQueryable<Match> MatchesOf(int playerId) =>
+            _dataContext.Matches
+                .AsNoTracking()
+                .Where(m => m.MatchPlayers.Any(mp => mp.PlayerID == playerId));
+
+        public async Task<List<MatchSummaryRow>> GetMatchSummaries(int playerId, int page, int pageSize, bool ownRowOnly = false)
         {
-            return await _dataContext.Matches
-                .Include(m => m.WinnerPlayer)
-                .Include(m => m.MatchPlayers)
-                    .ThenInclude(mp => mp.Player)
-                .Include(m => m.MatchPlayers)
-                    .ThenInclude(mp => mp.Turns)
-                .Where(m => m.MatchPlayers.Any(mp => mp.PlayerID == playerId))
+            return await MatchesOf(playerId)
                 .OrderByDescending(m => m.FinishedAt)
+                .ThenBy(m => m.ID)
                 .Skip((page - 1) * pageSize)
                 .Take(pageSize)
+                .Select(m => new MatchSummaryRow
+                {
+                    MatchId = m.ID,
+                    GameModeKey = m.GameModeKey,
+                    Sets = m.Sets,
+                    Legs = m.Legs,
+                    FinishedAt = m.FinishedAt,
+                    WinnerPlayerId = m.WinnerPlayerID,
+                    WinnerUsername = m.WinnerPlayer!.Username,
+                    Players = m.MatchPlayers
+                        .Where(mp => !ownRowOnly || mp.PlayerID == playerId)
+                        .OrderBy(mp => mp.ID)
+                        .Select(mp => new MatchSummaryPlayerRow
+                        {
+                            PlayerId = mp.PlayerID,
+                            Username = mp.Player.Username,
+                            FinalSets = mp.FinalSets,
+                            FinalLegs = mp.FinalLegs,
+                            TotalPoints = mp.Turns.Sum(t => t.TotalPoints),
+                            TurnCount = mp.Turns.Count(),
+                        }).ToList(),
+                })
                 .ToListAsync();
         }
 
@@ -42,29 +65,114 @@ namespace Dartz.Business
                 .CountAsync();
         }
 
-        public async Task<Match?> GetMatchDetail(int matchId)
+        public async Task<MatchDetailDto?> GetMatchDetail(int matchId)
         {
-            return await _dataContext.Matches
-                .Include(m => m.WinnerPlayer)
-                .Include(m => m.MatchPlayers)
-                    .ThenInclude(mp => mp.Player)
-                .Include(m => m.MatchLegs)
-                    .ThenInclude(l => l.WinnerPlayer)
-                .Include(m => m.MatchLegs)
-                    .ThenInclude(l => l.Turns)
-                        .ThenInclude(t => t.MatchPlayer)
-                            .ThenInclude(mp => mp.Player)
-                .Include(m => m.MatchLegs)
-                    .ThenInclude(l => l.Turns)
-                        .ThenInclude(t => t.Darts)
-                .FirstOrDefaultAsync(m => m.ID == matchId);
+            var match = await _dataContext.Matches
+                .AsNoTracking()
+                .Where(m => m.ID == matchId)
+                .Select(m => new
+                {
+                    m.GameModeKey,
+                    m.Sets,
+                    m.Legs,
+                    m.StartedAt,
+                    m.FinishedAt,
+                    m.WinnerPlayerID,
+                    WinnerUsername = m.WinnerPlayer!.Username,
+                    Players = m.MatchPlayers
+                        .OrderBy(mp => mp.PlayerIndex).ThenBy(mp => mp.ID)
+                        .Select(mp => new { mp.ID, mp.PlayerID, mp.Player.Username, mp.PlayerIndex, mp.FinalSets, mp.FinalLegs })
+                        .ToList(),
+                })
+                .FirstOrDefaultAsync();
+            if (match == null) return null;
+
+            // Queried separately from the players, otherwise every dart row would be
+            // repeated per player. Legs, turns and darts are nested, so one query
+            // returns just one row per dart.
+            var legs = await _dataContext.Legs
+                .AsNoTracking()
+                .AsSingleQuery()
+                .Where(l => l.MatchID == matchId)
+                .OrderBy(l => l.LegNumber).ThenBy(l => l.ID)
+                .Select(l => new
+                {
+                    l.LegNumber,
+                    l.WinnerPlayerID,
+                    Turns = l.Turns
+                        .OrderBy(t => t.TurnNumber).ThenBy(t => t.ID)
+                        .Select(t => new
+                        {
+                            t.TurnNumber,
+                            t.MatchPlayerID,
+                            t.ScoreBefore,
+                            t.ScoreAfter,
+                            t.TotalPoints,
+                            t.IsBust,
+                            Darts = t.Darts
+                                .OrderBy(d => d.DartNumber).ThenBy(d => d.ID)
+                                .Select(d => new MatchDetailDartDto
+                                {
+                                    DartNumber = d.DartNumber,
+                                    BaseScore = d.BaseScore,
+                                    Multiplier = d.Multiplier,
+                                }).ToList(),
+                        }).ToList(),
+                })
+                .ToListAsync();
+
+            var playersById = match.Players.ToDictionary(p => p.ID);
+            return new MatchDetailDto
+            {
+                MatchId = matchId,
+                GameModeKey = match.GameModeKey,
+                Sets = match.Sets,
+                Legs = match.Legs,
+                StartedAt = match.StartedAt,
+                FinishedAt = match.FinishedAt,
+                WinnerPlayerId = match.WinnerPlayerID ?? 0,
+                WinnerUsername = match.WinnerUsername ?? "Unknown",
+                Players = match.Players.Select(p => new MatchDetailPlayerDto
+                {
+                    PlayerId = p.PlayerID,
+                    Username = p.Username,
+                    Initial = Player.InitialOf(p.Username),
+                    PlayerIndex = p.PlayerIndex,
+                    FinalSets = p.FinalSets,
+                    FinalLegs = p.FinalLegs,
+                }).ToList(),
+                MatchLegs = legs.Select(l => new MatchDetailLegDto
+                {
+                    LegNumber = l.LegNumber,
+                    WinnerPlayerId = l.WinnerPlayerID,
+                    Turns = l.Turns.Select(t => new MatchDetailTurnDto
+                    {
+                        TurnNumber = t.TurnNumber,
+                        PlayerId = playersById[t.MatchPlayerID].PlayerID,
+                        Username = playersById[t.MatchPlayerID].Username,
+                        ScoreBefore = t.ScoreBefore,
+                        ScoreAfter = t.ScoreAfter,
+                        TotalPoints = t.TotalPoints,
+                        IsBust = t.IsBust,
+                        Darts = t.Darts,
+                    }).ToList(),
+                }).ToList(),
+            };
         }
 
         public async Task<PlayerStats?> GetPlayerStats(int playerId)
         {
             return await _dataContext.PlayerStatsSet
-                .Include(ps => ps.Player)
                 .FirstOrDefaultAsync(ps => ps.PlayerID == playerId);
+        }
+
+        public async Task<PlayerStatsRow?> GetPlayerStatsWithUsername(int playerId)
+        {
+            return await _dataContext.PlayerStatsSet
+                .AsNoTracking()
+                .Where(ps => ps.PlayerID == playerId)
+                .Select(ps => new PlayerStatsRow { Stats = ps, Username = ps.Player.Username })
+                .FirstOrDefaultAsync();
         }
 
         public async Task<PlayerStats> UpsertPlayerStats(PlayerStats stats)
@@ -109,15 +217,27 @@ namespace Dartz.Business
             return existing ?? stats;
         }
 
-        public async Task<List<Match>> GetMatchesWithOpponents(int playerId)
+        public async Task<List<OpponentMatchRow>> GetOpponentMatches(int playerId)
         {
-            return await _dataContext.Matches
-                .Include(m => m.WinnerPlayer)
-                .Include(m => m.MatchPlayers)
-                    .ThenInclude(mp => mp.Player)
-                .Where(m => m.MatchPlayers.Any(mp => mp.PlayerID == playerId))
-                .OrderByDescending(m => m.FinishedAt)
+            return await MatchesOf(playerId)
+                .SelectMany(m => m.MatchPlayers, (m, mp) => new { Match = m, Opponent = mp })
+                .Where(x => x.Opponent.PlayerID != playerId)
+                .OrderByDescending(x => x.Match.FinishedAt)
+                .ThenBy(x => x.Match.ID)
+                .ThenBy(x => x.Opponent.ID)
+                .Select(x => new OpponentMatchRow
+                {
+                    OpponentPlayerId = x.Opponent.PlayerID,
+                    OpponentUsername = x.Opponent.Player.Username,
+                    WinnerPlayerId = x.Match.WinnerPlayerID,
+                    FinishedAt = x.Match.FinishedAt,
+                })
                 .ToListAsync();
+        }
+
+        public async Task<List<DateTime>> GetMatchDates(int playerId)
+        {
+            return await MatchesOf(playerId).Select(m => m.FinishedAt).ToListAsync();
         }
     }
 }
