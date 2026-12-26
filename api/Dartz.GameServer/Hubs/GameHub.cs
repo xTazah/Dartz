@@ -32,7 +32,8 @@ public partial class GameHub : Hub
     private const int MaxPlayersPerLobby = 16;
     private const int MaxSpectatorsPerLobby = 32;
     private const int MaxDartsPerSync = 3;
-    private const int MaxProfilePictureLength = 2_000_000;
+    // Same limit as ProfileInputValidator: the picture is part of every lobby update.
+    private const int MaxProfilePictureLength = 20_000;
     private const int MaxLobbies = 5_000;
     private const int MaxPasswordLength = 128;
 
