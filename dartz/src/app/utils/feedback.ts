@@ -8,7 +8,7 @@ import { getPreferences } from "./preferencesStore";
  * preference and silently does nothing when the browser lacks the API.
  */
 
-export type SoundEffect = "single" | "double" | "treble" | "miss" | "bust" | "legWon" | "yourTurn" | "undo";
+export type SoundEffect = "single" | "double" | "treble" | "miss" | "bust" | "legWon" | "yourTurn" | "undo" | "attention";
 
 let audioContext: AudioContext | null = null;
 
@@ -62,6 +62,11 @@ const EFFECTS: Record<SoundEffect, Tone[]> = {
   yourTurn: [
     { freq: 784, at: 0, duration: 0.08, type: "sine" },
     { freq: 1047, at: 0.1, duration: 0.12, type: "sine" },
+  ],
+  // Heard from the oche: the camera needs an answer.
+  attention: [
+    { freq: 520, at: 0, duration: 0.12, type: "triangle", gain: 0.25 },
+    { freq: 390, at: 0.16, duration: 0.18, type: "triangle", gain: 0.25 },
   ],
   undo: [{ freq: 500, at: 0, duration: 0.08, type: "sine", to: 350 }],
 };

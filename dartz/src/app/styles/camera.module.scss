@@ -1,0 +1,1095 @@
+// Camera scoring: the stage in the game and the setup guide.
+// Everything around the picture uses the theme tokens; everything on top of the
+// picture is always light on dark, whatever the theme.
+
+$line: rgba(var(--foreground-rgb), 0.12);
+$on-picture: rgba(12, 13, 14, 0.78);
+$lock: #2ee6a0;
+$seek: #ffffff;
+$warn: #fbbf24;
+
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+// ============ buttons ============
+
+@mixin button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: 10px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.1s ease;
+
+  &:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+
+  &:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+}
+
+.primaryButton {
+  @include button;
+  min-height: 48px;
+  padding: 10px 22px;
+  border: none;
+  background: var(--primary);
+  color: var(--on-primary);
+
+  &:hover:not(:disabled) {
+    background: var(--primary-hover);
+  }
+}
+
+.quietButton {
+  @include button;
+  min-height: 48px;
+  padding: 10px 18px;
+  border: 1px solid var(--border-color);
+  background: transparent;
+  color: var(--font-color);
+
+  &:hover:not(:disabled) {
+    background: var(--component-background-hover);
+  }
+}
+
+.smallButton {
+  @include button;
+  flex-shrink: 0;
+  min-height: 40px;
+  padding: 6px 14px;
+  border: 1px solid var(--border-color);
+  background: var(--component-background);
+  color: var(--font-color);
+  font-size: 0.875rem;
+
+  &:hover:not(:disabled) {
+    background: var(--component-background-hover);
+  }
+
+  &[aria-pressed="true"] {
+    border-color: var(--primary);
+    background: var(--primary);
+    color: var(--on-primary);
+  }
+}
+
+.iconButton {
+  @include button;
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  border: none;
+  background: transparent;
+  color: var(--font-color);
+
+  &:is(button):hover {
+    background: var(--component-background-hover);
+  }
+
+  &:is(span) {
+    visibility: hidden;
+  }
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+// ============ picture ============
+
+.viewport,
+.photo {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  border-radius: 16px;
+  background: #0c0d0e;
+  isolation: isolate;
+}
+
+.picture {
+  position: absolute;
+  transition: left 0.5s ease, top 0.5s ease, width 0.5s ease;
+}
+
+.video {
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 0.4s ease;
+
+  &[data-live="true"] {
+    opacity: 1;
+  }
+}
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  color: $seek;
+}
+
+.overlayLocked {
+  color: $lock;
+}
+
+.outline {
+  fill: none;
+  stroke: currentColor;
+  transition: color 0.25s ease;
+
+  path {
+    vector-effect: non-scaling-stroke;
+  }
+}
+
+.outlineOuter {
+  stroke-width: 3px;
+  filter: drop-shadow(0 0 1px rgba(0, 0, 0, 0.6));
+}
+
+.outlineWires {
+  stroke-width: 1px;
+  opacity: 0.75;
+}
+
+.outlineTwenty {
+  stroke: none;
+  fill: currentColor;
+  opacity: 0.9;
+}
+
+// A dart: the ring marks the exact spot, the label sits above it.
+.pin {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  margin: -8px 0 0 -8px;
+  padding: 0;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: rgba(46, 230, 160, 0.55);
+  box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.65);
+  animation: pinIn 0.28s cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+
+@keyframes pinIn {
+  from {
+    transform: scale(2.6);
+    opacity: 0;
+  }
+}
+
+.pinLabel {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 5px);
+  transform: translateX(-50%);
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: $on-picture;
+  color: #fff;
+  font-size: 0.8rem;
+  font-weight: 700;
+  line-height: 1.5;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.pinButton {
+  cursor: grab;
+  touch-action: none;
+
+  // A finger needs more room than the mark.
+  &::before {
+    content: "";
+    position: absolute;
+    inset: -16px;
+    border-radius: 50%;
+  }
+
+  &:disabled {
+    cursor: default;
+  }
+}
+
+.pinActive {
+  cursor: grabbing;
+  animation: none;
+
+  // The loupe shows it instead.
+  .pinLabel {
+    display: none;
+  }
+}
+
+.photo {
+  aspect-ratio: 1;
+}
+
+.photoEditable {
+  touch-action: none;
+  user-select: none;
+}
+
+.photoAddable {
+  cursor: crosshair;
+}
+
+.photoCanvas {
+  width: 100%;
+  height: 100%;
+}
+
+.photoCover {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  animation: fadeIn 0.2s ease;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+}
+
+.loupe {
+  position: absolute;
+  z-index: 3;
+  width: 128px;
+  height: 128px;
+  transform: translate(-50%, -50%);
+  border: 3px solid #fff;
+  border-radius: 50%;
+  background: #0c0d0e;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+
+  canvas {
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+  }
+
+  // Crosshair, open in the middle to keep the spot itself visible.
+  &::before,
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    margin: auto;
+  }
+
+  &::before {
+    width: 56px;
+    height: 1.5px;
+    background: linear-gradient(90deg, $lock 36%, transparent 36% 64%, $lock 64%);
+  }
+
+  &::after {
+    width: 1.5px;
+    height: 56px;
+    background: linear-gradient($lock 36%, transparent 36% 64%, $lock 64%);
+  }
+}
+
+.loupeLabel {
+  position: absolute;
+  left: 50%;
+  bottom: -14px;
+  z-index: 1;
+  transform: translateX(-50%);
+  padding: 2px 12px;
+  border-radius: 999px;
+  background: #fff;
+  color: #111;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+// ============ status ============
+
+.status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--font-color);
+}
+
+.statusDot {
+  flex-shrink: 0;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.statusGood .statusDot {
+  background: var(--primary);
+}
+
+.statusWarn .statusDot {
+  background: var(--warning);
+}
+
+.statusBusy .statusDot {
+  background: var(--font-color-muted);
+  animation: pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+.viewportStatus {
+  position: absolute;
+  z-index: 2;
+  left: 0;
+  right: 0;
+  bottom: 16px;
+  display: flex;
+  justify-content: center;
+  padding: 0 12px;
+  pointer-events: none;
+
+  .status {
+    padding: 8px 16px;
+    border-radius: 999px;
+    background: $on-picture;
+    color: #fff;
+  }
+
+  .statusGood .statusDot {
+    background: $lock;
+  }
+
+  .statusWarn .statusDot {
+    background: $warn;
+  }
+
+  .statusBusy .statusDot {
+    background: #fff;
+  }
+}
+
+.holdBar {
+  position: absolute;
+  z-index: 2;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 5px;
+
+  span {
+    display: block;
+    height: 100%;
+    background: $lock;
+    transform-origin: left;
+    transition: transform 0.15s linear;
+  }
+}
+
+.flash {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  font-size: clamp(4rem, 22cqw, 7rem);
+  font-weight: 800;
+  text-shadow: 0 4px 28px rgba(0, 0, 0, 0.75), 0 0 4px rgba(0, 0, 0, 0.6);
+  pointer-events: none;
+  animation: flash 1.4s ease both;
+}
+
+@keyframes flash {
+  0% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  12% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+  20%,
+  65% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+// ============ in the game ============
+
+.camera {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  // As the board in game.module.scss, less the bar below the picture.
+  max-width: clamp(260px, calc(100svh - 434px), 520px);
+  min-width: 0;
+  margin: 0 auto;
+  scroll-margin-top: 72px; // clears the header on phones
+}
+
+// Another player's turn: the board takes over, only a slim bar stays on top.
+.cameraCompact {
+  grid-column: 1 / -1;
+  order: -1;
+  max-width: none;
+}
+
+.stage {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+
+  .viewport {
+    container-type: inline-size;
+  }
+}
+
+.stageCompact {
+  .viewport {
+    // Not display: none, a hidden video may stop delivering pictures.
+    position: absolute;
+    width: 1px;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .stageBar {
+    padding: 6px 14px;
+    border-radius: 12px;
+    background: var(--component-background);
+  }
+}
+
+.stageBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-height: 44px;
+
+  .status {
+    flex: 1;
+  }
+}
+
+.doubt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px 6px 14px;
+  border-radius: 12px;
+  background: var(--component-background);
+  color: var(--font-color);
+  font-size: 0.9rem;
+  animation: fadeIn 0.25s ease;
+}
+
+.shutter {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  bottom: 16px;
+  width: 72px;
+  height: 72px;
+  margin-left: -36px;
+  padding: 5px;
+  border: 4px solid #fff;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+  transition: opacity 0.2s ease, transform 0.1s ease;
+
+  span {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    background: #fff;
+    color: #111;
+    font-size: 1.4rem;
+    font-weight: 800;
+  }
+
+  &:active:not(:disabled) {
+    transform: scale(0.93);
+  }
+
+  &:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+}
+
+.shutterBusy span {
+  animation: pulse 0.8s ease-in-out infinite;
+}
+
+.errorCard {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 32px 20px;
+  border-radius: 16px;
+  background: var(--component-background);
+  color: var(--font-color);
+  text-align: center;
+
+  h4 {
+    margin: 0;
+    font-size: 1.1rem;
+    font-weight: 700;
+  }
+
+  p {
+    max-width: 44ch;
+    margin: 0 0 6px;
+    font-size: 0.9rem;
+    color: var(--font-color-muted);
+  }
+}
+
+.hint {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 6px 6px 14px;
+  border-radius: 12px;
+  background: var(--component-background);
+  color: var(--font-color);
+
+  svg {
+    flex-shrink: 0;
+  }
+
+  p {
+    flex: 1;
+    margin: 0;
+    font-size: 0.875rem;
+  }
+}
+
+.setupThumb {
+  width: 72px;
+  height: 72px;
+  border-radius: 10px;
+  object-fit: cover;
+}
+
+// ============ guide ============
+
+.guideOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 110;
+  background: rgba(0, 0, 0, 0.7);
+  animation: fadeIn 0.2s ease;
+}
+
+.guide {
+  position: fixed;
+  z-index: 111;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  width: min(960px, calc(100vw - 48px));
+  height: fit-content;
+  max-height: calc(100dvh - 48px);
+  margin: auto;
+  padding: 12px 12px 28px;
+  border-radius: 20px;
+  background: var(--background);
+  color: var(--font-color);
+  overflow-y: auto;
+  animation: guideIn 0.25s ease;
+
+  &:focus {
+    outline: none;
+  }
+
+  // The whole screen on a phone, clear of notch and home bar.
+  @media (max-width: 760px) {
+    width: 100%;
+    height: 100dvh;
+    max-height: none;
+    border-radius: 0;
+    padding: max(8px, env(safe-area-inset-top)) 12px max(20px, env(safe-area-inset-bottom));
+  }
+}
+
+@keyframes guideIn {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+
+.guideHeader {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.progress {
+  display: flex;
+  flex: 1;
+  justify-content: center;
+  gap: 6px;
+
+  span {
+    width: 28px;
+    height: 4px;
+    border-radius: 2px;
+    background: $line;
+    transition: background 0.3s ease;
+
+    &[data-done="true"] {
+      background: var(--primary);
+    }
+  }
+}
+
+.guideBody {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 16px 16px 0;
+  animation: guideIn 0.3s ease;
+
+  h2 {
+    margin: 0;
+    color: rgb(var(--foreground-rgb));
+    font-size: 1.5rem;
+    font-weight: 700;
+    line-height: 1.25;
+    text-wrap: balance;
+  }
+
+  @media (max-width: 760px) {
+    padding: 8px 4px 0;
+  }
+}
+
+.split {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 32px;
+
+  @media (max-width: 760px) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    align-items: start;
+    gap: 20px;
+  }
+}
+
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+
+  p {
+    margin: 0;
+  }
+
+  // Buttons stay within reach of the thumb.
+  @media (max-width: 760px) {
+    height: 100%;
+
+    .actions {
+      margin-top: auto;
+    }
+
+    .actions > * {
+      flex: 1;
+    }
+  }
+}
+
+.intro {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 12px 0;
+  text-align: center;
+
+  p {
+    margin: 0;
+  }
+
+  .bullets {
+    text-align: left;
+  }
+}
+
+.modeCards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+  gap: 14px;
+  width: 100%;
+  max-width: 620px;
+  margin-top: 8px;
+}
+
+.modeCard {
+  @include button;
+  flex-direction: column;
+  gap: 8px;
+  padding: 24px 20px;
+  border: 2px solid var(--border-color);
+  border-radius: 16px;
+  background: var(--component-background);
+  color: var(--font-color);
+  font-weight: 400;
+
+  strong {
+    color: rgb(var(--foreground-rgb));
+    font-size: 1.1rem;
+  }
+
+  svg {
+    color: var(--primary);
+  }
+
+  &:hover,
+  &[data-selected="true"] {
+    border-color: var(--primary);
+  }
+}
+
+.beta {
+  margin-left: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(var(--primary-rgb), 0.15);
+  color: var(--primary);
+  font-size: 0.7rem;
+  vertical-align: middle;
+}
+
+.privacy {
+  font-size: 0.85rem;
+  color: var(--font-color-muted);
+}
+
+.bullets {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    position: relative;
+    padding-left: 22px;
+    line-height: 1.45;
+
+    &::before {
+      content: "";
+      position: absolute;
+      left: 2px;
+      top: 0.5em;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--primary);
+    }
+  }
+}
+
+.checks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: var(--component-background);
+    color: var(--font-color-muted);
+    font-weight: 600;
+    transition: color 0.2s ease;
+
+    &[data-state="good"],
+    &[data-state="warn"] {
+      color: var(--font-color);
+
+      svg {
+        color: var(--primary);
+        animation: pinIn 0.28s ease;
+      }
+    }
+
+    &[data-state="warn"] svg {
+      color: var(--warning);
+    }
+  }
+}
+
+.openCheck {
+  width: 16px;
+  height: 16px;
+  margin: 2px;
+  border: 2px solid var(--border-color);
+  border-radius: 50%;
+}
+
+.devicePicker {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.warnText {
+  color: var(--warning);
+  font-weight: 600;
+}
+
+.turnRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--font-color-muted);
+  font-size: 0.9rem;
+
+  span {
+    margin-right: auto;
+  }
+}
+
+.handles {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  touch-action: none;
+}
+
+.handle {
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  margin: -22px 0 0 -22px;
+  padding: 0;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: rgba(12, 13, 14, 0.35);
+  color: #fff;
+  font-weight: 800;
+  text-shadow: 0 1px 3px #000;
+  cursor: grab;
+  touch-action: none;
+}
+
+.resultCaption {
+  color: var(--font-color-muted);
+}
+
+.result {
+  color: rgb(var(--foreground-rgb));
+  font-size: 4rem;
+  font-weight: 800;
+  line-height: 1;
+  animation: pinIn 0.35s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+
+.doneMark {
+  display: grid;
+  place-items: center;
+  width: 80px;
+  height: 80px;
+  border-radius: 50%;
+  background: var(--primary);
+  color: var(--on-primary);
+  animation: pinIn 0.4s cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  width: 100%;
+  max-width: 460px;
+  padding: 14px 18px;
+  border-radius: 14px;
+  background: var(--component-background);
+  text-align: left;
+
+  p {
+    font-size: 0.875rem;
+    color: var(--font-color-muted);
+  }
+}
+
+// ============ illustrations ============
+
+.art {
+  width: 100%;
+  border-radius: 16px;
+  background: var(--component-background);
+}
+
+.artZone {
+  fill: rgba(var(--primary-rgb), 0.22);
+}
+
+.artWall {
+  stroke: var(--font-color-muted);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.artBoard {
+  fill: #2b2d30;
+  stroke: var(--font-color-muted);
+}
+
+.artRing {
+  fill: none;
+  stroke: #c9463d;
+  stroke-width: 5;
+}
+
+.artBull {
+  fill: #c9463d;
+}
+
+.artThrow {
+  stroke: var(--font-color-muted);
+  stroke-width: 1.5;
+  stroke-dasharray: 4 5;
+}
+
+.artPlayer {
+  fill: var(--font-color-muted);
+}
+
+.artText {
+  fill: var(--font-color-muted);
+  font-size: 12px;
+}
+
+.artDevice {
+  fill: rgb(var(--foreground-rgb));
+}
+
+.artLens {
+  fill: var(--primary);
+}
+
+.artCone {
+  fill: rgba(var(--foreground-rgb), 0.08);
+}
+
+.artDart {
+  line {
+    stroke: #fff;
+    stroke-width: 3;
+    stroke-linecap: round;
+  }
+
+  circle {
+    fill: #fff;
+  }
+}
+
+// From straight ahead out to the side, where it stays (also with reduced motion).
+.artCamera {
+  transform-origin: 160px 30px;
+  animation: artSwing 1.6s cubic-bezier(0.5, 0, 0.2, 1) 0.5s both;
+}
+
+@keyframes artSwing {
+  from {
+    transform: rotate(0);
+  }
+  to {
+    transform: rotate(-38deg);
+  }
+}
+
+.artPhone {
+  animation: artAim 1.4s cubic-bezier(0.5, 0, 0.2, 1) 0.3s both;
+}
+
+@keyframes artAim {
+  from {
+    transform: translate(110px, 40px) rotate(14deg);
+  }
+  to {
+    transform: none;
+  }
+}
+
+.artPhoneBody {
+  fill: none;
+  stroke: rgb(var(--foreground-rgb));
+  stroke-width: 5;
+}
+
+.artLock {
+  fill: none;
+  stroke: var(--primary);
+  stroke-width: 5;
+  stroke-dasharray: 1;
+  animation: artDraw 0.7s ease 1.7s both;
+}
+
+@keyframes artDraw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
