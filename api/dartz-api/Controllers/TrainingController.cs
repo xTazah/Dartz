@@ -1,3 +1,5 @@
+using Dartz.Model.DTO;
+using Dartz.Service;
 using Dartz.Service.Interfaces;
 using Dartz_API.Auth;
 using Microsoft.AspNetCore.Authorization;
@@ -37,6 +39,45 @@ namespace Dartz_API.Controllers
             {
                 _logger.LogError(ex, "Error fetching coach tips for player {PlayerId}", playerId);
                 return StatusCode(500, new { error = "Failed to fetch coach tips" });
+            }
+        }
+
+        /// <summary>Saves a finished drill of the signed-in player.</summary>
+        [HttpPost("results")]
+        public async Task<ActionResult> SaveResult([FromBody] TrainingResultRequest result)
+        {
+            var playerId = User.GetPlayerId();
+            if (playerId == null) return Unauthorized();
+
+            var invalid = TrainingDrills.Validate(result);
+            if (invalid != null) return BadRequest(new { error = invalid });
+
+            try
+            {
+                return Ok(await _trainingService.SaveResult(playerId.Value, result));
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error saving a drill result of player {PlayerId}", playerId);
+                return StatusCode(500, new { error = "Failed to save the result" });
+            }
+        }
+
+        /// <summary>The signed-in player's own drill results of the last year, newest first.</summary>
+        [HttpGet("results")]
+        public async Task<ActionResult> GetResults()
+        {
+            var playerId = User.GetPlayerId();
+            if (playerId == null) return Unauthorized();
+
+            try
+            {
+                return Ok(await _trainingService.GetResults(playerId.Value));
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error fetching drill results of player {PlayerId}", playerId);
+                return StatusCode(500, new { error = "Failed to fetch your results" });
             }
         }
     }

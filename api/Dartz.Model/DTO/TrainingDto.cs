@@ -44,4 +44,25 @@ namespace Dartz.Model.DTO
         public int OtherAttempts { get; set; }
         public int Needed { get; set; }
     }
+
+    /// <summary>A finished drill. Nullable, so that a missing number is not read as 0.</summary>
+    public class TrainingResultRequest
+    {
+        public string? Drill { get; set; }
+        public int? Target { get; set; }
+        public int? Hits { get; set; }
+        public int? Attempts { get; set; }
+        public int? Points { get; set; }
+    }
+
+    public class TrainingResultDto
+    {
+        public int Id { get; set; }
+        public string Drill { get; set; } = string.Empty;
+        public int? Target { get; set; }
+        public int Hits { get; set; }
+        public int Attempts { get; set; }
+        public int Points { get; set; }
+        public DateTime FinishedAt { get; set; }
+    }
 }

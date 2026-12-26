@@ -369,6 +369,44 @@ namespace Dartz.Business.Migrations
                     b.ToTable("PlayerThrows");
                 });
 
+            modelBuilder.Entity("Dartz.Model.TrainingResult", b =>
+                {
+                    b.Property<int>("ID")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("ID"));
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Drill")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTime>("FinishedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Hits")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("PlayerID")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Points")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("Target")
+                        .HasColumnType("integer");
+
+                    b.HasKey("ID");
+
+                    b.HasIndex("PlayerID", "FinishedAt");
+
+                    b.ToTable("TrainingResults");
+                });
+
             modelBuilder.Entity("Dartz.Model.Turn", b =>
                 {
                     b.Property<int>("ID")
@@ -531,6 +569,17 @@ namespace Dartz.Business.Migrations
                     b.Navigation("Session");
 
                     b.Navigation("Throw");
+                });
+
+            modelBuilder.Entity("Dartz.Model.TrainingResult", b =>
+                {
+                    b.HasOne("Dartz.Model.Player", "Player")
+                        .WithMany()
+                        .HasForeignKey("PlayerID")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Player");
                 });
 
             modelBuilder.Entity("Dartz.Model.Turn", b =>

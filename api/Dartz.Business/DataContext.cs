@@ -25,6 +25,7 @@ namespace Dartz.Business
         public DbSet<Turn> Turns { get; set; }
         public DbSet<Dart> Darts { get; set; }
         public DbSet<PlayerStats> PlayerStatsSet { get; set; }
+        public DbSet<TrainingResult> TrainingResults { get; set; }
 
         public DataContext(DbContextOptions<DataContext> options) : base(options) { }
 
@@ -119,6 +120,14 @@ namespace Dartz.Business
             modelBuilder.Entity<PlayerStats>()
                 .HasIndex(ps => ps.PlayerID)
                 .IsUnique();
+
+            modelBuilder.Entity<TrainingResult>()
+                .HasOne(r => r.Player)
+                .WithMany()
+                .HasForeignKey(r => r.PlayerID)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            modelBuilder.Entity<TrainingResult>().HasIndex(r => new { r.PlayerID, r.FinishedAt });
         }
     }
 }
