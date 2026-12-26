@@ -79,7 +79,7 @@ export default function FriendProfilePage({ params }: Props) {
       <div className={statisticsStyles.grid}>
         
         {/* Profile Card - Full Width */}
-        <div className={`${statisticsStyles.card}` +" row-span-2 col-span-2 lg:col-span-1 flex flex-col gap-5"}>
+        <div className={`${statisticsStyles.card}` +" min-[701px]:row-span-2 min-[701px]:max-lg:col-span-2 flex flex-col gap-5"}>
           <div className={statisticsStyles.cardLabel}><AvatarIcon className="w-4 h-4" /> Profile</div>
           
           {/* Avatar Section */}
@@ -103,10 +103,10 @@ export default function FriendProfilePage({ params }: Props) {
           </div>
         </div>
 
-        <div className={statisticsStyles.grid +" row-span-2 col-span-2 lg:col-span-1 flex flex-col gap-5"}>
+        <div className={statisticsStyles.grid +" min-[701px]:row-span-2 min-[701px]:max-lg:col-span-2 flex flex-col gap-5"}>
           <div className={statisticsStyles.fullWidthCard }>
             <div className={styles.scoreWrapper}>
-              <div className={styles.score}>180</div>
+              <div className={styles.score}>180s</div>
               <div className={styles.scoreAmount}>{formatCount(stats?.count180s)} Times</div>
             </div>
           </div>
@@ -159,7 +159,7 @@ export default function FriendProfilePage({ params }: Props) {
               <div className={statisticsStyles.recordIcon}><SparklesIcon className="w-4 h-4" /></div>
               <div className={statisticsStyles.recordInfo}>
                 <span className={statisticsStyles.recordLabel}>Best Leg</span>
-                <span className={statisticsStyles.recordValue}>{stats?.bestLegDarts != null ? `${stats.bestLegDarts} darts` : "--"}</span>
+                <span className={statisticsStyles.recordValue}>{stats?.bestLegDarts != null ? `${stats.bestLegDarts} darts` : "—"}</span>
               </div>
             </div>
             <div className={statisticsStyles.recordRow}>

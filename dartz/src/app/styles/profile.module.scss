@@ -60,6 +60,7 @@
 .scoreAmount {
   color: rgb(var(--foreground-rgb));
   font-size: medium;
+  white-space: nowrap;
 }
 
 .card {
@@ -137,11 +138,13 @@
   font-size: 1.5rem;
   font-weight: bold;
   color: rgb(var(--foreground-rgb));
+  overflow-wrap: anywhere;
 }
 
 .bio {
   color: var(--font-color);
   line-height: 1.6;
+  overflow-wrap: anywhere;
 }
 
 .joinedDate {
@@ -152,6 +155,7 @@
 .editProfileBtn {
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 8px;
   padding: 12px 24px;
   background: var(--primary);

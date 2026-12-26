@@ -1,18 +1,18 @@
 import { MAX_INLINE_PICTURE_LENGTH } from "@/app/utils/profilePicture";
 
-/** Rounds to at most `digits` decimals; falls back to "--" for missing values. */
+/** Rounds to at most `digits` decimals; falls back to "—" for missing values. */
 export function formatNumber(value: number | null | undefined, digits = 1): string {
-  if (value === null || value === undefined || Number.isNaN(value)) return "--";
+  if (value === null || value === undefined || Number.isNaN(value)) return "—";
   return String(Number(value.toFixed(digits)));
 }
 
 export function formatPercent(value: number | null | undefined): string {
   const n = formatNumber(value);
-  return n === "--" ? n : `${n}%`;
+  return n === "—" ? n : `${n}%`;
 }
 
 export function formatCount(value: number | null | undefined): string {
-  return value === null || value === undefined ? "--" : String(value);
+  return value === null || value === undefined ? "—" : String(value);
 }
 
 /** Member-since date in the visitor's own locale. */

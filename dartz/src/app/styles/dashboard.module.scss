@@ -6,6 +6,10 @@
   background-color: var(--component-background);
   border-radius: 15px;
   padding: 20px;
+
+  @media (max-width: 480px) {
+    padding: 14px;
+  }
 }
 
 .joinTitle {
@@ -30,6 +34,7 @@
   color: inherit;
   cursor: pointer;
   min-width: 0;
+  padding: 12px;
   aspect-ratio: 1/1;
   height: 100%;
   transition: 0.3s;
@@ -61,7 +66,12 @@
 
   svg {
     transition: 0.3s;
-    width: 70%;
+    width: 60%;
+    flex-shrink: 0; // keeps its size when the name needs two lines
+
+    @media (min-width: 1024px) and (max-width: 1279px) {
+      width: 40%;
+    }
 
     @media (max-width: 640px) {
       width: 40%;
@@ -83,6 +93,7 @@
 .scoreAmount {
   color: var(--font-color);
   font-size: medium;
+  white-space: nowrap;
 }
 
 .x {

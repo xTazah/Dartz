@@ -158,6 +158,11 @@
   padding-bottom: 120px; // Space for floating save bar
   max-width: 680px;
   margin: 0 auto;
+
+  @media (max-width: 520px) {
+    gap: 16px;
+    padding-inline: 0; // the page has its own
+  }
 }
 
 .settingsHeader {
@@ -169,7 +174,7 @@
 .settingsTitle {
   font-size: 1.5rem;
   font-weight: 700;
-  color: var(--font-color);
+  color: rgb(var(--foreground-rgb));
   margin: 0;
   display: flex;
   align-items: center;
@@ -204,7 +209,7 @@
 .sectionTitle {
   font-size: 1rem;
   font-weight: 600;
-  color: var(--font-color);
+  color: rgb(var(--foreground-rgb));
   margin: 0 0 8px 0;
 }
 
