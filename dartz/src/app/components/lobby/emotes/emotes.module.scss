@@ -98,6 +98,11 @@
     top: auto;
     right: 20px;
     bottom: 76px;
+
+    // Beside the open chat instead of on top of it.
+    :global(html[data-chat-open]) & {
+      right: 344px;
+    }
   }
 }
 

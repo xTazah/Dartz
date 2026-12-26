@@ -25,6 +25,8 @@ export interface Preferences {
   showCheckoutHints: boolean;
   /** Emote button and emote bubbles in lobbies. */
   showEmotes: boolean;
+  /** Pop-ups for chat messages while the chat is closed. */
+  chatNotifications: boolean;
   /** Defaults applied when the user creates a new lobby. */
   defaultMatchFormat: MatchFormatType;
   defaultLegs: number;
@@ -41,6 +43,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   hapticsEnabled: true,
   showCheckoutHints: true,
   showEmotes: true,
+  chatNotifications: true,
   defaultMatchFormat: "single",
   defaultLegs: 3,
   defaultSets: 1,

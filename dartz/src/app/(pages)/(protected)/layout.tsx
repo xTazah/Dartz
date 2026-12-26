@@ -10,6 +10,8 @@ import { usePathname } from "next/navigation";
 import DndProvider from "@/app/components/DragDrop/dndProvider";
 import { XMarkIcon } from "@heroicons/react/24/solid";
 import PhoneNavigation from "@/app/components/navigation/phoneNavigation";
+import ChatHost from "@/app/components/chat/ChatHost";
+import { useChatStore } from "@/app/utils/chatStore";
 
 // The router prefetches a page's code but not its styles, so a prefetched page would
 // flash unstyled. Load the (small) page styles up front, in the order the pages use them.
@@ -25,6 +27,7 @@ import "@/app/styles/bots.module.scss";
 import "@/app/styles/matchDetail.module.scss";
 import "@/app/styles/settings.module.scss";
 import "@/app/components/lobby/emotes/emotes.module.scss";
+import "@/app/components/chat/chat.module.scss";
 
 const inter = Inter({ subsets: ["latin"] });
 
@@ -53,10 +56,11 @@ function ProtectedLayout({
     returnFocusRef.current = null;
   };
 
-  // Close when the user navigates somewhere.
+  // Close when the user navigates somewhere or opens a chat.
+  const chat = useChatStore((s) => s.target);
   useEffect(() => {
     setFriendListOpen(false);
-  }, [pathname]);
+  }, [pathname, chat]);
 
   // While open: Escape closes, the page behind does not scroll, focus moves in.
   useEffect(() => {
@@ -148,6 +152,7 @@ function ProtectedLayout({
           friendListId={FRIEND_PANEL_ID}
         />
       </div>
+      <ChatHost />
     </DndProvider>
   );
 }

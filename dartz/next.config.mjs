@@ -12,8 +12,9 @@ function originOf(url) {
 }
 
 // SignalR needs both the http(s) origin (negotiate) and the matching ws(s) origin.
+// KLIPY is the GIF search of the chat, called by the browser (see services/gifs/klipy.ts).
 const connectSrc = ["'self'", apiOrigin, gameServerOrigin,
-  gameServerOrigin.replace(/^http/, "ws")]
+  gameServerOrigin.replace(/^http/, "ws"), "https://api.klipy.com"]
   .filter(Boolean)
   .join(" ");
 
