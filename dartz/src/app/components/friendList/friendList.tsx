@@ -224,10 +224,10 @@ export default function FriendList() {
 
   return (
     <div
-      className="w-full min-h-full p-5 pt-3 lg:pt-5 bg-[var(--component-background)]"
+      className="w-full min-h-full p-4 pt-3 lg:pt-5 bg-[var(--component-background)]"
     >
       <div className={styles.userProfile}>
-        <div className="flex flex-row items-center gap-3 min-w-0">
+        <div className="flex flex-row items-center gap-2 min-w-0">
         <div className={`${styles.circle}`}>
         {user?.profilePicture ? (
           <img src={user.profilePicture} alt="" className={`${styles.friendListImage}`} />
@@ -237,6 +237,9 @@ export default function FriendList() {
             
           )}
           </div>
+          <div className="truncate" title={user?.username}>{user?.username}</div>
+        </div>
+        <div className="flex shrink-0 items-center gap-1">
           <Popover>
             <PopoverTrigger asChild>
               <button
@@ -250,7 +253,7 @@ export default function FriendList() {
               >
                 <BellIcon className="h-5 w-5" aria-hidden="true" />
                 {numNotifications > 0 && (
-                  <Badge aria-hidden="true" className="absolute -top-2 -right-2 rounded-full bg-red-500 text-white px-2 py-0.5 text-xs font-medium">
+                  <Badge aria-hidden="true" className="absolute -top-1 -right-1 flex items-center justify-center min-w-4 h-4 px-1 rounded-full bg-red-500 text-white text-[0.65rem] leading-none font-medium">
                     {numNotifications}
                   </Badge>
                 )}
@@ -258,8 +261,7 @@ export default function FriendList() {
             </PopoverTrigger>
             <PopoverContent
               sideOffset={8}
-              side="left"
-              align="start"
+              align="end"
               className="w-72 p-4 bg-[var(--component-background)] rounded-md shadow-lg outline outline-[var(--component-background-hover)]"
             >
               <div className="grid gap-3">
@@ -281,19 +283,19 @@ export default function FriendList() {
                           <div className="flex-1 min-w-0">
                             <p className="text-sm">
                               Friend request from{" "}
-                              <span className="font-medium">{friendRequest.username}</span>
+                              <span className="font-medium break-words">{friendRequest.senderUsername}</span>
                             </p>
                             <div className="flex gap-2 mt-2">
                               <NextUiButton
                                 isIconOnly
-                                aria-label={`Decline friend request from ${friendRequest.username}`}
+                                aria-label={`Decline friend request from ${friendRequest.senderUsername}`}
                                 onClick={() => handleDeclineFriend(key)}
                                 className="min-w-6 h-6 w-6 flex items-center gap-1 text-sm text-white rounded-full bg-red-500"
                               >
                                 <XMarkIcon className="size-4" aria-hidden="true" />
                               </NextUiButton>
                               <NextUiButton
-                                aria-label={`Accept friend request from ${friendRequest.username}`}
+                                aria-label={`Accept friend request from ${friendRequest.senderUsername}`}
                                 onClick={() =>
                                   handleAcceptFriend(key)
                                 }
@@ -320,7 +322,7 @@ export default function FriendList() {
                         <div className="flex-1 min-w-0">
                           <p className="text-sm">
                             Lobby invite from{" "}
-                            <span className="font-medium">{invite.senderUsername}</span>
+                            <span className="font-medium break-words">{invite.senderUsername}</span>
                           </p>
                           <div className="flex gap-2 mt-2">
                             <NextUiButton
@@ -368,10 +370,6 @@ export default function FriendList() {
               </div>
             </PopoverContent>
           </Popover>
-
-          <div className="truncate">{user?.username}</div>
-        </div>
-        <div className="flex items-center gap-1">
           <ThemeSwitcher />
           <SettingsDropdown />
         </div>
@@ -395,8 +393,7 @@ export default function FriendList() {
             </PopoverTrigger>
             <PopoverContent
               sideOffset={5}
-              side="left"
-              align="start"
+              align="end"
               className="w-72 p-4 bg-[var(--component-background)] rounded-md shadow-lg outline outline-[var(--component-background-hover)]"
             >
               <form className="grid gap-4" onSubmit={handleAddFriend} noValidate>

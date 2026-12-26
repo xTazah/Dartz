@@ -78,7 +78,7 @@ export default function Friend({ friendlistUser }: FriendProps) {
   };
 
   return (
-    <div className="flex items-center justify-between mb-5 text-sm">
+    <div className="flex items-center justify-between gap-1 mb-5 text-sm">
       <div className="flex items-center gap-2 min-w-0">
         <UserComponent username={username} ProfilePicture={friendlistUser.user!.profilePicture} />
         {/* Status is shown by shape (filled vs hollow), colour and hidden text, never colour alone. */}
@@ -108,7 +108,7 @@ export default function Friend({ friendlistUser }: FriendProps) {
           <button
             type="button"
             aria-label={`Options for ${username}`}
-            className="p-1 rounded hover:bg-[var(--component-background-hover)] transition-colors"
+            className="shrink-0 p-1 rounded hover:bg-[var(--component-background-hover)] transition-colors"
           >
             <EllipsisHorizontalIcon
               className={`size-5 ${iconStyles.icon}`}
@@ -119,12 +119,11 @@ export default function Friend({ friendlistUser }: FriendProps) {
         </PopoverTrigger>
         <PopoverContent
           sideOffset={5}
-          side="left"
-          align="start"
+          align="end"
           className="w-48 p-3 bg-[var(--component-background)] rounded-md shadow-lg outline outline-[var(--component-background-hover)]"
         >
           <div className="grid gap-1">
-            <h4 className="font-medium leading-none mb-2 text-sm text-[var(--font-color-muted)]">
+            <h4 className="font-medium leading-tight break-words mb-2 text-sm text-[var(--font-color-muted)]">
               {username}
             </h4>
             {confirmingRemove ? (

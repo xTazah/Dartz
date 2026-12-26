@@ -55,8 +55,7 @@ export function SettingsDropdown() {
       </PopoverTrigger>
       <PopoverContent
         sideOffset={5}
-        side="left"
-        align="start"
+        align="end"
         className="w-48 p-3 bg-[var(--component-background)] rounded-md shadow-lg outline outline-[var(--component-background-hover)]"
       >
         <div className="grid gap-1">
@@ -67,7 +66,7 @@ export function SettingsDropdown() {
           <button
             type="button"
             onClick={() => handleNavigation("/profile")}
-            className="flex items-center gap-3 w-full px-2 py-2 rounded-md text-sm text-[var(--font-color)] hover:bg-[var(--component-background-hover)] transition-colors text-left"
+            className="flex items-center gap-3 w-full px-2 py-2 rounded-md text-sm hover:bg-[var(--component-background-hover)] transition-colors text-left"
           >
             <UserIcon className="size-4" color="#6F7172" aria-hidden="true" />
             Profile
@@ -76,7 +75,7 @@ export function SettingsDropdown() {
           <button
             type="button"
             onClick={() => handleNavigation("/settings")}
-            className="flex items-center gap-3 w-full px-2 py-2 rounded-md text-sm text-[var(--font-color)] hover:bg-[var(--component-background-hover)] transition-colors text-left"
+            className="flex items-center gap-3 w-full px-2 py-2 rounded-md text-sm hover:bg-[var(--component-background-hover)] transition-colors text-left"
           >
             <Cog6ToothIcon className="size-4" color="#6F7172" aria-hidden="true" />
             Settings
