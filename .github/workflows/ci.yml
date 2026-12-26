@@ -81,3 +81,40 @@ jobs:
 
       - name: Build (no restore)
         run: dotnet build dartz-api/Dartz-API.csproj --no-restore --configuration Release
+
+  # Render builds these images on deploy; catch a broken one before that.
+  docker-build:
+    name: Docker (${{ matrix.name }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: REST API
+            context: api
+          - name: GameServer
+            context: api/Dartz.GameServer
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build image
+        run: docker build --tag dartz-ci "${{ matrix.context }}"
+
+      # An image can build and still crash on startup. /health needs no database.
+      - name: Start container and check /health
+        run: |
+          docker run --detach --name app --publish 8080:8080 \
+            --env PORT=8080 --env ASPNETCORE_HTTP_PORTS=8080 \
+            --env JWT_KEY="$(openssl rand -hex 32)" \
+            --env GAMESERVER_API_KEY="$(openssl rand -hex 32)" \
+            --env DB_SERVER=localhost --env DB_PORT=5432 --env DB_NAME=ci \
+            --env DB_USER=ci --env DB_PASSWORD=ci --env DB_TRUST_CERT=false \
+            dartz-ci
+          curl --fail --silent --show-error --output /dev/null \
+            --retry 30 --retry-delay 1 --retry-all-errors --max-time 5 \
+            http://localhost:8080/health
+
+      - name: Container logs
+        if: failure()
+        run: docker logs app
