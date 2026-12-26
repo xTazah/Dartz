@@ -26,6 +26,8 @@ namespace Dartz.Business
         public DbSet<Dart> Darts { get; set; }
         public DbSet<PlayerStats> PlayerStatsSet { get; set; }
         public DbSet<TrainingResult> TrainingResults { get; set; }
+        public DbSet<DirectMessage> DirectMessages { get; set; }
+        public DbSet<DirectMessageReaction> DirectMessageReactions { get; set; }
 
         public DataContext(DbContextOptions<DataContext> options) : base(options) { }
 
@@ -128,6 +130,37 @@ namespace Dartz.Business
                 .OnDelete(DeleteBehavior.Cascade);
 
             modelBuilder.Entity<TrainingResult>().HasIndex(r => new { r.PlayerID, r.FinishedAt });
+
+            modelBuilder.Entity<DirectMessage>()
+                .HasOne(m => m.Sender)
+                .WithMany()
+                .HasForeignKey(m => m.SenderID)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            modelBuilder.Entity<DirectMessage>()
+                .HasOne(m => m.Recipient)
+                .WithMany()
+                .HasForeignKey(m => m.RecipientID)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            modelBuilder.Entity<DirectMessage>().HasIndex(m => new { m.SenderID, m.RecipientID, m.ID });
+            modelBuilder.Entity<DirectMessage>()
+                .HasIndex(m => new { m.RecipientID, m.SenderID })
+                .HasFilter("\"ReadAt\" IS NULL");
+
+            modelBuilder.Entity<DirectMessageReaction>().HasKey(r => new { r.MessageID, r.PlayerID, r.Emoji });
+
+            modelBuilder.Entity<DirectMessageReaction>()
+                .HasOne(r => r.Message)
+                .WithMany(m => m.Reactions)
+                .HasForeignKey(r => r.MessageID)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            modelBuilder.Entity<DirectMessageReaction>()
+                .HasOne(r => r.Player)
+                .WithMany()
+                .HasForeignKey(r => r.PlayerID)
+                .OnDelete(DeleteBehavior.Cascade);
         }
     }
 }
