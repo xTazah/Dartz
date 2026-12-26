@@ -9,6 +9,11 @@ public static class GameModeLogic
     public const string Mode701 = "701";
     public const string ModeAroundTheClock = "around-the-clock";
     public const string ModeDoubleTraining = "double-training";
+    public const string ModeCheckoutTraining = "checkout-training";
+
+    public const string CheckoutDifficultyEasy = "easy";
+    public const string CheckoutDifficultyMedium = "medium";
+    public const string CheckoutDifficultyHard = "hard";
 
     public const string OutDouble = "double";
     public const string OutStraight = "straight";
@@ -16,7 +21,12 @@ public static class GameModeLogic
 
     public static readonly IReadOnlySet<string> GameModes = new HashSet<string>
     {
-        Mode301, Mode501, Mode701, ModeAroundTheClock, ModeDoubleTraining,
+        Mode301, Mode501, Mode701, ModeAroundTheClock, ModeDoubleTraining, ModeCheckoutTraining,
+    };
+
+    public static readonly IReadOnlySet<string> CheckoutDifficulties = new HashSet<string>
+    {
+        CheckoutDifficultyEasy, CheckoutDifficultyMedium, CheckoutDifficultyHard,
     };
 
     public static readonly IReadOnlySet<string> OutModes = new HashSet<string>
@@ -38,11 +48,11 @@ public static class GameModeLogic
     {
         foreach (var player in lobby.Players)
         {
-            player.Score = GetStartingScore(lobby.GameModeKey);
             player.Throws.Clear();
             player.Legs = 0;
             player.Sets = 0;
         }
+        ResetStartingScores(lobby);
         lobby.CurrentPlayerIndex = 0;
         lobby.LegStarterIndex = 0;
         lobby.CurrentLegNumber = 1;
@@ -178,7 +188,9 @@ public static class GameModeLogic
         var player = lobby.Players[lobby.CurrentPlayerIndex];
         PushSnapshot(lobby, player);
 
-        string outMode = lobby.OutMode ?? OutDouble;
+        string outMode = lobby.GameModeKey == ModeCheckoutTraining
+            ? OutDouble
+            : lobby.OutMode ?? OutDouble;
         int scoreBefore = player.Score;
         int remaining = scoreBefore;
         int finishedAtDart = -1;
@@ -205,6 +217,8 @@ public static class GameModeLogic
         {
             var empty = new ServerThrow { IsBust = true, BustDarts = dartThrow.DartsOnly() };
             Stamp(lobby, empty, scoreBefore);
+            if (lobby.GameModeKey == ModeCheckoutTraining)
+                empty.ScoreAfter = scoreBefore;
             player.Throws.Add(empty);
             AdvancePlayer(lobby);
             return (TurnResult.Bust, lobby);
@@ -216,6 +230,8 @@ public static class GameModeLogic
             // Darts after the finishing dart were never thrown.
             if (finishedAtDart < 2) { recorded.Score3 = 0; recorded.Multiplier3 = 0; }
             if (finishedAtDart < 1) { recorded.Score2 = 0; recorded.Multiplier2 = 0; }
+            if (lobby.GameModeKey == ModeCheckoutTraining)
+                recorded.ScoreAfter = 0;
         }
         Stamp(lobby, recorded, scoreBefore);
         player.Throws.Add(recorded);
@@ -226,7 +242,12 @@ public static class GameModeLogic
             return HandleLegWin(lobby, player, checkoutScore: scoreBefore);
         }
 
-        player.Score = remaining;
+        player.Score = lobby.GameModeKey == ModeCheckoutTraining
+            && lobby.CheckoutResetAfterThreeDarts
+                ? scoreBefore
+                : remaining;
+        if (lobby.GameModeKey == ModeCheckoutTraining)
+            recorded.ScoreAfter = player.Score;
         AdvancePlayer(lobby);
         return (TurnResult.Valid, lobby);
     }
@@ -325,9 +346,7 @@ public static class GameModeLogic
         }
 
         // Leg won but match continues: reset scores and rotate the leg starter.
-        int startingScore = GetStartingScore(lobby.GameModeKey);
-        foreach (var p in lobby.Players)
-            p.Score = startingScore;
+        ResetStartingScores(lobby);
 
         lobby.CurrentLegNumber++;
         lobby.LegStarterIndex = (lobby.LegStarterIndex + 1) % lobby.Players.Count;
@@ -339,5 +358,82 @@ public static class GameModeLogic
     {
         lobby.CurrentPlayerIndex =
             (lobby.CurrentPlayerIndex + 1) % lobby.Players.Count;
+    }
+
+    private static void ResetStartingScores(ServerLobby lobby)
+    {
+        if (lobby.GameModeKey != ModeCheckoutTraining)
+        {
+            int startingScore = GetStartingScore(lobby.GameModeKey);
+            foreach (var player in lobby.Players)
+                player.Score = startingScore;
+            return;
+        }
+
+        var scores = GetCheckoutTrainingScores(lobby.CheckoutDifficulty);
+        if (scores.Count == 0)
+            throw new InvalidOperationException("Checkout Training has no valid setup scores.");
+
+        if (lobby.CheckoutSameSetupForAll)
+        {
+            int score = scores[Random.Shared.Next(scores.Count)];
+            foreach (var player in lobby.Players)
+                player.Score = score;
+            return;
+        }
+
+        if (scores.Count < lobby.Players.Count)
+            throw new InvalidOperationException("There are not enough distinct checkout scores for all players.");
+
+        var shuffled = scores.ToArray();
+        for (int i = shuffled.Length - 1; i > 0; i--)
+        {
+            int j = Random.Shared.Next(i + 1);
+            (shuffled[i], shuffled[j]) = (shuffled[j], shuffled[i]);
+        }
+        for (int i = 0; i < lobby.Players.Count; i++)
+            lobby.Players[i].Score = shuffled[i];
+    }
+
+    private static IReadOnlyList<int> GetCheckoutTrainingScores(string difficulty)
+    {
+        int maxDarts = difficulty switch
+        {
+            CheckoutDifficultyEasy => 1,
+            CheckoutDifficultyMedium => 2,
+            CheckoutDifficultyHard => 3,
+            _ => throw new InvalidOperationException("Invalid Checkout Training difficulty."),
+        };
+
+        int[] dartScores = Enumerable.Range(1, 20)
+            .SelectMany(segment => new[] { segment, segment * 2, segment * 3 })
+            .Concat(new[] { 25, 50 })
+            .Distinct()
+            .ToArray();
+        int[] finishScores = Enumerable.Range(1, 20)
+            .Select(segment => segment * 2)
+            .Append(50)
+            .ToArray();
+
+        var possible = new HashSet<int>();
+        var setupSums = new HashSet<int> { 0 };
+        for (int setupDarts = 0; setupDarts < maxDarts; setupDarts++)
+        {
+            foreach (int setup in setupSums)
+            foreach (int finish in finishScores)
+            {
+                int score = setup + finish;
+                if (score <= 170)
+                    possible.Add(score);
+            }
+
+            setupSums = setupSums
+                .SelectMany(sum => dartScores
+                    .Where(dart => sum + dart <= 170)
+                    .Select(dart => sum + dart))
+                .ToHashSet();
+        }
+
+        return possible.Order().ToArray();
     }
 }

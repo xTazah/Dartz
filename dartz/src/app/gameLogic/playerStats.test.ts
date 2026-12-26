@@ -17,7 +17,9 @@ const player = (id: number, throws: Throw[], score = 501): Player => ({
 const lobby = (key: "501" | "around-the-clock", players: Player[]): Lobby => ({
   id: "X", players, spectators: [], owner: null, gameStatus: 1, currentPlayerIndex: 0,
   gameMode: { key, name: key, Icon: () => null, kind: key === "501" ? "x01" : "sequence" },
-  legs: 3, sets: 0, outMode: "double", legStarterIndex: 0, lastTurnUserId: null, winnerUserId: null,
+  legs: 3, sets: 0, outMode: "double", checkoutDifficulty: "easy",
+  checkoutResetAfterThreeDarts: false, checkoutSameSetupForAll: true,
+  legStarterIndex: 0, lastTurnUserId: null, winnerUserId: null,
 });
 
 describe("currentLegNumber", () => {

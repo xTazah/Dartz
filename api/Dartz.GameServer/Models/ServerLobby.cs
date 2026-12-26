@@ -18,6 +18,10 @@ public class ServerLobby
     /// <summary>X01 finishing rule: "double" (default), "straight" or "master".</summary>
     public string OutMode { get; set; } = GameModeLogic.OutDouble;
 
+    public string CheckoutDifficulty { get; set; } = GameModeLogic.CheckoutDifficultyEasy;
+    public bool CheckoutResetAfterThreeDarts { get; set; }
+    public bool CheckoutSameSetupForAll { get; set; } = true;
+
     public int TargetLegs { get; set; }
     public int TargetSets { get; set; }
     public int? WinnerUserId { get; set; }

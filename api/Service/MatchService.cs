@@ -27,9 +27,11 @@ namespace Dartz.Service
             {
                 GameModeKey = submission.GameModeKey,
                 // Old game servers don't send it; unknown must not be saved as "double".
-                OutMode = IsSequenceMode(submission.GameModeKey) || string.IsNullOrEmpty(submission.OutMode)
+                OutMode = IsSequenceMode(submission.GameModeKey)
                     ? null
-                    : NormalizeOutMode(submission.OutMode),
+                    : submission.GameModeKey == "checkout-training"
+                        ? OutDouble
+                        : string.IsNullOrEmpty(submission.OutMode) ? null : NormalizeOutMode(submission.OutMode),
                 Sets = submission.Sets,
                 Legs = submission.Legs,
                 WinnerPlayerID = submission.WinnerPlayerId,
@@ -217,8 +219,9 @@ namespace Dartz.Service
                 foreach (var (playerDto, throwDto) in legThrows.OrderBy(e => e.Throw.Sequence))
                 {
                     int turnNumber = ++turnCounts[playerDto.PlayerId];
+                    int scoreBefore = throwDto.ScoreBefore ?? scores[playerDto.PlayerId];
                     var turn = BuildTurn(leg, matchPlayers[playerDto.PlayerId], turnNumber,
-                        scores[playerDto.PlayerId], throwDto, submission.GameModeKey, outMode);
+                        scoreBefore, throwDto, submission.GameModeKey, outMode, throwDto.ScoreAfter);
                     scores[playerDto.PlayerId] = turn.ScoreAfter;
                     leg.Turns.Add(turn);
 
@@ -282,8 +285,9 @@ namespace Dartz.Service
                         var throwDto = playerDto.Throws[idx];
                         throwIndices[playerDto.PlayerId] = idx + 1;
 
+                        int scoreBefore = throwDto.ScoreBefore ?? scores[playerDto.PlayerId];
                         var turn = BuildTurn(leg, matchPlayers[playerDto.PlayerId], turnNumber,
-                            scores[playerDto.PlayerId], throwDto, submission.GameModeKey, outMode);
+                            scoreBefore, throwDto, submission.GameModeKey, outMode, throwDto.ScoreAfter);
                         scores[playerDto.PlayerId] = turn.ScoreAfter;
                         leg.Turns.Add(turn);
 
@@ -317,7 +321,7 @@ namespace Dartz.Service
         /// a won leg in every mode (for sequence modes: the completed sequence).
         /// </summary>
         private static Turn BuildTurn(Leg leg, MatchPlayer matchPlayer, int turnNumber, int scoreBefore,
-            MatchSubmissionThrowDto throwDto, string gameModeKey, string outMode)
+            MatchSubmissionThrowDto throwDto, string gameModeKey, string outMode, int? scoreAfterOverride)
         {
             int scoreAfter;
             int totalPoints;
@@ -333,6 +337,8 @@ namespace Dartz.Service
             else
             {
                 (scoreAfter, totalPoints, isBust) = ReplayX01Throw(scoreBefore, DartsOf(throwDto), outMode);
+                if (scoreAfterOverride.HasValue)
+                    scoreAfter = scoreAfterOverride.Value;
             }
 
             var turn = new Turn
