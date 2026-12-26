@@ -14,6 +14,7 @@ import Image from "next/image";
 import DartColorPicker from "../settings/DartColorPicker";
 import ThemeSwitcher from "../themeSwitcher/themeSwitcher";
 import { ArrowLeftIcon } from "@heroicons/react/24/solid";
+import { DEFAULT_DART_DESIGN, toDartFields } from "@/app/utils/dartDesign";
 
 type Mode = "login" | "signup";
 
@@ -49,8 +50,8 @@ export const LoginPage = () => {
   const [isSignupLoading, setIsSignupLoading] = useState(false);
 
   // Multi-step signup state
-  const [signupStep, setSignupStep] = useState(1); // 1 = credentials, 2 = color selection
-  const [signupDartColor, setSignupDartColor] = useState("#C0C0C0");
+  const [signupStep, setSignupStep] = useState(1); // 1 = credentials, 2 = dart design
+  const [signupDart, setSignupDart] = useState(DEFAULT_DART_DESIGN);
 
   const router = useRouter();
   const context = useContext(UserContext);
@@ -120,7 +121,7 @@ export const LoginPage = () => {
       const payload = {
         username: signupUsername,
         password: signupPassword,
-        dartColor: signupDartColor,
+        ...toDartFields(signupDart),
       };
       const response = await service.signup(payload);
 
@@ -301,7 +302,7 @@ export const LoginPage = () => {
                 className="mt-4 w-full bg-[var(--primary)] text-white"
                 color="primary"
               >
-                Next: Choose Dart Colour
+                Next: Design Your Darts
               </Button>
             </form>
           ) : (
@@ -317,8 +318,8 @@ export const LoginPage = () => {
                 </button>
 
                 <DartColorPicker
-                  selectedColor={signupDartColor}
-                  onColorChange={setSignupDartColor}
+                  design={signupDart}
+                  onChange={setSignupDart}
                   showInfo={true}
                 />
               </div>

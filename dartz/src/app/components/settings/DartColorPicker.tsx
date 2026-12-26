@@ -1,7 +1,10 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useId, useRef, useState } from "react";
 import dynamic from "next/dynamic";
+import { DART_MATERIALS, DartDesign, DartMaterial } from "@/app/utils/dartDesign";
+import { Segmented } from "./controls";
+import FlightPicturePicker from "./FlightPicturePicker";
 import styles from "@/app/styles/settings.module.scss";
 
 // three.js is by far the heaviest dependency; load it after the page is visible.
@@ -20,26 +23,23 @@ const DART_COLOR_PRESETS = [
 ];
 
 interface DartColorPickerProps {
-  selectedColor: string;
-  onColorChange: (color: string) => void;
+  design: DartDesign;
+  onChange: (design: DartDesign) => void;
   showInfo?: boolean;
 }
 
 /**
- * DartColorPicker component with 3D preview
+ * Colour, material and flight picture of the darts, with a 3D preview.
  * Can be used in both settings page and signup flow
  */
 export default function DartColorPicker({
-  selectedColor,
-  onColorChange,
+  design,
+  onChange,
   showInfo = false,
 }: DartColorPickerProps) {
-  const [customColor, setCustomColor] = useState(selectedColor);
-
-  // Keep the custom swatch in sync when the parent resets the colour (e.g. Discard).
-  useEffect(() => {
-    setCustomColor(selectedColor);
-  }, [selectedColor]);
+  const uid = useId();
+  const selectedColor = design.color;
+  const setColor = (color: string) => onChange({ ...design, color });
 
   // Mount the 3D preview once its box is on screen, pause it when scrolled away.
   const previewRef = useRef<HTMLDivElement>(null);
@@ -54,33 +54,32 @@ export default function DartColorPicker({
     return () => observer.disconnect();
   }, []);
 
-  const handlePresetClick = (color: string) => {
-    setCustomColor(color);
-    onColorChange(color);
-  };
-
-  const handleCustomColorChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const color = e.target.value;
-    setCustomColor(color);
-    onColorChange(color);
-  };
-
   return (
     <div className={styles.colorPickerContainer}>
       {/* 3D Dart Preview */}
       <div ref={previewRef} className={styles.dartPreview}>
-        {previewMounted && <DartPreview color={selectedColor} active={previewVisible} />}
+        {previewMounted && <DartPreview design={design} active={previewVisible} />}
+      </div>
+
+      {showInfo && (
+        <p className={styles.colorInfo}>
+          💡 You can change this later in Settings
+        </p>
+      )}
+
+      <div className={styles.colorSelection}>
+        <h3 className={styles.colorTitle} id={`${uid}-material`}>Barrel material</h3>
+        <Segmented<DartMaterial>
+          labelledBy={`${uid}-material`}
+          value={design.material}
+          onChange={(material) => onChange({ ...design, material })}
+          options={[...DART_MATERIALS]}
+        />
       </div>
 
       {/* Color Selection */}
       <div className={styles.colorSelection}>
-        <h3 className={styles.colorTitle}>Choose your dart colour</h3>
-        
-        {showInfo && (
-          <p className={styles.colorInfo}>
-            💡 You can change this later in Settings
-          </p>
-        )}
+        <h3 className={styles.colorTitle}>Colour</h3>
 
         {/* Preset Colors */}
         <div className={styles.colorPresets} role="group" aria-label="Preset dart colours">
@@ -94,7 +93,7 @@ export default function DartColorPicker({
                 selectedColor === preset.color ? styles.selected : ""
               }`}
               style={{ backgroundColor: preset.color }}
-              onClick={() => handlePresetClick(preset.color)}
+              onClick={() => setColor(preset.color)}
               title={preset.name}
             >
               {selectedColor === preset.color && (
@@ -111,12 +110,21 @@ export default function DartColorPicker({
             <input
               type="color"
               aria-label="Custom dart colour"
-              value={customColor}
-              onChange={handleCustomColorChange}
+              value={selectedColor.slice(0, 7)}
+              onChange={(e) => setColor(e.target.value)}
               className={styles.customColorInput}
             />
           </label>
         </div>
+      </div>
+
+      <div className={styles.colorSelection}>
+        <h3 className={styles.colorTitle} id={`${uid}-picture`}>Picture on the flights</h3>
+        <FlightPicturePicker
+          labelledBy={`${uid}-picture`}
+          picture={design.flightPicture}
+          onChange={(flightPicture) => onChange({ ...design, flightPicture })}
+        />
       </div>
     </div>
   );

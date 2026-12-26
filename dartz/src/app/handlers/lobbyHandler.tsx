@@ -6,6 +6,7 @@ import IdGenerator from "../utils/idGenerator";
 import { GAME_MODES, findGameMode } from "../utils/constants";
 import { withHubToast } from "../utils/hubError";
 import { toBotDifficulty } from "../gameLogic/bots";
+import { dartDesignOf, sameDartDesign } from "../utils/dartDesign";
 
 const OUT_MODES: OutMode[] = ["double", "straight", "master"];
 
@@ -28,6 +29,8 @@ export function mapServerLobbyToLobby(serverLobby: any): Lobby {
         initial: p.initial,
         profilePicture: p.profilePicture,
         dartColor: p.dartColor,
+        dartMaterial: p.dartMaterial ?? undefined,
+        flightPicture: p.flightPicture ?? null,
         bio: "",
         memberSince: new Date(),
       },
@@ -82,6 +85,23 @@ export function mapServerLobbyToLobby(serverLobby: any): Lobby {
 }
 
 /**
+ * Joining only sends the colour of the darts, so the rest follows here if it
+ * differs. A dart that looks wrong is no reason to fail joining.
+ */
+async function withOwnDarts(serverLobby: any, user: User): Promise<any> {
+  const me = serverLobby?.players?.find((p: any) => p.userId === user!.id);
+  if (!me) return serverLobby;
+  const wanted = { ...dartDesignOf(user), color: me.dartColor };
+  if (sameDartDesign(dartDesignOf(me), wanted)) return serverLobby;
+  try {
+    return await gameServerLobby.setDartDesign(serverLobby.id, wanted.material, wanted.flightPicture);
+  } catch (error) {
+    console.warn("Could not send the dart design", error);
+    return serverLobby;
+  }
+}
+
+/**
  * Thin wrapper over the game hub. Methods for user actions catch the
  * HubException the server throws when it rejects an action, show its message
  * in a toast and report success as a boolean (or null for lobby results).
@@ -112,7 +132,7 @@ class LobbyHandler {
       user!.dartColor ?? "#e42b2bff"
     );
     if (!serverLobby) return null;
-    return mapServerLobbyToLobby(serverLobby);
+    return mapServerLobbyToLobby(await withOwnDarts(serverLobby, user));
   }
 
   /** Rejects with the server's message when the password is wrong. */
@@ -120,7 +140,7 @@ class LobbyHandler {
     const serverLobby = await joinLobbyWithPassword(
       lobbyId, user!.profilePicture, user!.dartColor ?? "#e42b2bff", password
     );
-    return serverLobby ? mapServerLobbyToLobby(serverLobby) : null;
+    return serverLobby ? mapServerLobbyToLobby(await withOwnDarts(serverLobby, user)) : null;
   }
 
   static async leaveLobby(lobbyId: string, userId: number): Promise<void> {

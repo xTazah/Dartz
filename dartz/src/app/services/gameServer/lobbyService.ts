@@ -30,6 +30,16 @@ export async function joinLobby(
   );
 }
 
+/** Material and flight picture of the caller's darts. Resolves to the updated lobby. */
+export async function setDartDesign(
+  lobbyId: string,
+  material: string,
+  flightPicture: string | null
+): Promise<any> {
+  const conn = await ensureConnected();
+  return conn.invoke("SetDartDesign", lobbyId, material, flightPicture);
+}
+
 export async function leaveLobby(
   lobbyId: string,
   userId: number

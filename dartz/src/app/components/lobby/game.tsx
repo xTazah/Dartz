@@ -490,6 +490,8 @@ const Game = ({ lobby }: { lobby: Lobby }) => {
               <Suspense fallback={<div className={styles.boardLoading}>Loading dartboard…</div>}>
                 <InteractiveDartboard
                   dartColor={currentPlayer.user?.dartColor}
+                  dartMaterial={currentPlayer.user?.dartMaterial}
+                  flightPicture={currentPlayer.user?.flightPicture}
                   onSegmentClick={isMyTurn ? handleBoardClick : noop}
                   onMiss={isMyTurn ? handleBoardMiss : undefined}
                   disabled={!isMyTurn || darts.length >= MAX_DARTS || submitting}
