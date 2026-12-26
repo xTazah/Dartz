@@ -4,10 +4,12 @@ import { useEffect, useState } from 'react'
 import { CalendarDaysIcon, TrophyIcon, UsersIcon, SparklesIcon } from '@heroicons/react/24/outline'
 import {
   FlameIcon,
+  TargetIcon,
   CircleUserRoundIcon as AvatarIcon,
 } from "lucide-react";
 import styles from "@/app/styles/profile.module.scss";
 import ActivityGraph from '@/app/components/statistics/activityGraph';
+import BoardHeatmap from '@/app/components/statistics/boardHeatmap';
 import statisticsStyles from "@/app/styles/statistics.module.scss";
 import { playerQuery, playerStatsQuery } from '@/app/services/backend/queries';
 import { useQuery } from '@/app/services/backend/useQuery';
@@ -126,6 +128,11 @@ export default function FriendProfilePage({ params }: Props) {
         <div className={statisticsStyles.fullWidthCard }>
           <div className={statisticsStyles.cardLabel}><CalendarDaysIcon className="w-4 h-4" /> Activity Overview</div>
           <ActivityGraph userId={userId} />
+        </div>
+
+        <div className={statisticsStyles.fullWidthCard}>
+          <div className={statisticsStyles.cardLabel}><TargetIcon className="w-4 h-4" /> Board Heatmap</div>
+          <BoardHeatmap userId={userId} />
         </div>
 
           {/* Win Rate Card */}

@@ -1,0 +1,223 @@
+/* One hue from the theme's primary: close to the card for few darts, strong for many.
+   Untouched segments are neutral grey. */
+.heatmap {
+  --heat-empty: var(--component-background-hover);
+  --heat-low: color-mix(in oklab, var(--primary) 32%, var(--component-background));
+  --heat-high: color-mix(in oklab, var(--primary) 40%, #fff);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+:global(:root.light) .heatmap {
+  --heat-empty: #e6e8eb;
+  --heat-low: color-mix(in oklab, var(--primary) 30%, #fff);
+  --heat-high: color-mix(in oklab, var(--primary) 45%, #000);
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Phones: equal columns instead of uneven wrapping. */
+@media (max-width: 500px) {
+  .filters > [role="radiogroup"] {
+    display: grid;
+    width: 100%;
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .filters > [role="radiogroup"]:first-of-type {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .filters > [role="radiogroup"] > button {
+    padding-inline: 4px;
+  }
+}
+
+.content {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 16px 28px;
+  transition: opacity 0.15s ease;
+}
+
+.updating {
+  opacity: 0.55;
+}
+
+.message {
+  margin: 0;
+  flex: 1 1 200px;
+  text-align: center;
+  font-size: 0.85rem;
+  color: var(--font-color);
+}
+
+.boardWrapper {
+  position: relative;
+  flex: 0 1 400px;
+  min-width: min(100%, 300px);
+}
+
+.board {
+  display: block;
+  width: 100%;
+  height: auto;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.segment {
+  cursor: pointer;
+  stroke: var(--component-background);
+  stroke-width: 0.8;
+
+  &:focus {
+    outline: none;
+  }
+
+  &:focus-visible {
+    stroke: rgb(var(--foreground-rgb));
+    stroke-width: 2;
+  }
+}
+
+.numbers {
+  fill: var(--font-color);
+  font-size: 11px;
+  font-weight: 600;
+  pointer-events: none;
+}
+
+.highlight {
+  fill: none;
+  stroke: rgb(var(--foreground-rgb));
+  stroke-width: 1.8;
+  pointer-events: none;
+}
+
+.tooltip {
+  position: absolute;
+  padding: 4px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--component-outline);
+  background: var(--component-background);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+  color: rgb(var(--foreground-rgb));
+  font-size: 0.78rem;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.details {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.totals {
+  display: flex;
+  gap: 28px;
+  margin: 0;
+
+  dt {
+    font-size: 0.75rem;
+    color: var(--font-color-muted);
+  }
+
+  dd {
+    margin: 0;
+    font-size: 1.3rem;
+    font-weight: 700;
+    color: rgb(var(--foreground-rgb));
+  }
+}
+
+.heading {
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--font-color);
+}
+
+.top {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: grid;
+    grid-template-columns: 3.6em 1fr auto;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.82rem;
+    color: rgb(var(--foreground-rgb));
+  }
+}
+
+.topLabel {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.track {
+  height: 8px;
+}
+
+.bar {
+  display: block;
+  height: 100%;
+  min-width: 2px;
+  border-radius: 0 4px 4px 0;
+  background: var(--primary);
+}
+
+.topValue {
+  min-width: 6.5em;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+
+  span {
+    color: var(--font-color-muted);
+  }
+}
+
+.legend {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.72rem;
+  color: var(--font-color-muted);
+}
+
+.legendGap {
+  margin-left: 10px;
+}
+
+.emptySwatch,
+.scale {
+  height: 10px;
+  border-radius: 3px;
+}
+
+.emptySwatch {
+  width: 10px;
+  background: var(--heat-empty);
+}
+
+.scale {
+  width: 90px;
+  background: linear-gradient(in oklab to right, var(--heat-low), var(--heat-high));
+}

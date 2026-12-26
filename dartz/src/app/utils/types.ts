@@ -312,6 +312,13 @@ export interface ActivityDay {
   count: number;
 }
 
+/** How often a player's darts landed in one segment; baseScore 0 is a miss. */
+export interface SegmentCount {
+  baseScore: number;
+  multiplier: number;
+  count: number;
+}
+
 export interface MatchTrendPoint {
   matchId: number;
   date: string;
