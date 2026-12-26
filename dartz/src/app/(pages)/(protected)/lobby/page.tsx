@@ -4,23 +4,30 @@ import LobbyHandler, { mapServerLobbyToLobby } from "@/app/handlers/lobbyHandler
 import * as gameServerLobby from "@/app/services/gameServer/lobbyService";
 import { disconnectFromLobby } from "@/app/services/gameServer/lobbyService";
 import WaitingLobby from "@/app/components/lobby/waitingLobby";
+import dynamic from "next/dynamic";
 import { useSearchParams, useRouter } from "next/navigation";
 import { UserContext } from "@/app/components/userProvider/userProvider";
 import { GameMode, GameStatus, Lobby, User } from "@/app/utils/types";
 import { findGameMode, isX01Key, x01Key } from "@/app/utils/constants";
 import { getPreferences } from "@/app/utils/preferencesStore";
 import { getMatchFormat, toSetsAndLegs } from "@/app/gameLogic/matchFormat";
-import Game from "@/app/components/lobby/game";
 import LobbyCodeBadge from "@/app/components/lobby/waiting/LobbyCodeBadge";
 import { toast } from "sonner";
 import { getHubErrorMessage } from "@/app/utils/hubError";
 import LobbyPasswordPrompt from "@/app/components/lobby/LobbyPasswordPrompt";
 import { isPasswordRequired } from "@/app/services/gameServer/accessService";
 import { onReconnected } from "@/app/services/gameServer/signalRClient";
-import WinnerScreen from "@/app/components/lobby/winnerScreen";
 import InviteDropZone from "@/app/components/DragDrop/inviteDropZone";
 import { useInviteFromUrl } from "@/app/components/DragDrop/useInviteFromUrl";
-import EmoteLayer from "@/app/components/lobby/emotes/EmoteLayer";
+
+// Only the waiting room is needed to show the lobby; the rest is split off.
+const loadGame = () => import("@/app/components/lobby/game");
+const loadWinnerScreen = () => import("@/app/components/lobby/winnerScreen");
+const Game = dynamic(loadGame, {
+  loading: () => <p className="text-center text-[var(--font-color-muted)]">Loading game…</p>,
+});
+const WinnerScreen = dynamic(loadWinnerScreen);
+const EmoteLayer = dynamic(() => import("@/app/components/lobby/emotes/EmoteLayer"));
 
 /** `?mode=x01` means "X01 with the user's preferred starting score". */
 function resolveGameMode(paramMode: string | null): GameMode | undefined {
@@ -48,6 +55,22 @@ export default function LobbyPage() {
   const lobbyRef = useRef<Lobby | null>(null);
   const userRef = useRef<User | null>(null);
   const unsubscribeRef = useRef<(() => void) | null>(null);
+
+  // Fetch the game, the 3D board and its models while connecting and waiting,
+  // so that starting the game doesn't wait for them.
+  useEffect(() => {
+    const preload = () => {
+      void loadGame();
+      void loadWinnerScreen();
+      void import("@/app/components/dartboard/InteractiveDartboard");
+    };
+    if (typeof window.requestIdleCallback !== "function") {
+      const timer = setTimeout(preload, 200);
+      return () => clearTimeout(timer);
+    }
+    const handle = window.requestIdleCallback(preload, { timeout: 2000 });
+    return () => window.cancelIdleCallback(handle);
+  }, []);
 
   useEffect(() => { lobbyRef.current = lobby; }, [lobby]);
   useEffect(() => { userRef.current = user; }, [user]);
@@ -156,12 +179,15 @@ export default function LobbyPage() {
             legs: prefs.defaultLegs,
           });
           const current = joinedLobby ? toSetsAndLegs(getMatchFormat(joinedLobby)) : null;
-          if (!current || current.sets !== sets || current.legs !== legs) {
-            await LobbyHandler.changeSetsAndLegs(newLobbyId, sets, legs);
-          }
-          if (isX01Key(gameMode.key) && (!joinedLobby || joinedLobby.outMode !== prefs.defaultOutMode)) {
-            await LobbyHandler.changeOutMode(newLobbyId, prefs.defaultOutMode);
-          }
+          // Sent together to save a round trip; the server handles them in order.
+          await Promise.all([
+            !current || current.sets !== sets || current.legs !== legs
+              ? LobbyHandler.changeSetsAndLegs(newLobbyId, sets, legs)
+              : null,
+            isX01Key(gameMode.key) && (!joinedLobby || joinedLobby.outMode !== prefs.defaultOutMode)
+              ? LobbyHandler.changeOutMode(newLobbyId, prefs.defaultOutMode)
+              : null,
+          ]);
 
           history.replaceState(null, "", `/lobby?id=${activeLobbyIdRef.current}`);
           setInLobby(true);

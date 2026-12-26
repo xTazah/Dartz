@@ -1,5 +1,6 @@
-import React, { useMemo } from "react";
-import { animated, useSpring } from "@react-spring/three";
+import React, { useLayoutEffect, useMemo, useRef } from "react";
+import { useFrame, useThree } from "@react-three/fiber";
+import * as THREE from "three";
 import DartModel from "./DartModel";
 import { DartCoordinates } from "@/app/utils/dartCoordinates";
 
@@ -63,61 +64,61 @@ export default function AnimatedDart({
     );
   }, [startPosition, targetPosition]);
 
-  // Animate time from 0 to FLIGHT_TIME
-  const { time } = useSpring({
-    from: { time: 0 },
-    to: { time: FLIGHT_TIME },
-    config: { 
-      duration: FLIGHT_TIME * 1000, // Convert to milliseconds
-    },
-    onRest: () => {
-      if (onAnimationComplete) {
-        onAnimationComplete(id);
-      }
-    },
-  });
+  const groupRef = useRef<THREE.Group>(null);
+  const startedAt = useRef<number | null>(null);
+  /** Flight whose end position has been applied; null while in the air. */
+  const settled = useRef<object | null>(null);
+  const completed = useRef(false);
+  const invalidate = useThree((state) => state.invalidate);
 
-  // Interpolate position using kinematic equations
-  const position = time.to((t) => {
+  // The board only renders on demand: request the first frame of a (new) flight.
+  useLayoutEffect(() => invalidate(), [initialVelocities, invalidate]);
+
+  /** Places the dart `t` seconds into its flight. */
+  const applyFlight = (group: THREE.Group, t: number) => {
     const { vx0, vy0, vz0 } = initialVelocities;
-    
+
     // X and Z: linear motion (no gravity)
-    const x = startPosition[0] + vx0 * t;
-    const z = startPosition[2] + vz0 * t;
-    
-    // Y: projectile motion with gravity
-    // y = y0 + vy0*t - 0.5*g*t²
-    const y = startPosition[1] + vy0 * t - 0.5 * GRAVITY * t * t;
-    
-    return [x, y, z] as [number, number, number];
-  });
+    // Y: projectile motion with gravity, y = y0 + vy0*t - 0.5*g*t²
+    group.position.set(
+      startPosition[0] + vx0 * t,
+      startPosition[1] + vy0 * t - 0.5 * GRAVITY * t * t,
+      startPosition[2] + vz0 * t
+    );
 
-  // Interpolate rotation to follow velocity vector (tangent to trajectory)
-  const rotation = time.to((t) => {
-    const { vx0, vy0, vz0 } = initialVelocities;
-    
-    // Current velocity components
-    const vx = vx0; // Constant (no air resistance)
-    const vy = vy0 - GRAVITY * t; // Decreases due to gravity
-    const vz = vz0; // Constant (no air resistance)
-    
-    // Pitch: angle from horizontal based on vertical velocity
-    // Positive vy = pointing up, negative vy = pointing down
-    const horizontalSpeed = Math.sqrt(vx * vx + vz * vz);
-    const pitch = Math.atan2(vy, horizontalSpeed);
-    
+    // Rotation follows the velocity vector (tangent to the trajectory).
+    // Pitch: positive vy = pointing up, negative vy = pointing down
+    const vy = vy0 - GRAVITY * t;
+    const pitch = Math.atan2(vy, Math.sqrt(vx0 * vx0 + vz0 * vz0));
     // Yaw: horizontal aiming direction based on start and end position
-    const yaw = -Math.atan2(vx, -vz);
-    
-    return [pitch, yaw, 0] as [number, number, number];
+    const yaw = -Math.atan2(vx0, -vz0);
+    group.rotation.set(pitch, yaw, 0);
+  };
+
+  // Keep asking for frames until the dart has landed.
+  useFrame(() => {
+    const group = groupRef.current;
+    if (!group || settled.current === initialVelocities) return;
+    if (startedAt.current === null) startedAt.current = performance.now();
+    const t = Math.min((performance.now() - startedAt.current) / 1000, FLIGHT_TIME);
+    applyFlight(group, t);
+    if (t < FLIGHT_TIME) {
+      invalidate();
+    } else {
+      settled.current = initialVelocities;
+      if (!completed.current) {
+        completed.current = true;
+        onAnimationComplete?.(id);
+      }
+    }
   });
 
   // Random roll angle so dart fins aren't always oriented the same
   const randomRoll = useMemo(() => Math.random() * Math.PI * 2, []);
 
   return (
-    <animated.group position={position as any} rotation={rotation as any}>
+    <group ref={groupRef} position={startPosition}>
       <DartModel position={[0, 0, 0]} rotation={[0, 0, randomRoll]} color={color} />
-    </animated.group>
+    </group>
   );
 }

@@ -1,6 +1,6 @@
 import { DartboardSegment } from "./dartboardSegments";
 import { Multiplier } from "./types";
-import * as THREE from "three";
+import type * as THREE from "three";
 
 export interface DartCoordinates {
   x: number;

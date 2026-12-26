@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useState, useMemo, Suspense, memo, useCallback } from "react";
+import React, { useState, useMemo, Suspense, memo, useCallback, useRef } from "react";
 import { Canvas } from "@react-three/fiber";
-import { OrbitControls, Html, useTexture, Preload } from "@react-three/drei";
+import { OrbitControls, Html, useTexture } from "@react-three/drei";
 import * as THREE from "three";
 import {
   DARTBOARD_SEGMENTS,
@@ -11,6 +11,11 @@ import {
 import { Multiplier } from "@/app/utils/types";
 import { DartCoordinates } from "@/app/utils/dartCoordinates";
 import AnimatedDart from "./AnimatedDart";
+
+const BOARD_TEXTURE_URL = "/models/Dartboard/dartboard.jpg";
+
+// Fetched as soon as this chunk loads (the dart model preloads itself in DartModel).
+if (typeof window !== "undefined") useTexture.preload(BOARD_TEXTURE_URL);
 
 export interface DartInstance {
   id: string;
@@ -98,9 +103,9 @@ const SegmentOverlay = memo(function SegmentOverlay({
   segment: DartboardSegment;
   boardRadius: number;
   isHovered: boolean;
-  onPointerEnter: () => void;
+  onPointerEnter: (id: string) => void;
   onPointerLeave: () => void;
-  onClick: (event: any) => void; // Use any for now, Three.js event types are complex
+  onClick: (segment: DartboardSegment, event: any) => void; // Use any for now, Three.js event types are complex
   disabled: boolean;
 }) {
   const geometry = useMemo(() => {
@@ -128,7 +133,7 @@ const SegmentOverlay = memo(function SegmentOverlay({
       geometry={geometry}
       onPointerEnter={(e) => {
         e.stopPropagation();
-        if (!disabled) onPointerEnter();
+        if (!disabled) onPointerEnter(segment.id);
       }}
       onPointerLeave={(e) => {
         e.stopPropagation();
@@ -136,10 +141,12 @@ const SegmentOverlay = memo(function SegmentOverlay({
       }}
       onClick={(e) => {
         e.stopPropagation();
-        if (!disabled) onClick(e);
+        if (!disabled) onClick(segment, e);
       }}
     >
+      {/* Invisible materials still receive pointer events but cost no draw call. */}
       <meshBasicMaterial
+        visible={isHovered}
         color={hoverColor}
         transparent
         opacity={isHovered ? 0.4 : 0}
@@ -197,7 +204,7 @@ const DartboardTexture = memo(function DartboardTexture({
 }: {
   radius: number;
 }) {
-  const texture = useTexture("/models/Dartboard/dartboard.jpg");
+  const texture = useTexture(BOARD_TEXTURE_URL);
 
   return (
     <mesh>
@@ -255,28 +262,24 @@ const DartboardScene = memo(function DartboardScene({
   const [isHoveringMiss, setIsHoveringMiss] = useState(false);
   const boardRadius = 2;
 
-  // memoize callbacks to prevent re-renders
-  const handlePointerEnter = useCallback(
-    (id: string) => () => setHoveredSegment(id),
-    []
-  );
+  // Stable callbacks, so the memoised segments only re-render when they change
+  const onSegmentClickRef = useRef(onSegmentClick);
+  onSegmentClickRef.current = onSegmentClick;
+  const handlePointerEnter = useCallback((id: string) => setHoveredSegment(id), []);
   const handlePointerLeave = useCallback(() => setHoveredSegment(null), []);
-  const handleClick = useCallback(
-    (score: number, multiplier: Multiplier) => (event: any) => {
-      // Extract click position from the raycaster event
-      const intersection = event.intersections?.[0];
-      const clickPosition = intersection?.point || new THREE.Vector3(0, 0, 0);
-      
-      const coordinates: DartCoordinates = {
-        x: clickPosition.x,
-        y: clickPosition.y,
-        z: 0,
-      };
-      
-      onSegmentClick(score, multiplier, coordinates);
-    },
-    [onSegmentClick]
-  );
+  const handleClick = useCallback((segment: DartboardSegment, event: any) => {
+    // Extract click position from the raycaster event
+    const intersection = event.intersections?.[0];
+    const clickPosition = intersection?.point || new THREE.Vector3(0, 0, 0);
+
+    const coordinates: DartCoordinates = {
+      x: clickPosition.x,
+      y: clickPosition.y,
+      z: 0,
+    };
+
+    onSegmentClickRef.current(segment.score, segment.multiplier, coordinates);
+  }, []);
 
   // find hovered segment for tooltip
   const hoveredSegmentData = useMemo(
@@ -309,9 +312,9 @@ const DartboardScene = memo(function DartboardScene({
             segment={segment}
             boardRadius={boardRadius}
             isHovered={hoveredSegment === segment.id}
-            onPointerEnter={handlePointerEnter(segment.id)}
+            onPointerEnter={handlePointerEnter}
             onPointerLeave={handlePointerLeave}
-            onClick={handleClick(segment.score, segment.multiplier)}
+            onClick={handleClick}
             disabled={disabled}
           />
         ))}
@@ -355,19 +358,18 @@ const DartboardScene = memo(function DartboardScene({
       {darts && darts.length > 0 && (
         <group>
           {darts.map((dart) => (
-            <AnimatedDart
-              key={dart.id}
-              id={dart.id}
-              targetPosition={dart.position}
-              onAnimationComplete={onDartAnimationComplete}
-              color={dartColor}
-            />
+            // Own boundary: a model still loading must not blank the whole board.
+            <Suspense key={dart.id} fallback={null}>
+              <AnimatedDart
+                id={dart.id}
+                targetPosition={dart.position}
+                onAnimationComplete={onDartAnimationComplete}
+                color={dartColor}
+              />
+            </Suspense>
           ))}
         </group>
       )}
-
-      {/* Preload dart model once for all darts */}
-      <Preload all />
 
       {/* Orbit controls for viewing */}
       <OrbitControls
@@ -401,7 +403,9 @@ const InteractiveDartboard = memo(function InteractiveDartboard({
         background: "transparent",
       }}
     >
+      {/* Nothing moves on its own: render only on changes and while a dart flies. */}
       <Canvas
+        frameloop="demand"
         camera={{ position: [0, 0, 5], fov: 45 }}
         style={{ 
           cursor: disabled ? "not-allowed" : "crosshair",
