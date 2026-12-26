@@ -124,8 +124,9 @@ export interface LobbyInvite {
 }
 
 export interface FriendRequest {
-  userId: number; //sender
-  username: string; //sender
+  key: string;
+  senderUserId: number;
+  senderUsername: string;
 }
 
 export interface FriendlistUser {

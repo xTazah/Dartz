@@ -23,8 +23,7 @@
 }
 
 .circle{
-    min-width: 25px;
-    min-height: 25px;;
+    flex-shrink: 0; // stays round when the column is narrow
     width:40px;
     height:40px;
     display: flex;
@@ -55,8 +54,7 @@
 }
 
 .friendCircle{
-    min-width: 30px;
-    min-height:30px;
+    flex-shrink: 0;
     width:35px;
     height:35px;
     display: flex;
