@@ -15,6 +15,8 @@ interface NumberPadProps {
   canBackspace: boolean;
   /** Pending keyboard input, shown as a hint. */
   keyboardBuffer?: string;
+  /** Explains the keys on desktop. */
+  keyboardHelp?: string;
 }
 
 const SEGMENTS = Array.from({ length: 20 }, (_, i) => i + 1);
@@ -31,6 +33,7 @@ export default function NumberPad({
   full,
   canBackspace,
   keyboardBuffer,
+  keyboardHelp = "Keyboard: numbers, D / T, B = bull, 0 = miss, Enter = confirm",
 }: NumberPadProps) {
   const tap = (score: number) => {
     onDart(score, score === 0 ? Multiplier.Single : modifier);
@@ -114,7 +117,7 @@ export default function NumberPad({
         ) : modifier !== Multiplier.Single ? (
           <>Next dart: {modifier === Multiplier.Double ? "double" : "treble"}</>
         ) : (
-          <span className={styles.desktopOnly}>Keyboard: numbers, D / T, B = bull, 0 = miss, Enter = confirm</span>
+          <span className={styles.desktopOnly}>{keyboardHelp}</span>
         )}
       </p>
     </div>

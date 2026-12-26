@@ -1,0 +1,417 @@
+// The training page: overview, running drill and its result.
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px;
+  max-width: 640px;
+  margin: 0 auto;
+  width: 100%;
+
+  @media (max-width: 700px) {
+    padding: 0;
+  }
+}
+
+.title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: rgb(var(--foreground-rgb));
+}
+
+.subtitle {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--secondary);
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  background: var(--component-background);
+  border: 1px solid var(--component-outline);
+  border-radius: 14px;
+}
+
+.cardLabel {
+  margin: 0;
+  font-size: 0.7rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color: var(--font-color);
+}
+
+.caption {
+  display: block;
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--font-color-muted);
+}
+
+// ============ buttons ============
+
+%button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-weight: 700;
+  touch-action: manipulation; // quick taps must not zoom
+
+  &:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+}
+
+.primaryButton {
+  @extend %button;
+  min-height: 52px;
+  padding: 10px 24px;
+  align-self: stretch;
+  border-radius: 12px;
+  background: var(--primary);
+  color: var(--on-primary);
+
+  &:hover:not(:disabled) {
+    background: var(--primary-hover);
+  }
+}
+
+.secondaryButton {
+  @extend %button;
+  min-height: 44px;
+  margin-left: auto;
+  padding: 8px 20px;
+  border: 1px solid var(--primary);
+  border-radius: 10px;
+  color: var(--primary);
+
+  &:hover {
+    background: rgba(var(--primary-rgb), 0.1);
+  }
+}
+
+.textButton {
+  @extend %button;
+  min-height: 40px;
+  padding: 6px 12px;
+  align-self: center;
+  border-radius: 8px;
+  font-size: 0.85rem;
+  color: var(--font-color-muted);
+
+  &:hover:not(:disabled) {
+    background: var(--component-background-hover);
+  }
+}
+
+.iconButton {
+  @extend %button;
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  background: var(--component-background);
+  border: 1px solid var(--component-outline);
+  color: var(--primary);
+
+  &:hover {
+    border-color: var(--primary);
+  }
+}
+
+// ============ overview ============
+
+.drills,
+.progressList {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.drill {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--component-background-hover);
+}
+
+.drillName {
+  display: block;
+  font-weight: 700;
+  color: rgb(var(--foreground-rgb));
+}
+
+.kinds {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+
+  @media (max-width: 420px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.kind {
+  @extend %button;
+  min-height: 44px;
+  border-radius: 10px;
+  border: 1px solid var(--component-outline);
+  font-size: 0.85rem;
+  color: var(--font-color);
+}
+
+.kindActive {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--on-primary);
+}
+
+.pickRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.targetLabel {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.85rem;
+  color: var(--font-color);
+}
+
+.select {
+  min-height: 44px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--component-outline);
+  background: var(--component-background-hover);
+  color: rgb(var(--foreground-rgb));
+}
+
+// ============ progress ============
+
+.progressItem {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--component-background-hover);
+}
+
+.progressText {
+  min-width: 0;
+}
+
+.facts {
+  display: block;
+  font-size: 0.85rem;
+  color: rgb(var(--foreground-rgb));
+}
+
+.sparkline {
+  width: 160px;
+  height: 40px;
+  flex-shrink: 0;
+}
+
+.baseline {
+  stroke: var(--component-outline);
+  stroke-width: 1;
+}
+
+.line {
+  fill: none;
+  stroke: var(--primary);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.dot {
+  fill: var(--primary);
+  stroke: var(--component-background-hover);
+  stroke-width: 2;
+}
+
+.loading {
+  height: 62px;
+  border-radius: 10px;
+  background: var(--component-background-hover);
+}
+
+// ============ running drill ============
+
+.drillHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.counters {
+  display: flex;
+  justify-content: space-between;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: rgb(var(--foreground-rgb));
+}
+
+.bar {
+  width: 100%;
+  height: 6px;
+  appearance: none;
+  border: none;
+  border-radius: 3px;
+  overflow: hidden;
+  background: var(--component-background-hover);
+
+  &::-webkit-progress-bar {
+    background: var(--component-background-hover);
+  }
+
+  &::-webkit-progress-value {
+    background: var(--primary);
+  }
+
+  &::-moz-progress-bar {
+    background: var(--primary);
+  }
+}
+
+.hitMiss,
+.scoring {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.bigButton {
+  @extend %button;
+  min-height: 110px;
+  border-radius: 16px;
+  border: 2px solid var(--component-outline);
+  background: var(--component-background-hover);
+  font-size: 1.8rem;
+  color: rgb(var(--foreground-rgb));
+
+  &:active {
+    transform: scale(0.97);
+  }
+}
+
+.hit {
+  border-color: var(--primary);
+  background: rgba(var(--primary-rgb), 0.14);
+}
+
+.turnLine {
+  margin: 0;
+  text-align: center;
+  color: var(--font-color);
+}
+
+.previous {
+  margin: 0;
+  text-align: center;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--font-color-muted);
+}
+
+.finished { color: var(--primary); }
+.bust { color: var(--danger); }
+.missed { color: var(--warning); }
+
+.scoreCard {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.score {
+  font-size: 3rem;
+  font-weight: 800;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  color: rgb(var(--foreground-rgb));
+}
+
+.hint {
+  font-weight: 700;
+  color: var(--primary);
+}
+
+.slots {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+// ============ result ============
+
+.result {
+  align-items: center;
+  text-align: center;
+
+  p {
+    margin: 0;
+    color: var(--font-color);
+  }
+}
+
+.compare {
+  font-weight: 700;
+}
+
+.result .error {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+// On phones the whole checkout drill, pad included, has to fit on the screen.
+@media (max-width: 700px) {
+  .checkout {
+    gap: 6px;
+    padding: 10px;
+
+    .scoreCard {
+      flex-direction: row;
+      justify-content: center;
+      align-items: baseline;
+      gap: 12px;
+    }
+
+    .score {
+      font-size: 2.4rem;
+    }
+
+    .caption {
+      font-size: 0.7rem;
+    }
+
+    .slots > * {
+      padding-block: 2px;
+      gap: 0;
+    }
+  }
+}

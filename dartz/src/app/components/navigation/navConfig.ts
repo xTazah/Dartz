@@ -1,4 +1,5 @@
 import {
+  AcademicCapIcon,
   HomeIcon,
   UserCircleIcon,
   ChartPieIcon,
@@ -29,6 +30,13 @@ export const NAV_ITEMS: NavItem[] = [
     path: "/statistics",
     Icon: ChartPieIcon,
     isActive: (p) => p.startsWith("/statistics") || p.startsWith("/match"),
+  },
+  {
+    key: "training",
+    label: "Training",
+    path: "/training",
+    Icon: AcademicCapIcon,
+    isActive: (p) => p.startsWith("/training"),
   },
   {
     key: "profile",

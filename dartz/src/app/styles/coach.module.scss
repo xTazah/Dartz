@@ -55,6 +55,31 @@
   color: var(--font-color-muted);
 }
 
+.practise {
+  align-self: flex-start;
+  padding: 8px 18px;
+  border-radius: 10px;
+  background: var(--primary);
+  color: var(--on-primary);
+  font-size: 0.85rem;
+  font-weight: 700;
+
+  &:hover {
+    background: var(--primary-hover);
+  }
+}
+
+.practiseQuiet {
+  align-self: flex-start;
+  color: var(--primary);
+  font-size: 0.8rem;
+  font-weight: 600;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
 /* The statistics skeleton is as tall as a whole card. */
 .loading {
   composes: skeleton from "./statistics.module.scss";
