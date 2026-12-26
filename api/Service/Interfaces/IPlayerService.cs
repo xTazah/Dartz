@@ -4,7 +4,7 @@ namespace Dartz.Service.Interfaces
 {
     public interface IPlayerService
     {
-        int AddPlayer(Player player, string? dartColor = null);
+        int AddPlayer(Player player, DartDesign? dart = null);
         void UpdatePlayer(Player player);
         /// <summary>Hashes and stores a new password for the player.</summary>
         void SetPassword(int playerId, string newPassword);
@@ -18,6 +18,6 @@ namespace Dartz.Service.Interfaces
         PlayerSettings GetPlayerSettings(int playerId);
         Task<PlayerSettings?> GetPlayerSettingsAsync(int playerId);
         void UpdatePlayerSettings(PlayerSettings settings);
-        void CreatePlayerSettings(int playerId, string? dartColor = null);
+        void CreatePlayerSettings(int playerId, DartDesign? dart = null);
     }
 }

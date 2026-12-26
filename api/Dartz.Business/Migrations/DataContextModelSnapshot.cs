@@ -237,6 +237,12 @@ namespace Dartz.Business.Migrations
                     b.Property<string>("DartColor")
                         .HasColumnType("text");
 
+                    b.Property<string>("DartMaterial")
+                        .HasColumnType("text");
+
+                    b.Property<string>("FlightPicture")
+                        .HasColumnType("text");
+
                     b.Property<int>("PlayerID")
                         .HasColumnType("integer");
 

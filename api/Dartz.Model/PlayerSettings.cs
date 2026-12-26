@@ -15,5 +15,17 @@ namespace Dartz.Model
         public int PlayerID { get; set; }
         public bool AllowNoAuth {  get; set; }
         public string? DartColor { get; set; } = "#e42b2bff"; // Default red
+        /// <summary>See <see cref="DartDesign"/>; null if never chosen.</summary>
+        public string? DartMaterial { get; set; }
+        /// <summary>Picture on the dart's flights as a data URL, or null.</summary>
+        public string? FlightPicture { get; set; }
+
+        public void Apply(DartDesign design)
+        {
+            DartColor = design.Color ?? DartColor;
+            DartMaterial = design.Material ?? DartMaterial;
+            if (design.FlightPicture != null)
+                FlightPicture = design.FlightPicture == "" ? null : design.FlightPicture;
+        }
     }
 }

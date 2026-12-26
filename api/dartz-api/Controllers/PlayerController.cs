@@ -106,20 +106,23 @@ namespace Dartz_API.Controllers
             {
                 return BadRequest("Username already exists");
             }
+            var dart = new DartDesign(p.DartColor, p.DartMaterial, p.FlightPicture);
+            if (dart.Error() is { } dartError) return BadRequest(dartError);
+
             var player = new Player()
             {
                 Username=p.Username,
                 PasswordHash= p.Password
             };
 
-            _playerService.AddPlayer(player, p.DartColor);
+            _playerService.AddPlayer(player, dart);
 
             // "auto" login the user by issuing a JWT in the HttpOnly cookie
             var token = IssueAuthCookie(player.ID, player.Username);
 
             var settings = _playerService.GetPlayerSettings(player.ID);
             var dartColor = settings?.DartColor ?? PlayerSettings.FallbackDartColor;
-            return Ok(new FrontendUser { Id = player.ID, Initial = player.Initial, Username = player.Username, DartColor = dartColor, AllowNoAuth = settings?.AllowNoAuth ?? false, Token = token });
+            return Ok(new FrontendUser { Id = player.ID, Initial = player.Initial, Username = player.Username, DartColor = dartColor, DartMaterial = settings?.DartMaterial, FlightPicture = settings?.FlightPicture, AllowNoAuth = settings?.AllowNoAuth ?? false, Token = token });
         }
 
         [HttpPost("login")]
@@ -151,7 +154,7 @@ namespace Dartz_API.Controllers
 
             var settings = _playerService.GetPlayerSettings(user.ID);
             var dartColor = settings?.DartColor ?? PlayerSettings.FallbackDartColor;
-            return Ok(new FrontendUser { Id = user.ID, Initial = user.Initial, Username = user.Username, DartColor = dartColor, AllowNoAuth = settings?.AllowNoAuth ?? false, ProfilePicture=user.ProfilePicture, Bio=user.Bio, MemberSince=user.MemberSince, Token = token });
+            return Ok(new FrontendUser { Id = user.ID, Initial = user.Initial, Username = user.Username, DartColor = dartColor, DartMaterial = settings?.DartMaterial, FlightPicture = settings?.FlightPicture, AllowNoAuth = settings?.AllowNoAuth ?? false, ProfilePicture=user.ProfilePicture, Bio=user.Bio, MemberSince=user.MemberSince, Token = token });
         }
 
         [HttpPost("editProfile")]
@@ -296,6 +299,8 @@ namespace Dartz_API.Controllers
                 initial = target.Initial,
                 profilePicture = target.ProfilePicture,
                 dartColor = settings?.DartColor ?? PlayerSettings.FallbackDartColor,
+                dartMaterial = settings?.DartMaterial,
+                flightPicture = settings?.FlightPicture,
             });
         }
 
@@ -360,7 +365,12 @@ namespace Dartz_API.Controllers
                 return Forbid();
             }
 
-            _playerService.UpdatePlayerSettings(settings);
+            var dart = new DartDesign(settings.DartColor, settings.DartMaterial, settings.FlightPicture);
+            if (dart.Error() is { } dartError) return BadRequest(dartError);
+
+            existing.Apply(dart);
+            existing.AllowNoAuth = settings.AllowNoAuth;
+            _playerService.UpdatePlayerSettings(existing);
             return Ok();
         }
 
@@ -375,7 +385,7 @@ namespace Dartz_API.Controllers
             if (settings == null)
             {
                 // Create settings for existing users who don't have them
-                _playerService.CreatePlayerSettings(dto.PlayerId, dto.DartColor);
+                _playerService.CreatePlayerSettings(dto.PlayerId, new DartDesign(dto.DartColor));
                 return Ok();
             }
             settings.DartColor = dto.DartColor;
@@ -390,16 +400,19 @@ namespace Dartz_API.Controllers
             if (callerId == null) return Unauthorized();
             if (dto.PlayerId != callerId.Value) return Forbid();
 
+            var dart = new DartDesign(dto.DartColor, dto.DartMaterial, dto.FlightPicture);
+            if (dart.Error() is { } dartError) return BadRequest(dartError);
+
             var settings = _playerService.GetPlayerSettings(dto.PlayerId);
             if (settings == null)
             {
                 // Create settings for existing users who don't have them
-                _playerService.CreatePlayerSettings(dto.PlayerId, dto.DartColor);
+                _playerService.CreatePlayerSettings(dto.PlayerId, dart);
                 settings = _playerService.GetPlayerSettings(dto.PlayerId);
             }
             if (settings != null)
             {
-                settings.DartColor = dto.DartColor;
+                settings.Apply(dart);
                 settings.AllowNoAuth = dto.AllowNoAuth;
                 _playerService.UpdatePlayerSettings(settings);
             }
@@ -430,6 +443,8 @@ namespace Dartz_API.Controllers
     {
         public int PlayerId { get; set; }
         public string? DartColor { get; set; }
+        public string? DartMaterial { get; set; }
+        public string? FlightPicture { get; set; }
         public bool AllowNoAuth { get; set; }
     }
 }

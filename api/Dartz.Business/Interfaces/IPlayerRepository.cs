@@ -20,6 +20,6 @@ namespace Dartz.Business.Interfaces
         PlayerSettings GetPlayerSettings(int playerId);
         Task<PlayerSettings?> GetPlayerSettingsAsync(int playerId);
         void UpdatePlayerSettings(PlayerSettings settings);
-        void CreatePlayerSettings(int playerId, string? dartColor = null);
+        void CreatePlayerSettings(int playerId, DartDesign? dart = null);
     }
 }
