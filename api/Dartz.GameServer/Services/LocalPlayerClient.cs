@@ -5,7 +5,8 @@ using Microsoft.AspNetCore.SignalR;
 namespace Dartz.GameServer.Services;
 
 /// <summary>Public profile of an account that is added as a local player.</summary>
-public record LocalPlayerProfile(int Id, string Username, string Initial, string? ProfilePicture, string? DartColor);
+public record LocalPlayerProfile(int Id, string Username, string Initial, string? ProfilePicture, string? DartColor,
+    string? DartMaterial = null, string? FlightPicture = null);
 
 /// <summary>
 /// Server-to-server client that asks the REST API whether a user may add another
