@@ -44,6 +44,9 @@ public class ServerLobby
 
     [JsonIgnore] public LobbyAccess Access { get; } = new();
 
+    /// <summary>Sent on its own, not with every lobby update.</summary>
+    [JsonIgnore] public LobbyChat Chat { get; } = new();
+
     /// <summary>Since when no human is connected; null while someone is (or nobody joined yet).</summary>
     [JsonIgnore] public DateTime? AbandonedSince { get; set; }
 
