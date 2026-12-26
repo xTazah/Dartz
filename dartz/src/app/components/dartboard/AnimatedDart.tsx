@@ -3,17 +3,20 @@ import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import DartModel from "./DartModel";
 import { DartCoordinates } from "@/app/utils/dartCoordinates";
+import { DartDesign } from "@/app/utils/dartDesign";
 
 interface AnimatedDartProps {
   id: string;
   targetPosition: DartCoordinates;
   onAnimationComplete?: (id: string) => void;
-  color?: string; // Hex color for dart customization
+  design: DartDesign;
 }
 
 // Physics constants (scaled for visual effect)
 const GRAVITY = 10; // Gravity acceleration in units/s²
 const FLIGHT_TIME = 0.2; // Flight duration in seconds (200ms)
+/** Darts hang in the board with their flights a little lower than the tip. */
+const HANG_ANGLE = 0.265;
 
 /**
  * Calculates initial velocities needed to hit target under gravity
@@ -44,7 +47,7 @@ export default function AnimatedDart({
   id,
   targetPosition,
   onAnimationComplete,
-  color,
+  design,
 }: AnimatedDartProps) {
   
   // Start position: in front of the board, offset based on target
@@ -118,7 +121,9 @@ export default function AnimatedDart({
 
   return (
     <group ref={groupRef} position={startPosition}>
-      <DartModel position={[0, 0, 0]} rotation={[0, 0, randomRoll]} color={color} />
+      <group rotation={[HANG_ANGLE, 0, randomRoll]}>
+        <DartModel design={design} />
+      </group>
     </group>
   );
 }

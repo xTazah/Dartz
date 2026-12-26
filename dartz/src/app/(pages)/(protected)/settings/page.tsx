@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useContext, useEffect, useState } from "react";
+import React, { useContext, useEffect, useMemo, useState } from "react";
 import { UserContext } from "@/app/components/userProvider/userProvider";
 import DartColorPicker from "@/app/components/settings/DartColorPicker";
 import ChangePasswordForm from "@/app/components/settings/ChangePasswordForm";
@@ -19,11 +19,10 @@ import {
   OutMode,
   X01Start,
 } from "@/app/utils/preferencesStore";
+import { dartDesignOf, sameDartDesign, toDartFields } from "@/app/utils/dartDesign";
 import styles from "@/app/styles/settings.module.scss";
 import { toast } from "sonner";
 import { Cog6ToothIcon, CheckCircleIcon } from "@heroicons/react/24/solid";
-
-const DEFAULT_DART_COLOR = "#C0C0C0";
 
 export default function SettingsPage() {
   const context = useContext(UserContext);
@@ -40,27 +39,31 @@ export default function SettingsPage() {
   }, []);
 
   /* ---------- Account settings (explicit save) ---------- */
-  const [dartColor, setDartColor] = useState(user?.dartColor ?? DEFAULT_DART_COLOR);
+  const [dart, setDart] = useState(() => dartDesignOf(user));
   const [allowNoAuth, setAllowNoAuth] = useState(user?.allowNoAuth ?? false);
-  const [originalDartColor, setOriginalDartColor] = useState(user?.dartColor ?? DEFAULT_DART_COLOR);
+  const [originalDart, setOriginalDart] = useState(dart);
   const [originalAllowNoAuth, setOriginalAllowNoAuth] = useState(user?.allowNoAuth ?? false);
   const [isSaving, setIsSaving] = useState(false);
   const [showSaved, setShowSaved] = useState(false);
 
-  const hasChanges = dartColor !== originalDartColor || allowNoAuth !== originalAllowNoAuth;
+  const hasChanges = !sameDartDesign(dart, originalDart) || allowNoAuth !== originalAllowNoAuth;
 
   // Re-seed only when the saved values change, not on every change to the user
   // object (e.g. a refreshed token), which would discard unsaved edits.
   const userId = user?.id;
-  const savedDartColor = user?.dartColor ?? DEFAULT_DART_COLOR;
+  const { dartColor, dartMaterial, flightPicture } = user ?? {};
+  const savedDart = useMemo(
+    () => dartDesignOf({ dartColor, dartMaterial, flightPicture }),
+    [dartColor, dartMaterial, flightPicture]
+  );
   const savedAllowNoAuth = user?.allowNoAuth ?? false;
   useEffect(() => {
     if (userId === undefined) return;
-    setDartColor(savedDartColor);
+    setDart(savedDart);
     setAllowNoAuth(savedAllowNoAuth);
-    setOriginalDartColor(savedDartColor);
+    setOriginalDart(savedDart);
     setOriginalAllowNoAuth(savedAllowNoAuth);
-  }, [userId, savedDartColor, savedAllowNoAuth]);
+  }, [userId, savedDart, savedAllowNoAuth]);
 
   // Browser warning for unsaved changes
   useEffect(() => {
@@ -82,7 +85,7 @@ export default function SettingsPage() {
   }, [showSaved]);
 
   const handleDiscard = () => {
-    setDartColor(originalDartColor);
+    setDart(originalDart);
     setAllowNoAuth(originalAllowNoAuth);
   };
 
@@ -90,9 +93,9 @@ export default function SettingsPage() {
     if (!user?.id) return;
     setIsSaving(true);
     try {
-      await new PlayerService().updateAllSettings(user.id, dartColor, allowNoAuth);
-      context?.setUser({ ...user, dartColor, allowNoAuth });
-      setOriginalDartColor(dartColor);
+      await new PlayerService().updateAllSettings(user.id, dart, allowNoAuth);
+      context?.setUser({ ...user, ...toDartFields(dart), allowNoAuth });
+      setOriginalDart(dart);
       setOriginalAllowNoAuth(allowNoAuth);
       setShowSaved(true);
     } catch (error) {
@@ -137,7 +140,7 @@ export default function SettingsPage() {
       <section className={styles.settingsSection} aria-labelledby="sec-appearance">
         <h2 className={styles.sectionTitle} id="sec-appearance">Appearance</h2>
         <p className={styles.sectionDescription}>
-          Choose how Dartz looks and which colour your darts have in lobbies.
+          Choose how Dartz looks and what your darts look like.
         </p>
 
         <SettingRow
@@ -162,13 +165,13 @@ export default function SettingsPage() {
 
         <SettingRow
           stacked
-          label="Dart colour"
+          label="Your darts"
           scope="account"
-          hint="Shown to other players in game lobbies."
+          hint="Everyone in a lobby sees them when you throw."
         >
           {() => (
-            <DartColorPicker selectedColor={dartColor} onColorChange={(c) => {
-              setDartColor(c);
+            <DartColorPicker design={dart} onChange={(d) => {
+              setDart(d);
               setShowSaved(false);
             }} />
           )}
@@ -394,7 +397,7 @@ export default function SettingsPage() {
         <h2 className={styles.sectionTitle} id="sec-reset">Reset</h2>
         <p className={styles.sectionDescription}>
           Restore all <strong>This device</strong> preferences (theme, gameplay defaults,
-          sound) to their defaults. Account settings such as dart colour are not affected.
+          sound) to their defaults. Account settings such as your darts are not affected.
         </p>
         {confirmReset ? (
           <div className={styles.buttonRow} role="group" aria-label="Confirm reset">

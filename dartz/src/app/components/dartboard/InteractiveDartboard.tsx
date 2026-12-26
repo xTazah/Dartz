@@ -10,6 +10,7 @@ import {
 } from "@/app/utils/dartboardSegments";
 import { Multiplier } from "@/app/utils/types";
 import { DartCoordinates } from "@/app/utils/dartCoordinates";
+import { DartDesign, dartDesignOf } from "@/app/utils/dartDesign";
 import AnimatedDart from "./AnimatedDart";
 
 const BOARD_TEXTURE_URL = "/models/Dartboard/dartboard.jpg";
@@ -28,7 +29,10 @@ interface DartboardProps {
   disabled?: boolean;
   darts?: DartInstance[];
   onDartAnimationComplete?: (id: string) => void;
-  dartColor?: string; // Hex color for dart customization
+  /* Look of the darts, as separate values so that memo can compare them. */
+  dartColor?: string;
+  dartMaterial?: string;
+  flightPicture?: string | null;
 }
 
 // Create a ring sector geometry for segment overlays
@@ -249,14 +253,14 @@ const DartboardScene = memo(function DartboardScene({
   disabled,
   darts,
   onDartAnimationComplete,
-  dartColor,
+  dartDesign,
 }: {
   onSegmentClick: (score: number, multiplier: Multiplier, coordinates: DartCoordinates) => void;
   onMiss?: () => void;
   disabled: boolean;
   darts?: DartInstance[];
   onDartAnimationComplete?: (id: string) => void;
-  dartColor?: string;
+  dartDesign: DartDesign;
 }) {
   const [hoveredSegment, setHoveredSegment] = useState<string | null>(null);
   const [isHoveringMiss, setIsHoveringMiss] = useState(false);
@@ -364,7 +368,7 @@ const DartboardScene = memo(function DartboardScene({
                 id={dart.id}
                 targetPosition={dart.position}
                 onAnimationComplete={onDartAnimationComplete}
-                color={dartColor}
+                design={dartDesign}
               />
             </Suspense>
           ))}
@@ -391,7 +395,14 @@ const InteractiveDartboard = memo(function InteractiveDartboard({
   darts = [],
   onDartAnimationComplete,
   dartColor,
+  dartMaterial,
+  flightPicture,
 }: DartboardProps) {
+  const dartDesign = useMemo(
+    () => dartDesignOf({ dartColor, dartMaterial, flightPicture }),
+    [dartColor, dartMaterial, flightPicture]
+  );
+
   return (
     <div
       style={{
@@ -419,7 +430,7 @@ const InteractiveDartboard = memo(function InteractiveDartboard({
           disabled={disabled}
           darts={darts}
           onDartAnimationComplete={onDartAnimationComplete}
-          dartColor={dartColor}
+          dartDesign={dartDesign}
         />
       </Canvas>
     </div>

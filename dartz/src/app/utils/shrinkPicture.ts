@@ -1,3 +1,4 @@
+import { FLIGHT_PICTURE_ASPECT, MAX_FLIGHT_PICTURE_LENGTH } from "./dartDesign";
 import { isInlinePicture, MAX_INLINE_PICTURE_LENGTH } from "./profilePicture";
 
 /** Larger inputs are refused instead of freezing the tab while decoding them. */
@@ -16,6 +17,12 @@ export function fitWithin(width: number, height: number, max: number) {
     width: Math.max(1, Math.round(width * scale)),
     height: Math.max(1, Math.round(height * scale)),
   };
+}
+
+/** Largest centred part of a picture with the given width by height. */
+export function centerCrop(width: number, height: number, aspect: number) {
+  const cropped = { width: Math.min(width, height * aspect), height: Math.min(height, width / aspect) };
+  return { x: (width - cropped.width) / 2, y: (height - cropped.height) / 2, ...cropped };
 }
 
 /** First encoding within the limit, trying lower quality before a smaller size. */
@@ -42,16 +49,18 @@ function decode(src: string): Promise<HTMLImageElement> {
   });
 }
 
-function compress(image: HTMLImageElement): string {
+function compress(image: HTMLImageElement, limit = MAX_INLINE_PICTURE_LENGTH, aspect?: number): string {
+  const { naturalWidth, naturalHeight } = image;
+  const part = centerCrop(naturalWidth, naturalHeight, aspect ?? naturalWidth / naturalHeight);
   const canvas = document.createElement("canvas");
   return encodeWithinLimit((maxSide, quality) => {
-    const { width, height } = fitWithin(image.naturalWidth, image.naturalHeight, maxSide);
+    const { width, height } = fitWithin(part.width, part.height, maxSide);
     canvas.width = width;
     canvas.height = height;
     const context = canvas.getContext("2d");
     if (!context) throw new Error("This browser can't resize images.");
     context.imageSmoothingQuality = "high";
-    context.drawImage(image, 0, 0, width, height);
+    context.drawImage(image, part.x, part.y, part.width, part.height, 0, 0, width, height);
     const webp = canvas.toDataURL("image/webp", quality);
     if (webp.startsWith("data:image/webp")) return webp;
     // No WebP encoder (Safari). JPEG has no alpha: put white behind the picture, not black.
@@ -59,7 +68,7 @@ function compress(image: HTMLImageElement): string {
     context.fillStyle = "#fff";
     context.fillRect(0, 0, width, height);
     return canvas.toDataURL("image/jpeg", quality);
-  });
+  }, limit);
 }
 
 /**
@@ -80,15 +89,24 @@ export function fileError(file: { type: string; size: number }): string | null {
   return null;
 }
 
-export async function fileToProfilePicture(file: File): Promise<string> {
+async function readPicture(file: File): Promise<string> {
   const problem = fileError(file);
   if (problem) throw new Error(problem);
-  const source = await new Promise<string>((resolve, reject) => {
+  return new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(reader.result as string);
     reader.onerror = () => reject(new Error(UNREADABLE));
     reader.readAsDataURL(file);
   });
+}
+
+/** Crops the picture to the shape of the dart's flights. */
+export async function fileToFlightPicture(file: File): Promise<string> {
+  return compress(await decode(await readPicture(file)), MAX_FLIGHT_PICTURE_LENGTH, FLIGHT_PICTURE_ASPECT);
+}
+
+export async function fileToProfilePicture(file: File): Promise<string> {
+  const source = await readPicture(file);
   if (source.length > MAX_INLINE_PICTURE_LENGTH) return compress(await decode(source));
   await decode(source); // small enough to keep, but make sure it really is an image
   return source;

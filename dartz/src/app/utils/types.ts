@@ -10,6 +10,8 @@ export type User = {
   memberSince: Date; // ISO date string
   initial: string;
   dartColor?: string; // Hex color code for dart customization
+  dartMaterial?: string; // see dartDesign.ts
+  flightPicture?: string | null; // data URL
   allowNoAuth?: boolean; // Allow friends to add as local player without password
   token?: string; // JWT for the SignalR connection (kept in memory only)
 } | null;

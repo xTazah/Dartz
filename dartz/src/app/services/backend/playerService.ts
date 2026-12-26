@@ -2,6 +2,7 @@ import ApiService from "./apiService";
 import { queryCache } from "./queryCache";
 import axios from "axios";
 import { ApiResponse } from "../../utils/types";
+import { DartDesign, toDartFields } from "../../utils/dartDesign";
 
 /**
  * Extracts a user-presentable message from a failed API call. The backend answers
@@ -91,8 +92,8 @@ class PlayerService extends ApiService {
     return this.get<T>(`settings/${playerId}`);
   }
 
-  async updateAllSettings<T>(playerId: number, dartColor: string, allowNoAuth: boolean): Promise<ApiResponse<T>> {
-    return this.put("settings/all", { playerId, dartColor, allowNoAuth });
+  async updateAllSettings<T>(playerId: number, dart: DartDesign, allowNoAuth: boolean): Promise<ApiResponse<T>> {
+    return this.put("settings/all", { playerId, ...toDartFields(dart), allowNoAuth });
   }
 
   /** Changes the signed-in user's password. 200 on success, 400 with a plain-text message otherwise. */

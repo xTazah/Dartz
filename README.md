@@ -83,8 +83,9 @@ Test it live at [dartz.finn-koehler.com](https://dartz.finn-koehler.com).
 
 ### Profile and history
 
-- **User profiles** with avatar, bio, member-since date, and customizable dart
-  color.
+- **User profiles** with avatar, bio and member-since date.
+- **Custom darts** — pick a barrel material, a color and a picture for the
+  flights, at sign-up or in Settings. Everyone in the lobby sees them.
 - **Match history** — paginated list of every completed match, including
   opponents, format, and outcome.
 - **Match detail / replay view** — inspect every leg, turn, and individual
