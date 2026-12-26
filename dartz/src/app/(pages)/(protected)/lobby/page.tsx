@@ -49,6 +49,7 @@ export default function LobbyPage() {
 
   const router = useRouter();
   const { user, setInLobby } = React.useContext(UserContext)!;
+  const userId = user?.id;
   const [lobby, setLobby] = useState<Lobby | null>(null);
   /** Lobby that is waiting for its password to be entered. */
   const [lockedLobbyId, setLockedLobbyId] = useState<string | null>(null);
@@ -137,8 +138,8 @@ export default function LobbyPage() {
   useEffect(() => {
     let cancelled = false;
 
-    // Our own replaceState to the canonical id (after create/join) and user
-    // object refreshes re-run this effect: stay in the current lobby.
+    // Our own replaceState to the canonical id (after create/join) re-runs
+    // this effect: stay in the current lobby.
     if (id && sameLobby(id, activeLobbyIdRef.current)) return;
 
     const leaveCurrentLobby = () => {
@@ -157,13 +158,13 @@ export default function LobbyPage() {
         if (!id && gameMode) {
           leaveCurrentLobby();
           // Create new lobby
-          const newLobbyId = await LobbyHandler.createLobby(user, gameMode);
+          const newLobbyId = await LobbyHandler.createLobby(userRef.current, gameMode);
           if (cancelled) return;
 
           activeLobbyIdRef.current = newLobbyId;
           unsubscribeRef.current = gameServerLobby.listenToLobby(handleLobbyUpdate);
 
-          const joinedLobby = await LobbyHandler.joinLobby(newLobbyId, user);
+          const joinedLobby = await LobbyHandler.joinLobby(newLobbyId, userRef.current);
           if (cancelled) return;
           if (joinedLobby) {
             activeLobbyIdRef.current = joinedLobby.id || newLobbyId;
@@ -197,7 +198,7 @@ export default function LobbyPage() {
           activeLobbyIdRef.current = id;
           unsubscribeRef.current = gameServerLobby.listenToLobby(handleLobbyUpdate);
 
-          const joinedLobby = await LobbyHandler.joinLobby(id, user);
+          const joinedLobby = await LobbyHandler.joinLobby(id, userRef.current);
           if (cancelled) return;
 
           if (joinedLobby) {
@@ -222,7 +223,7 @@ export default function LobbyPage() {
     init();
 
     return () => { cancelled = true; };
-  }, [id, paramMode, gameMode, user, setInLobby, handleLobbyUpdate, router, enterLobby, lobbyGone]);
+  }, [id, paramMode, gameMode, userId, setInLobby, handleLobbyUpdate, router, enterLobby, lobbyGone]);
 
   useEffect(() => {
     return () => {

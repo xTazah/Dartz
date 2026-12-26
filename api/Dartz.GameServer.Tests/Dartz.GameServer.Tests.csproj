@@ -25,6 +25,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Linked rather than referencing the API project, which would bring a second Program. -->
+    <Compile Include="..\dartz-api\Auth\ProfileInputValidator.cs" Link="Api\ProfileInputValidator.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Using Include="Xunit" />
   </ItemGroup>
 

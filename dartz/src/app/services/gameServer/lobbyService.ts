@@ -1,4 +1,5 @@
 import { ensureConnected, getConnection } from "./signalRClient";
+import { hubPicture } from "@/app/utils/profilePicture";
 
 export async function checkLobbyExists(lobbyId: string): Promise<boolean> {
   const conn = await ensureConnected();
@@ -25,7 +26,7 @@ export async function joinLobby(
 ): Promise<any> {
   const conn = await ensureConnected();
   return conn.invoke(
-    "JoinLobby", lobbyId, userId, username, initial, profilePicture, dartColor
+    "JoinLobby", lobbyId, userId, username, initial, hubPicture(profilePicture), dartColor
   );
 }
 

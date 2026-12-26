@@ -1,7 +1,7 @@
 "use client";
 
-import { useContext, useState } from 'react'
-import { PencilIcon, CheckIcon, CalendarDaysIcon, TrophyIcon, UsersIcon, SparklesIcon } from '@heroicons/react/24/outline'
+import { useContext, useRef, useState } from 'react'
+import { PencilIcon, CheckIcon, CalendarDaysIcon, TrophyIcon, UsersIcon, SparklesIcon, PhotoIcon } from '@heroicons/react/24/outline'
 import {
   FlameIcon,
   CircleUserRoundIcon as AvatarIcon,
@@ -17,6 +17,8 @@ import { toast } from 'sonner';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { playerStatsQuery } from '@/app/services/backend/queries';
 import { useQuery } from '@/app/services/backend/useQuery';
+import { isOversizedInlinePicture } from '@/app/utils/profilePicture';
+import { fileToProfilePicture, shrinkInlinePicture } from '@/app/utils/shrinkPicture';
 
 const BIO_MAX_LENGTH = 1000;
 
@@ -33,7 +35,52 @@ export default function ProfilePage() {
   const [pictureBroken, setPictureBroken] = useState(false);
   const [previewBroken, setPreviewBroken] = useState(false);
 
-  const pictureError = validateProfilePicture(tempProfilePicture);
+  const [processing, setProcessing] = useState(false);
+  const [processingError, setProcessingError] = useState<string | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+  // Only the latest picture change may apply its result.
+  const pictureChange = useRef(0);
+
+  // The server accepts an unchanged picture, even one saved before the size limit.
+  const pictureError =
+    processingError ??
+    (tempProfilePicture === (user?.profilePicture || '') ? null : validateProfilePicture(tempProfilePicture));
+
+  const changePicture = (value: string) => {
+    pictureChange.current++;
+    setTempProfilePicture(value);
+    setPreviewBroken(false);
+    setProcessing(false);
+    setProcessingError(null);
+  };
+
+  const processPicture = async (work: () => Promise<string>, onError: (message: string) => void) => {
+    const change = ++pictureChange.current;
+    setProcessing(true);
+    setProcessingError(null);
+    try {
+      const result = await work();
+      if (change === pictureChange.current) changePicture(result);
+    } catch (error) {
+      if (change !== pictureChange.current) return;
+      setProcessing(false);
+      onError(error instanceof Error ? error.message : "Couldn't use that image.");
+    }
+  };
+
+  const handlePictureInput = (value: string) => {
+    changePicture(value);
+    if (isOversizedInlinePicture(value)) {
+      processPicture(() => shrinkInlinePicture(value), setProcessingError);
+    }
+  };
+
+  // A rejected file leaves the previous picture in place, so it only needs a toast.
+  const handleFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = ''; // choosing the same file again should work
+    if (file) processPicture(() => fileToProfilePicture(file), (message) => toast.error(message));
+  };
 
   if (!user) {
     return (
@@ -47,19 +94,18 @@ export default function ProfilePage() {
   const startEditing = () => {
     setTempUsername(user.username);
     setTempBio(user.bio || '');
-    setTempProfilePicture(user.profilePicture || '');
-    setPreviewBroken(false);
+    changePicture(user.profilePicture || '');
     setIsEditing(true);
   };
 
   const cancelEditing = () => {
     setTempBio(user.bio || '');
-    setTempProfilePicture(user.profilePicture || '');
+    changePicture(user.profilePicture || '');
     setIsEditing(false);
   };
 
   const handleSave = async () => {
-    if (!user?.id || pictureError) return;
+    if (!user?.id || pictureError || processing) return;
 
     setSaving(true);
     try {
@@ -141,10 +187,7 @@ export default function ProfilePage() {
                         inputMode="url"
                         autoComplete="off"
                         value={tempProfilePicture}
-                        onChange={(e) => {
-                          setTempProfilePicture(e.target.value);
-                          setPreviewBroken(false);
-                        }}
+                        onChange={(e) => handlePictureInput(e.target.value)}
                         placeholder="https://example.com/me.png"
                         aria-invalid={!!pictureError}
                         aria-describedby="profile-picture-help"
@@ -155,22 +198,36 @@ export default function ProfilePage() {
                         role={pictureError || previewBroken ? "alert" : undefined}
                         className={`text-sm ${pictureError || previewBroken ? "text-[var(--danger)]" : "text-[var(--font-color-muted)]"}`}
                       >
-                        {pictureError
+                        {processing
+                          ? "Resizing the image…"
+                          : pictureError
                           ? pictureError
                           : previewBroken
                           ? "Couldn't load an image from that link."
                           : tempProfilePicture.trim()
                           ? "The preview behind this box updates as you type."
-                          : "Paste an https:// link to an image. Leave empty to use your initial."}
+                          : "Paste an https:// link or choose a file. Leave empty to use your initial."}
                       </p>
+                      <input
+                        ref={fileInput}
+                        type="file"
+                        accept="image/*"
+                        onChange={handleFile}
+                        className="hidden"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => fileInput.current?.click()}
+                        disabled={processing}
+                        className={`${styles.cancelBtn} justify-center`}
+                      >
+                        <PhotoIcon className="w-4 h-4" aria-hidden="true" /> Choose image file
+                      </button>
                       {tempProfilePicture && (
                         <button
                           type="button"
                           className="text-sm underline text-left text-[var(--font-color-muted)]"
-                          onClick={() => {
-                            setTempProfilePicture('');
-                            setPreviewBroken(false);
-                          }}
+                          onClick={() => changePicture('')}
                         >
                           Remove picture
                         </button>
@@ -209,7 +266,7 @@ export default function ProfilePage() {
                   <button
                     type="button"
                     onClick={handleSave}
-                    disabled={saving || !!pictureError}
+                    disabled={saving || processing || !!pictureError}
                     className={styles.saveBtn}
                   >
                     <CheckIcon className="w-4 h-4" aria-hidden="true" /> {saving ? "Saving…" : "Save"}

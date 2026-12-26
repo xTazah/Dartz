@@ -1,4 +1,5 @@
 import { ensureConnected, getConnection } from "./signalRClient";
+import { hubPicture } from "@/app/utils/profilePicture";
 
 export async function getOnlineStatus(userId: number): Promise<boolean> {
   const conn = await ensureConnected();
@@ -23,7 +24,7 @@ export async function inviteUserToLobby(
   const conn = await ensureConnected();
   await conn.invoke(
     "InviteToLobby", lobbyId, targetUserId, senderUserId,
-    senderUsername, senderProfilePicture, senderInitial
+    senderUsername, hubPicture(senderProfilePicture), senderInitial
   );
 }
 

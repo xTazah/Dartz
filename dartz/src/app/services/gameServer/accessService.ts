@@ -1,5 +1,6 @@
 import { ensureConnected } from "./signalRClient";
 import { getHubErrorMessage } from "@/app/utils/hubError";
+import { hubPicture } from "@/app/utils/profilePicture";
 
 /** Must match PasswordRequiredMessage in api/Dartz.GameServer/Hubs/GameHub.Access.cs. */
 const PASSWORD_REQUIRED = "This lobby is password protected";
@@ -24,7 +25,7 @@ export async function joinLobbyWithPassword(
   password: string
 ): Promise<any> {
   const conn = await ensureConnected();
-  return conn.invoke("JoinLobbyWithPassword", lobbyId, profilePicture, dartColor, password);
+  return conn.invoke("JoinLobbyWithPassword", lobbyId, hubPicture(profilePicture), dartColor, password);
 }
 
 /** A running game the user still has a seat in. */

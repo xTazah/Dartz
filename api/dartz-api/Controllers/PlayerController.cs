@@ -168,9 +168,13 @@ namespace Dartz_API.Controllers
                 return BadRequest("User does not exist");
             }
 
-            if (!ProfileInputValidator.IsAllowedProfilePicture(p.ProfilePicture))
+            // null leaves the stored picture as it is.
+            var picture = ProfileInputValidator.IsUnchanged(p.ProfilePicture, tmp.ProfilePicture)
+                ? null
+                : p.ProfilePicture?.Trim();
+            if (!ProfileInputValidator.IsAllowedProfilePicture(picture))
             {
-                return BadRequest("Invalid profile picture URL");
+                return BadRequest(ProfileInputValidator.PictureError(picture));
             }
 
             if (p.Bio != null && p.Bio.Length > 1000)
@@ -183,7 +187,7 @@ namespace Dartz_API.Controllers
                 ID = tmp.ID,
                 Username = p.Username,
                 //PasswordHash = string.IsNullOrEmpty(p.Password) ? null : p.Password,
-                ProfilePicture = p.ProfilePicture,
+                ProfilePicture = picture,
                 Bio = p.Bio
             };
 
