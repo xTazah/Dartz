@@ -3,7 +3,7 @@
 import React, { lazy, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ArrowUturnLeftIcon } from "@heroicons/react/24/solid";
-import { CursorArrowRaysIcon, Squares2X2Icon } from "@heroicons/react/24/outline";
+import { CameraIcon, CursorArrowRaysIcon, Squares2X2Icon } from "@heroicons/react/24/outline";
 
 import { Lobby, Multiplier } from "@/app/utils/types";
 import LobbyHandler from "@/app/handlers/lobbyHandler";
@@ -14,9 +14,10 @@ import {
   listenToSkipVoteUpdate,
   listenToTurnSkipped,
 } from "@/app/services/gameServer/lobbyService";
-import { usePreferences } from "@/app/utils/preferencesStore";
+import { InputModePreference, usePreferences } from "@/app/utils/preferencesStore";
 import { callTurnTotal, dartFeedback, playSound, speak, vibrate } from "@/app/utils/feedback";
 import { getCheckoutPath, MAX_CHECKOUT } from "@/app/gameLogic/checkout";
+import { bestOrder } from "@/app/gameLogic/dartOrder";
 import { simulateX01Turn, throwTotal } from "@/app/gameLogic/x01";
 import { formatTargetLabel, isSequenceMode, simulateSequenceThrow } from "@/app/gameLogic/sequenceLogic";
 import { canThrowFor, controllerName, describeFormat, OUT_MODE_LABELS } from "@/app/gameLogic/matchFormat";
@@ -25,7 +26,11 @@ import styles from "@/app/styles/game.module.scss";
 import { UserContext } from "../userProvider/userProvider";
 import type { DartInstance } from "../dartboard/InteractiveDartboard";
 
-import { makeDart, MAX_DARTS, toThrow, TurnDart } from "./game/turn";
+import { CameraDart, isTrusted } from "../camera/cameraDart";
+import { useCameraStore } from "../camera/cameraStore";
+import CameraHint from "../camera/CameraHint";
+
+import { fromCameraDart, makeDart, MAX_DARTS, toCameraDart, toThrow, TurnDart } from "./game/turn";
 import { useDartKeyboard } from "./game/useDartKeyboard";
 import TurnPanel, { TurnPreview } from "./game/TurnPanel";
 import NumberPad from "./game/NumberPad";
@@ -35,8 +40,9 @@ import LegWonOverlay from "./game/LegWonOverlay";
 
 // Lazy load the dartboard to avoid SSR issues with Three.js
 const InteractiveDartboard = lazy(() => import("../dartboard/InteractiveDartboard"));
-
-type InputMode = "manual" | "dartboard";
+// Most players never open these.
+const CameraStage = lazy(() => import("../camera/CameraStage"));
+const CameraGuide = lazy(() => import("../camera/guide/CameraGuide"));
 
 interface SeenDart {
   score: number;
@@ -59,7 +65,16 @@ const Game = ({ lobby }: { lobby: Lobby }) => {
   const showCheckoutHints = usePreferences((s) => s.showCheckoutHints);
   const setPreference = usePreferences((s) => s.setPreference);
 
-  const [inputMode, setInputMode] = useState<InputMode>(preferredInputMode);
+  const cameraEnabled = usePreferences((s) => s.cameraEnabled);
+  const cameraAutoConfirm = usePreferences((s) => s.cameraAutoConfirm);
+  const hasCameraSetup = useCameraStore((s) => s.setup !== null);
+
+  const [selectedInputMode, setInputMode] = useState<InputModePreference>(preferredInputMode);
+  const cameraReady = cameraEnabled && hasCameraSetup;
+  const inputMode = selectedInputMode === "camera" && !cameraReady ? "dartboard" : selectedInputMode;
+  const [cameraGuide, setCameraGuide] = useState<"mode" | "align" | null>(null);
+  /** The darts were pulled out, but the player has to look at the turn first. */
+  const [pulled, setPulled] = useState<"early" | "unsure" | null>(null);
   const [darts, setDarts] = useState<TurnDart[]>([]);
   const [modifier, setModifier] = useState<Multiplier>(Multiplier.Single);
   const [spectatorDarts, setSpectatorDarts] = useState<SeenDart[]>([]);
@@ -307,7 +322,10 @@ const Game = ({ lobby }: { lobby: Lobby }) => {
   const decisive = !!evaluation?.decisive;
   const canConfirmAtOnce = darts.length === MAX_DARTS || decisive;
 
-  useEffect(() => setArmed(false), [darts]);
+  useEffect(() => {
+    setArmed(false);
+    setPulled(null);
+  }, [darts]);
   useEffect(() => {
     if (!armed) return;
     const t = setTimeout(() => setArmed(false), ARM_TIMEOUT_MS);
@@ -336,6 +354,40 @@ const Game = ({ lobby }: { lobby: Lobby }) => {
     else setArmed(true);
   }, [isMyTurn, submitting, canConfirmAtOnce, armed, submit]);
 
+  // ---------- camera ----------
+
+  const cameraDarts = useMemo(() => darts.map(toCameraDart), [darts]);
+
+  const addCameraDart = (seen: CameraDart) => {
+    const dart = fromCameraDart(seen);
+    if (!dart || submitting || dartsRef.current.length >= MAX_DARTS) return;
+    setDarts((prev) => (prev.length >= MAX_DARTS ? prev : [...prev, dart]));
+    dartFeedback(dart.score, dart.multiplier);
+  };
+  const replaceCameraDart = (index: number, seen: CameraDart) => {
+    const dart = fromCameraDart(seen);
+    if (dart) setDarts((prev) => prev.map((d, i) => (i === index ? { ...dart, id: d.id } : d)));
+  };
+  const setCameraDarts = (seen: CameraDart[]) => {
+    if (!currentPlayer) return;
+    const read = seen.map(fromCameraDart).filter((d): d is TurnDart => d !== null).slice(0, MAX_DARTS);
+    setDarts(bestOrder(read, currentPlayer.score, lobby.gameMode.key, lobby.outMode));
+  };
+
+  /** Pulling the darts ends the turn. A dart the camera missed must not silently become a miss. */
+  const handleBoardCleared = () => {
+    if (!isMyTurn || submitting || dartsRef.current.length === 0) return;
+    const ask = (why: "early" | "unsure") => {
+      setPulled(why);
+      playSound("attention");
+      vibrate([40, 60, 40]);
+    };
+    if (!canConfirmAtOnce) ask("early");
+    else if (!cameraAutoConfirm) return;
+    else if (cameraDarts.every(isTrusted)) void submit();
+    else ask("unsure");
+  };
+
   const confirmLabel = (() => {
     const n = darts.length;
     if (n === 0) return "Enter your darts";
@@ -347,7 +399,7 @@ const Game = ({ lobby }: { lobby: Lobby }) => {
   })();
 
   const keyboardBuffer = useDartKeyboard({
-    enabled: isMyTurn && !submitting && !legWon,
+    enabled: isMyTurn && !submitting && !legWon && !cameraGuide,
     modifier,
     setModifier,
     addDart,
@@ -357,9 +409,15 @@ const Game = ({ lobby }: { lobby: Lobby }) => {
 
   // ---------- input mode ----------
 
-  const switchInputMode = (mode: InputMode) => {
+  const switchInputMode = (mode: InputModePreference) => {
     setInputMode(mode);
     setPreference("inputMode", mode);
+  };
+
+  const closeCameraGuide = () => {
+    setCameraGuide(null);
+    // The guide selects the camera once it is finished.
+    setInputMode(usePreferences.getState().inputMode);
   };
 
   // ---------- undo ----------
@@ -410,6 +468,7 @@ const Game = ({ lobby }: { lobby: Lobby }) => {
   const currentName = currentPlayer.user?.username ?? "Player";
   const currentController = controllerName(lobby, currentPlayer);
   const showBoard = !isMyTurn || inputMode === "dartboard";
+  const showCamera = inputMode === "camera";
   const turnTitle = isMyTurn
     ? currentPlayerId === meId
       ? "Your turn"
@@ -470,6 +529,17 @@ const Game = ({ lobby }: { lobby: Lobby }) => {
               <Squares2X2Icon className="w-5 h-5" aria-hidden="true" />
               Number pad
             </button>
+            {cameraEnabled && (
+              <button
+                type="button"
+                className={`${styles.modeButton} ${inputMode === "camera" ? styles.modeButtonActive : ""}`}
+                aria-pressed={inputMode === "camera"}
+                onClick={() => (cameraReady ? switchInputMode("camera") : setCameraGuide("mode"))}
+              >
+                <CameraIcon className="w-5 h-5" aria-hidden="true" />
+                Camera
+              </button>
+            )}
           </div>
         ) : (
           <div className={styles.turnStatus} role="status">
@@ -481,12 +551,14 @@ const Game = ({ lobby }: { lobby: Lobby }) => {
           </div>
         )}
 
+        {isMyTurn && <CameraHint onSetup={() => setCameraGuide("mode")} />}
+
         {/* One play area for the active player and spectators, with the board
             always as its first child: the R3F Canvas keeps its WebGL context
             when the turn switches between players using the board (otherwise
             React unmounts one JSX branch and mounts another, destroying the
             context). */}
-        <div className={`${styles.playArea} ${showBoard ? styles.playAreaBoard : styles.playAreaPad}`}>
+        <div className={`${styles.playArea} ${showBoard || showCamera ? styles.playAreaBoard : styles.playAreaPad}`}>
           {showBoard ? (
             <div className={styles.boardArea}>
               <Suspense fallback={<div className={styles.boardLoading}>Loading dartboard…</div>}>
@@ -502,6 +574,26 @@ const Game = ({ lobby }: { lobby: Lobby }) => {
               </Suspense>
             </div>
           ) : null}
+
+          {/* Stays mounted during the other players' turns, so a fixed camera
+              does not have to start and find the board again every time. */}
+          {showCamera && (
+            <Suspense fallback={isMyTurn ? <div className={styles.boardLoading}>Loading camera…</div> : null}>
+              <CameraStage
+                darts={cameraDarts}
+                active={isMyTurn}
+                waiting={pulled !== null}
+                paused={cameraGuide !== null}
+                turnKey={turnKey}
+                onAddDart={addCameraDart}
+                onReplaceDart={replaceCameraDart}
+                onSetDarts={setCameraDarts}
+                onCleared={handleBoardCleared}
+                onSetup={() => setCameraGuide("align")}
+                onHelp={() => setCameraGuide("mode")}
+              />
+            </Suspense>
+          )}
 
           <div className={styles.turnColumn}>
             <TurnPanel
@@ -524,7 +616,22 @@ const Game = ({ lobby }: { lobby: Lobby }) => {
                   : undefined
               }
             >
-              {isMyTurn && !showBoard && (
+              {isMyTurn && pulled === "unsure" && (
+                <p className={styles.pulledEarly} role="alert">
+                  Not sure about dart {cameraDarts.findIndex((d) => !isTrusted(d)) + 1}. Check it, then confirm.
+                </p>
+              )}
+              {isMyTurn && pulled === "early" && (
+                <div className={styles.pulledEarly} role="alert">
+                  <p>
+                    Only {darts.length} of {MAX_DARTS} darts seen. Did the {darts.length === 1 ? "others" : "third"} miss?
+                  </p>
+                  <button type="button" className={styles.textButton} onClick={() => void submit()} disabled={submitting}>
+                    Yes, count as miss
+                  </button>
+                </div>
+              )}
+              {isMyTurn && inputMode === "manual" && (
                 <NumberPad
                   modifier={modifier}
                   setModifier={setModifier}
@@ -535,7 +642,7 @@ const Game = ({ lobby }: { lobby: Lobby }) => {
                   keyboardBuffer={keyboardBuffer}
                 />
               )}
-              {isMyTurn && showBoard && keyboardBuffer && (
+              {isMyTurn && inputMode !== "manual" && keyboardBuffer && (
                 <p className={styles.numPadHint} aria-live="polite">
                   Typing: <strong>{keyboardBuffer}</strong>
                 </p>
@@ -546,6 +653,12 @@ const Game = ({ lobby }: { lobby: Lobby }) => {
       </section>
 
       <SpectatorsBar spectators={lobby.spectators ?? []} />
+
+      {cameraGuide && (
+        <Suspense fallback={null}>
+          <CameraGuide startAt={cameraGuide} onClose={closeCameraGuide} />
+        </Suspense>
+      )}
 
       {legWon && <LegWonOverlay event={legWon} lobby={lobby} meId={meId} onDismiss={dismissLegWon} />}
     </div>

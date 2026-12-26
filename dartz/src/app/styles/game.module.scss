@@ -400,6 +400,18 @@ $treble: #e11d48;
   }
 }
 
+// Three modes do not fit next to their icons on a phone.
+@media (max-width: 480px) {
+  .modeButton:first-child:nth-last-child(3),
+  .modeButton:first-child:nth-last-child(3) ~ .modeButton {
+    padding: 8px 4px;
+
+    svg {
+      display: none;
+    }
+  }
+}
+
 .modeButtonActive {
   background: var(--primary);
   color: var(--on-primary);
@@ -479,6 +491,22 @@ $treble: #e11d48;
 
 .turnColumn {
   min-width: 0;
+}
+
+.pulledEarly {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--warning);
+  border-radius: 10px;
+  font-size: 0.875rem;
+
+  p {
+    margin: 0;
+  }
 }
 
 // ============ turn panel ============
