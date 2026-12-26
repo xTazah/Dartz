@@ -16,7 +16,7 @@ import {
 } from "@/app/services/gameServer/lobbyService";
 import { usePreferences } from "@/app/utils/preferencesStore";
 import { callTurnTotal, dartFeedback, playSound, speak, vibrate } from "@/app/utils/feedback";
-import { getCheckoutPath } from "@/app/gameLogic/checkout";
+import { getCheckoutPath, MAX_CHECKOUT } from "@/app/gameLogic/checkout";
 import { simulateX01Turn, throwTotal } from "@/app/gameLogic/x01";
 import { formatTargetLabel, isSequenceMode, simulateSequenceThrow } from "@/app/gameLogic/sequenceLogic";
 import { canThrowFor, controllerName, describeFormat, OUT_MODE_LABELS } from "@/app/gameLogic/matchFormat";
@@ -415,6 +415,8 @@ const Game = ({ lobby }: { lobby: Lobby }) => {
       ? "Your turn"
       : `Throwing for ${currentName}`
     : `${currentName}'s turn`;
+  // Two trebles can bring the score down to one with a checkout during the turn.
+  const hintPossible = !sequenceKey && showCheckoutHints && currentPlayer.score <= MAX_CHECKOUT + 2 * 60;
 
   return (
     <div className={styles.game}>
@@ -507,7 +509,7 @@ const Game = ({ lobby }: { lobby: Lobby }) => {
               preview={evaluation.preview}
               darts={shownDarts}
               countedDarts={evaluation.counted}
-              checkoutHint={evaluation.checkout || undefined}
+              checkoutHint={evaluation.checkout || (hintPossible ? "" : undefined)}
               onRemoveDart={isMyTurn ? removeDart : undefined}
               onClear={isMyTurn ? clearDarts : undefined}
               confirm={

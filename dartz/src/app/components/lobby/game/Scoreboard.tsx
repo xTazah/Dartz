@@ -107,8 +107,10 @@ function PlayerCard({
   let caption: string;
   if (sequence) {
     const { step, total } = sequenceProgress(sequence, player.score);
-    value = preview?.value ?? formatTargetLabel(sequence, player.score);
-    caption = `Target ${step}/${total}`;
+    const target = formatTargetLabel(sequence, player.score);
+    value = preview?.value ?? target;
+    // The step belongs to the saved target, not to one reached with the darts being entered.
+    caption = value === target ? `Target ${step}/${total}` : "Target";
   } else {
     value = preview?.value ?? String(player.score);
     caption = "Remaining";
