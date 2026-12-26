@@ -16,6 +16,21 @@ namespace Dartz.Business
         public Task<List<CoachTurnRow>> GetRecentTurns(int playerId, DateTime since, int limit) =>
             RecentTurns(playerId, since, limit).ToListAsync();
 
+        public async Task AddResult(TrainingResult result)
+        {
+            _dataContext.TrainingResults.Add(result);
+            await _dataContext.SaveChangesAsync();
+        }
+
+        public Task<List<TrainingResult>> GetResults(int playerId, DateTime since, int limit) =>
+            _dataContext.TrainingResults
+                .AsNoTracking()
+                .Where(r => r.PlayerID == playerId && r.FinishedAt >= since)
+                .OrderByDescending(r => r.FinishedAt)
+                .ThenByDescending(r => r.ID)
+                .Take(limit)
+                .ToListAsync();
+
         public IQueryable<CoachTurnRow> RecentTurns(int playerId, DateTime since, int limit) =>
             _dataContext.Turns
                 .AsNoTracking()
