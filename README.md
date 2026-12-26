@@ -17,6 +17,14 @@ Test it live at [dartz.finn-koehler.com](https://dartz.finn-koehler.com).
 - **Two input modes per turn**: click directly on a 3D dartboard rendered with
   Three.js / react-three-fiber, or enter scores manually with multiplier
   toggles. Switch freely between them mid-turn.
+- **Camera scoring** (optional) — a webcam or phone reads the darts off your
+  real board. A camera in a fixed place scores every dart as it lands, and
+  pulling the darts out confirms the turn. A phone in hand reads all three
+  darts when you point it at the board. A guide sets it up in a minute and can
+  be replayed in Settings. Darts it is unsure
+  about are pointed out, and wrong ones are fixed on a photo of the board. The
+  phone mode is still in beta. All
+  image processing runs in a Web Worker on the device; no picture is uploaded.
 - **Live checkout suggestions** appear under your score whenever a finish is
   possible. Routes are solved rather than looked up, so every suggestion adds
   up exactly and ends on a double, and the hint shrinks to what the darts you

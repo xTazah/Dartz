@@ -5,6 +5,8 @@ import {
   getRandomPositionInSegment,
 } from "@/app/utils/dartCoordinates";
 import { DARTBOARD_SEGMENTS } from "@/app/utils/dartboardSegments";
+import { segmentCentre, toDartCoordinates } from "@/app/vision/board";
+import type { CameraDart } from "@/app/components/camera/cameraDart";
 
 /** One dart of the turn being entered. Board and number pad share this model. */
 export interface TurnDart {
@@ -14,6 +16,8 @@ export interface TurnDart {
   multiplier: Multiplier;
   /** Where the dart is drawn on the 3D board (random inside the segment for number-pad entry). */
   coordinates: DartCoordinates;
+  /** Only for darts read by the camera or placed on its photo. */
+  camera?: Pick<CameraDart, "position" | "alternatives" | "confidence">;
 }
 
 export const MAX_DARTS = 3;
@@ -32,6 +36,17 @@ export function makeDart(score: number, multiplier: Multiplier, coordinates?: Da
   }
   nextId += 1;
   return { id: `dart-${Date.now()}-${nextId}`, score, multiplier: m, coordinates: coords };
+}
+
+export function fromCameraDart({ hit, position, alternatives, confidence }: CameraDart): TurnDart | null {
+  const dart = makeDart(hit.score, hit.multiplier, toDartCoordinates(position));
+  return dart && { ...dart, camera: { position, alternatives, confidence } };
+}
+
+/** Darts entered another way are shown in the middle of their segment. */
+export function toCameraDart({ score, multiplier, camera }: TurnDart): CameraDart {
+  const hit = { score, multiplier };
+  return { hit, ...(camera ?? { position: segmentCentre(hit), alternatives: [], confidence: 1 }) };
 }
 
 /** Payload for SubmitThrow: unused darts are sent as score 0, multiplier 1. */

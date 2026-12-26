@@ -7,7 +7,7 @@ import { persist } from "zustand/middleware";
 // Account-level settings (dart colour, allow-no-auth) live on the server instead.
 
 export type ThemePreference = "light" | "dark" | "system";
-export type InputModePreference = "dartboard" | "manual";
+export type InputModePreference = "dartboard" | "manual" | "camera";
 export type MatchFormatType = "single" | "legs" | "sets";
 export type OutMode = "double" | "straight" | "master";
 export type X01Start = 301 | 501 | 701;
@@ -16,6 +16,12 @@ export interface Preferences {
   theme: ThemePreference;
   /** Input mode the game screen opens with. */
   inputMode: InputModePreference;
+  /** Offers the camera as input. Its alignment is stored separately, see cameraStore. */
+  cameraEnabled: boolean;
+  /** Mounted camera: pulling the darts out confirms the turn. */
+  cameraAutoConfirm: boolean;
+  /** The hint about camera scoring in the game was closed. */
+  cameraHintDismissed: boolean;
   /** Short sound effects (dart hit, bust, leg won). */
   soundEnabled: boolean;
   /** Spoken score caller ("one hundred and eighty"). */
@@ -38,6 +44,9 @@ export interface Preferences {
 export const DEFAULT_PREFERENCES: Preferences = {
   theme: "system",
   inputMode: "dartboard",
+  cameraEnabled: false,
+  cameraAutoConfirm: true,
+  cameraHintDismissed: false,
   soundEnabled: true,
   callerEnabled: false,
   hapticsEnabled: true,
