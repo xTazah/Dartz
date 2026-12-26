@@ -1,10 +1,17 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useLayoutEffect, useMemo } from "react";
 import { User } from "@/app/utils/types";
 import PlayerService from "@/app/services/backend/playerService";
 import { StartupScreen } from "./startupScreen";
-import { registerUser, setGameServerToken } from "@/app/services/gameServer/signalRClient";
+import {
+  registerUser,
+  setGameServerToken,
+  wakeGameServer,
+} from "@/app/services/gameServer/signalRClient";
+
+// React warns about useLayoutEffect during server rendering.
+const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
 export const UserContext = React.createContext<{
   user: User | null;
@@ -22,6 +29,7 @@ export const UserProvider: React.FC<{ children: React.ReactNode }> = ({
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    wakeGameServer();
     const service = new PlayerService();
     try {
       service
@@ -41,19 +49,21 @@ export const UserProvider: React.FC<{ children: React.ReactNode }> = ({
     }
   }, []);
 
-  useEffect(() => {
-    // Make the JWT available to the SignalR client before connecting.
+  // A layout effect, because those run before the plain effects of every child.
+  // Pages connect to the game server in their effects, and connecting without
+  // the JWT fails and is only retried a second later.
+  useIsomorphicLayoutEffect(() => {
     setGameServerToken(user?.token ?? null);
     if (user) registerUser(user.id, user.username);
   }, [user]);
+
+  const context = useMemo(() => ({ user, setUser, inLobby, setInLobby }), [user, inLobby]);
 
   if (loading) {
     return <StartupScreen />;
   }
 
   return (
-    <UserContext.Provider value={{ user, setUser, inLobby, setInLobby }}>
-      {children}
-    </UserContext.Provider>
+    <UserContext.Provider value={context}>{children}</UserContext.Provider>
   );
 };

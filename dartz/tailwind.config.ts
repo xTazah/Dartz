@@ -1,12 +1,15 @@
 import type { Config } from "tailwindcss";
-const { nextui } = require("@nextui-org/react");
+// Not from "@nextui-org/react": that loads the whole component library just to compile CSS.
+const { nextui } = require("@nextui-org/theme");
 
 const config: Config = {
   content: [
     "./src/pages/**/*.{js,ts,jsx,tsx,mdx}",
     "./src/components/**/*.{js,ts,jsx,tsx,mdx}",
     "./src/app/**/*.{js,ts,jsx,tsx,mdx}",
-    "./node_modules/@nextui-org/theme/dist/**/*.{js,ts,jsx,tsx}",
+    // Only the NextUI components in use; add the name here when using another one
+    // (popover holds the tooltip styles).
+    "./node_modules/@nextui-org/theme/dist/components/(button|modal|popover|spinner|tabs).js",
   ],
   theme: {
     extend: {

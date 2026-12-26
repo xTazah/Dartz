@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import Link from "next/link";
 import { usePathname } from "next/navigation";
 import styles from "../../styles/navigation.module.scss";
 import Image from "next/image";
@@ -20,15 +21,15 @@ export default function PhoneNavigation({
   friendListId,
 }: PhoneNavigationProps) {
   const pathname = usePathname();
-  const { navigate, leaveModal } = useGuardedNavigation();
+  const { linkProps, leaveModal } = useGuardedNavigation();
 
   return (
     <>
       <div className="shadow-lg lg:hidden fixed z-30 w-full px-3 py-2 rounded-b-xl bg-[var(--component-background)] top-0">
         <div className="flex justify-between items-center">
-          <button type="button" aria-label="Dartz home" onClick={() => navigate("/")}>
+          <Link {...linkProps("/")} aria-label="Dartz home">
             <Image src="/images/DartsLogo.png" width={80} height={100} alt="" className="dz-logo" />
-          </button>
+          </Link>
           <button
             type="button"
             className={styles.phoneTopButton}
@@ -51,15 +52,14 @@ export default function PhoneNavigation({
             const active = isActive(pathname);
             return (
               <li key={key} className="flex-1">
-                <button
-                  type="button"
+                <Link
+                  {...linkProps(path)}
                   className={`${styles.phoneNavigationButton} ${active ? styles.selected : ""}`}
-                  onClick={() => navigate(path)}
                   aria-current={active ? "page" : undefined}
                 >
                   <Icon className="size-5" color="#6F7172" aria-hidden="true" />
                   <span>{label}</span>
-                </button>
+                </Link>
               </li>
             );
           })}

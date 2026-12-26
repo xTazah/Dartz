@@ -11,6 +11,18 @@ import DndProvider from "@/app/components/DragDrop/dndProvider";
 import { XMarkIcon } from "@heroicons/react/24/solid";
 import PhoneNavigation from "@/app/components/navigation/phoneNavigation";
 
+// The router prefetches a page's code but not its styles, so a prefetched page would
+// flash unstyled. Load the (small) page styles up front, in the order the pages use them.
+import "@/app/styles/dashboard.module.scss";
+import "@/app/styles/profile.module.scss";
+import "@/app/styles/statistics.module.scss";
+import "@/app/styles/matchHistory.module.scss";
+import "@/app/styles/lobby.module.scss";
+import "@/app/styles/bots.module.scss";
+import "@/app/styles/matchDetail.module.scss";
+import "@/app/styles/settings.module.scss";
+import "@/app/components/lobby/emotes/emotes.module.scss";
+
 const inter = Inter({ subsets: ["latin"] });
 
 const FRIEND_PANEL_ID = "friend-panel";

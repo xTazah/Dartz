@@ -40,6 +40,15 @@ export function setGameServerToken(token: string | null): void {
   accessToken = token;
 }
 
+/**
+ * Connecting needs the JWT from the session restore, and both servers may be
+ * cold-starting. Pinging this one right away lets them wake up in parallel
+ * instead of one after the other. The response is irrelevant.
+ */
+export function wakeGameServer(): void {
+  fetch(`${GAME_SERVER_URL}/health`, { mode: "no-cors", credentials: "omit", cache: "no-store" }).catch(() => {});
+}
+
 export function getConnection(): HubConnection {
   if (!connection) {
     connection = new HubConnectionBuilder()

@@ -1,35 +1,61 @@
 "use client";
 
-import React, { useContext, useState } from "react";
+import React, { useContext, useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import { useDisclosure } from "@nextui-org/react";
+import { prefetchPageData } from "@/app/services/backend/queries";
 import { UserContext } from "../userProvider/userProvider";
-import LeaveGameModal from "../modals/LeaveGameModal";
+
+// Only needed inside a lobby, so it stays out of the shell every page loads.
+const LeaveGameModal = dynamic(() => import("../modals/LeaveGameModal"), { ssr: false });
 
 /**
  * Shared by the desktop and mobile navigation so both behave identically:
  * while the user is in a lobby/game, leaving the current page asks for
  * confirmation first. Navigating to the page we are already on does not.
+ *
+ * Spread `linkProps(path)` on a next/link: its code is prefetched as soon as the
+ * link is visible, its data once the user points at it.
  */
 export function useGuardedNavigation() {
   const router = useRouter();
-  const { inLobby } = useContext(UserContext)!;
-  const { isOpen, onOpen, onClose } = useDisclosure();
+  const { user, inLobby } = useContext(UserContext)!;
+  const [isOpen, setIsOpen] = useState(false);
   const [pendingPath, setPendingPath] = useState<string | null>(null);
 
-  const navigate = (path: string) => {
+  // Load the modal on entering a lobby so it opens without delay. It stays
+  // mounted afterwards, which lets the close animation finish.
+  const [modalMounted, setModalMounted] = useState(false);
+  useEffect(() => {
+    if (inLobby) setModalMounted(true);
+  }, [inLobby]);
+
+  const guard = (e: React.MouseEvent<HTMLAnchorElement>, path: string) => {
+    // Opening a new tab or window does not leave the lobby.
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     const current = window.location.pathname + window.location.search;
     if (inLobby && path !== current) {
+      e.preventDefault(); // stops next/link from navigating
       setPendingPath(path);
-      onOpen();
-    } else {
-      router.push(path);
+      setIsOpen(true);
     }
+  };
+
+  const linkProps = (path: string) => {
+    const prefetchData = () => prefetchPageData(path, user?.id);
+    return {
+      href: path,
+      prefetch: true,
+      onClick: (e: React.MouseEvent<HTMLAnchorElement>) => guard(e, path),
+      onMouseEnter: prefetchData,
+      onFocus: prefetchData,
+      onTouchStart: prefetchData,
+    };
   };
 
   const cancelLeave = () => {
     setPendingPath(null);
-    onClose();
+    setIsOpen(false);
   };
 
   const confirmLeave = () => {
@@ -37,9 +63,9 @@ export function useGuardedNavigation() {
     cancelLeave();
   };
 
-  const leaveModal = (
+  const leaveModal = modalMounted ? (
     <LeaveGameModal isOpen={isOpen} onClose={cancelLeave} onConfirm={confirmLeave} />
-  );
+  ) : null;
 
-  return { navigate, leaveModal };
+  return { linkProps, leaveModal };
 }
