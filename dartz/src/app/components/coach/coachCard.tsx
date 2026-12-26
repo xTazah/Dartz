@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import Link from "next/link";
 import { LightbulbIcon, ThumbsUpIcon, TriangleAlertIcon, GraduationCapIcon } from "lucide-react";
 import { coachQuery } from "@/app/services/backend/coachQueries";
 import { useQuery } from "@/app/services/backend/useQuery";
@@ -45,6 +46,9 @@ function Tips({ tips }: { tips: CoachTips }) {
           From {dartsAnalysed} darts you threw in the last 12 months.
         </p>
       )}
+      <Link href="/training" prefetch className={weaknesses.length > 0 ? styles.practise : styles.practiseQuiet}>
+        {weaknesses.length > 0 ? "Practise" : "Practise with drills"}
+      </Link>
     </>
   );
 }

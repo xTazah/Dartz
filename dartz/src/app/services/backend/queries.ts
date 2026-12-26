@@ -11,6 +11,7 @@ import { coachQuery } from "./coachQueries";
 import MatchService from "./matchService";
 import PlayerService, { getApiErrorStatus } from "./playerService";
 import { Query, queryCache } from "./queryCache";
+import { trainingResultsQuery } from "./trainingQueries";
 
 const matchService = new MatchService();
 const playerService = new PlayerService();
@@ -112,6 +113,7 @@ export function prefetchPageData(path: string, userId: number | undefined): void
       matchHistoryQuery(userId),
       coachQuery(userId),
     ],
+    "/training": [coachQuery(userId), trainingResultsQuery(userId)],
   };
   queries[pathname]?.forEach((q) => queryCache.prefetch(q));
 }
