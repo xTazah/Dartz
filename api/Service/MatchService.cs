@@ -26,6 +26,10 @@ namespace Dartz.Service
             var match = new Match
             {
                 GameModeKey = submission.GameModeKey,
+                // Old game servers don't send it; unknown must not be saved as "double".
+                OutMode = IsSequenceMode(submission.GameModeKey) || string.IsNullOrEmpty(submission.OutMode)
+                    ? null
+                    : NormalizeOutMode(submission.OutMode),
                 Sets = submission.Sets,
                 Legs = submission.Legs,
                 WinnerPlayerID = submission.WinnerPlayerId,

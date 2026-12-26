@@ -45,6 +45,23 @@ public class MatchServiceTests
         },
     };
 
+    [Theory]
+    [InlineData("501", "double", "double")]
+    [InlineData("301", "straight", "straight")]
+    [InlineData("701", "master", "master")]
+    [InlineData("501", null, null)] // unknown, not "double"
+    [InlineData("around-the-clock", "double", null)]
+    [InlineData("double-training", "double", null)]
+    public async Task Out_mode_is_saved_for_x01_matches(string mode, string? submitted, string? saved)
+    {
+        var repo = new FakeMatchRepository();
+
+        await new MatchService(repo).SubmitMatch(
+            Submission(mode, submitted, winner: 1, p1: new() { T(1, 1, 1, 2) }, p2: new() { T(1, 2, 1, 1) }));
+
+        repo.Saved!.OutMode.Should().Be(saved);
+    }
+
     [Fact]
     public async Task Rotating_leg_starters_and_busts_are_reconstructed_from_leg_and_sequence()
     {
