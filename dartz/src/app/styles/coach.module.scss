@@ -1,0 +1,63 @@
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tip {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  background: var(--component-background-hover);
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+
+.icon {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.weakness {
+  color: var(--warning);
+}
+
+.strength {
+  color: var(--primary);
+}
+
+.neutral {
+  color: var(--font-color-muted);
+}
+
+.title {
+  display: block;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: rgb(var(--foreground-rgb));
+}
+
+.detail {
+  display: block;
+  font-size: 0.8rem;
+  line-height: 1.4;
+  color: rgba(var(--foreground-rgb), 0.7);
+}
+
+.note {
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--font-color-muted);
+}
+
+/* The statistics skeleton is as tall as a whole card. */
+.loading {
+  composes: skeleton from "./statistics.module.scss";
+  height: 62px;
+  border-radius: 10px;
+}

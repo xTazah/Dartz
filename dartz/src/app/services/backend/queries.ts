@@ -7,6 +7,7 @@ import {
   SegmentCount,
   User,
 } from "../../utils/types";
+import { coachQuery } from "./coachQueries";
 import MatchService from "./matchService";
 import PlayerService, { getApiErrorStatus } from "./playerService";
 import { Query, queryCache } from "./queryCache";
@@ -109,6 +110,7 @@ export function prefetchPageData(path: string, userId: number | undefined): void
       activityQuery(userId),
       segmentsQuery(userId),
       matchHistoryQuery(userId),
+      coachQuery(userId),
     ],
   };
   queries[pathname]?.forEach((q) => queryCache.prefetch(q));

@@ -33,12 +33,12 @@ describe("queries", () => {
   it("requests what a page shows only once", () => {
     prefetchPageData("/statistics", 5);
     prefetchPageData("/statistics", 5);
-    expect(axios.get).toHaveBeenCalledTimes(5);
+    expect(axios.get).toHaveBeenCalledTimes(6);
     prefetchPageData("/lobby?mode=x01", 5);
     prefetchPageData("/", undefined);
-    expect(axios.get).toHaveBeenCalledTimes(5);
+    expect(axios.get).toHaveBeenCalledTimes(6);
     prefetchPageData("/profile/7", 5);
-    expect(axios.get).toHaveBeenCalledTimes(9);
+    expect(axios.get).toHaveBeenCalledTimes(10);
   });
 
   it.each(["login", "signup", "logout"] as const)("drops cached data on %s", async (action) => {
