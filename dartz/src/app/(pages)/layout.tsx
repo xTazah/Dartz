@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { Inter } from "next/font/google";
 import "../globals.css";
 import { UserProvider } from "../components/userProvider/userProvider";
 import {
@@ -9,6 +10,8 @@ import {
   THEME_COLORS,
   THEME_INIT_SCRIPT,
 } from "../components/themeSwitcher/themeConstants";
+
+const inter = Inter({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
   title: "Dartz",
@@ -37,7 +40,7 @@ export default function RootLayout({
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
-      <body>
+      <body className={inter.className}>
         <ThemeApplier />
         <ThemedToaster />
         <UserProvider>{children}</UserProvider>

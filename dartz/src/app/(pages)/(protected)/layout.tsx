@@ -1,6 +1,5 @@
 "use client";
 
-import { Inter } from "next/font/google";
 import "../../globals.css";
 import Navigation from "../../components/navigation/navigation";
 import FriendList from "../../components/friendList/friendList";
@@ -28,8 +27,6 @@ import "@/app/styles/matchDetail.module.scss";
 import "@/app/styles/settings.module.scss";
 import "@/app/components/lobby/emotes/emotes.module.scss";
 import "@/app/components/chat/chat.module.scss";
-
-const inter = Inter({ subsets: ["latin"] });
 
 const FRIEND_PANEL_ID = "friend-panel";
 
@@ -98,16 +95,16 @@ function ProtectedLayout({
       <div
         className={`grid grid-cols-1 gap-7 relative min-h-screen lg:transition-[grid-template-columns] lg:duration-[250ms] lg:ease-[ease] ${
           collapsed
-            ? "lg:grid-cols-[5rem_minmax(0,1fr)_max(13rem,calc((100%-3.5rem)/6))]"
-            : "lg:grid-cols-[max(10.75rem,calc((100%-3.5rem)/6))_minmax(0,1fr)_max(13rem,calc((100%-3.5rem)/6))]"
+            ? "lg:grid-cols-[5rem_minmax(0,1fr)_max(14rem,calc((100%-3.5rem)/6))]"
+            : "lg:grid-cols-[max(10.75rem,calc((100%-3.5rem)/6))_minmax(0,1fr)_max(14rem,calc((100%-3.5rem)/6))]"
         }`}
       >
         <div className="hidden lg:block lg:sticky lg:top-0 lg:self-start lg:h-screen">
           <Navigation collapsed={collapsed} setCollapsed={setCollapsed} />
         </div>
 
-        <div className="min-w-0 pt-20 pb-24 p-8 lg:p-0 relative">
-          <main id="main-content" tabIndex={-1} className={`${inter.className} mt-4 outline-none`}>
+        <div className="min-w-0 pt-20 pb-24 px-4 sm:px-8 lg:p-0 lg:pb-6 relative">
+          <main id="main-content" tabIndex={-1} className="lg:mt-4 outline-none">
             {children}
           </main>
         </div>
