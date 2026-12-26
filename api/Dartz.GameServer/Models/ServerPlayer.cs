@@ -9,6 +9,10 @@ public class ServerPlayer
     public string Initial { get; set; } = "";
     public string? ProfilePicture { get; set; }
     public string DartColor { get; set; } = "#e42b2bff";
+    /// <summary>Null for the default. The client falls back to it for names it doesn't know.</summary>
+    public string? DartMaterial { get; set; }
+    /// <summary>Picture on the flights of the player's darts as a data URL.</summary>
+    public string? FlightPicture { get; set; }
     public int Score { get; set; }
     public List<ServerThrow> Throws { get; set; } = new();
     public int Legs { get; set; }

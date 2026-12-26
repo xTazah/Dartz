@@ -395,6 +395,8 @@ public partial class GameHub : Hub
                 Initial = string.IsNullOrEmpty(profile.Initial) ? InitialOf(profile.Username) : profile.Initial,
                 ProfilePicture = SanitizeProfilePicture(profile.ProfilePicture),
                 DartColor = SanitizeColor(profile.DartColor),
+                DartMaterial = SanitizeMaterial(profile.DartMaterial),
+                FlightPicture = SanitizeFlightPicture(profile.FlightPicture),
                 ControlledByUserId = authId,
                 Connected = controller.Connected,
                 ConnectionId = null,

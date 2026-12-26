@@ -76,6 +76,8 @@ public class GameServerFactory : WebApplicationFactory<Program>
                     initial = "L",
                     profilePicture = (string?)null,
                     dartColor = "#00ff00",
+                    dartMaterial = "wood",
+                    flightPicture = "https://example.com/not-inline.png",
                 }),
             };
         }
