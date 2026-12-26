@@ -1,6 +1,6 @@
-import React, { useRef, useMemo } from "react";
+import React, { useMemo } from "react";
 import { useLoader } from "@react-three/fiber";
-import { OBJLoader, MTLLoader } from "three-stdlib";
+import { GLTFLoader } from "three-stdlib";
 import * as THREE from "three";
 
 interface DartModelProps {
@@ -9,47 +9,50 @@ interface DartModelProps {
   color?: string; // Hex color code for dart customization
 }
 
+const MODEL_URL = "/models/Dart/dart.glb";
+const TEXTURE_URL = "/models/Dart/throwing_dart_diffuse.jpg";
+
+// Fetch ahead of the first throw. Not during SSR: the URLs are relative.
+if (typeof window !== "undefined") {
+  useLoader.preload(GLTFLoader, MODEL_URL);
+  useLoader.preload(THREE.TextureLoader, TEXTURE_URL);
+}
+
+/** One material per colour, shared by every dart. */
+const materials = new Map<string, THREE.MeshPhongMaterial>();
+
+function dartMaterial(texture: THREE.Texture, color?: string): THREE.MeshPhongMaterial {
+  const key = color ?? "";
+  let material = materials.get(key);
+  if (!material) {
+    // Dragging the custom colour picker yields many colours; don't keep them all.
+    if (materials.size >= 16) materials.clear();
+    texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+    // Colour space is deliberately left unset: the dart is shaded with the raw texture values.
+    material = new THREE.MeshPhongMaterial({
+      map: texture,
+      specular: new THREE.Color().fromArray([0.9, 0.9, 0.9]),
+      shininess: 50,
+    });
+    if (color) {
+      material.color.set(color);
+      material.emissive.set(color).multiplyScalar(0.1);
+    }
+    materials.set(key, material);
+  }
+  return material;
+}
+
 /**
- * Renders the actual dart 3D model from OBJ file with materials
+ * Renders the dart 3D model; all instances share its geometry.
  * Color prop applies a custom color to the dart barrel
  */
 export default function DartModel({ position, rotation = [0, 0, 0], color }: DartModelProps) {
-  const groupRef = useRef<THREE.Group>(null);
+  const gltf = useLoader(GLTFLoader, MODEL_URL);
+  const texture = useLoader(THREE.TextureLoader, TEXTURE_URL);
 
-  // Load MTL materials first
-  const materials = useLoader(MTLLoader, "/models/Dart/11750_throwing_dart_v1_L3.mtl");
-  
-  // Set the texture path for the materials
-  useMemo(() => {
-    materials.preload();
-  }, [materials]);
-  
-  // Load the OBJ model with materials
-  const obj = useLoader(OBJLoader, "/models/Dart/11750_throwing_dart_v1_L3.obj", (loader) => {
-    loader.setMaterials(materials);
-  });
-  
-  // Clone to avoid sharing between instances and apply color
-  const clonedObj = useMemo(() => {
-    const clone = obj.clone();
-    // Apply color to mesh materials
-    clone.traverse((child) => {
-      if (child instanceof THREE.Mesh) {
-        const material = (child.material as THREE.Material).clone();
-        // Apply custom color if provided
-        if (color && material instanceof THREE.MeshPhongMaterial) {
-          material.color = new THREE.Color(color);
-          material.emissive = new THREE.Color(color).multiplyScalar(0.1);
-        } else if (color && material instanceof THREE.MeshStandardMaterial) {
-          material.color = new THREE.Color(color);
-        } else if (color && material instanceof THREE.MeshBasicMaterial) {
-          material.color = new THREE.Color(color);
-        }
-        child.material = material;
-      }
-    });
-    return clone;
-  }, [obj, color]);
+  const mesh = useMemo(() => gltf.scene.getObjectByProperty("type", "Mesh") as THREE.Mesh, [gltf]);
+  const material = useMemo(() => dartMaterial(texture, color), [texture, color]);
 
   // Default rotation to point the dart into the board
   const defaultRotation: [number, number, number] = [
@@ -65,8 +68,14 @@ export default function DartModel({ position, rotation = [0, 0, 0], color }: Dar
   ];
 
   return (
-    <group ref={groupRef} position={position} rotation={finalRotation} scale={0.1}>
-      <primitive object={clonedObj} />
+    <group position={position} rotation={finalRotation} scale={0.1}>
+      {/* The mesh's own transform undoes the GLB's vertex quantisation. */}
+      <mesh
+        geometry={mesh.geometry}
+        material={material}
+        position={mesh.position}
+        scale={mesh.scale}
+      />
     </group>
   );
 }
