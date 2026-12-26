@@ -92,6 +92,13 @@ Test it live at [dartz.finn-koehler.com](https://dartz.finn-koehler.com).
 - **Statistics** — 3-dart average, 100+ scores, highest score, win rate,
   per-opponent head-to-head, a GitHub-style activity heatmap, and an
   average-per-match trend line over time.
+- **Board heatmap** — see where your darts land, on your statistics and on
+  friends' profiles.
+- **Coach tips** — your own darts are analysed for weak doubles and numbers,
+  drifting and scores you often bust on.
+- **Practice drills** — short drills for those weaknesses (doubles, numbers,
+  scoring and checkouts), thrown at your own board, with your progress over
+  time.
 - **Settings** — theme switcher (light/dark), profile edits, logout.
 
 ## Architecture
