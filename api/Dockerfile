@@ -15,10 +15,12 @@ COPY dartz-api/ dartz-api/
 
 # Restore dependencies for the REST API project (pulls in its transitive
 # ProjectReferences to Dartz.Business / Dartz.Model / Dartz.Service).
-RUN dotnet restore dartz-api/Dartz-API.csproj
+# ReadyToRun precompiles EF Core, Npgsql etc., which are otherwise JIT-compiled on
+# every cold start. It needs a restore for the image's own runtime identifier.
+RUN dotnet restore dartz-api/Dartz-API.csproj --use-current-runtime -p:PublishReadyToRun=true
 
 # Build the application in Release mode
-RUN dotnet publish dartz-api/Dartz-API.csproj -c Release -o /app --no-restore
+RUN dotnet publish dartz-api/Dartz-API.csproj -c Release -o /app --no-restore --use-current-runtime --self-contained false -p:PublishReadyToRun=true
 
 # Use the official ASP.NET runtime image
 FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS runtime

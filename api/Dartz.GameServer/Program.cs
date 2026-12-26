@@ -80,7 +80,9 @@ builder.Services.AddCors(options =>
         )
         .AllowAnyMethod()
         .AllowAnyHeader()
-        .AllowCredentials();
+        .AllowCredentials()
+        // Saves the preflight round trip before /gamehub/negotiate.
+        .SetPreflightMaxAge(TimeSpan.FromHours(24));
     });
 });
 
@@ -133,6 +135,8 @@ app.UseCors();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapHub<GameHub>("/gamehub");
+// Lets the frontend wake a sleeping instance without needing a login.
+app.MapGet("/health", () => Results.Ok());
 
 // Render injects PORT at runtime; locally we default to 5063 so existing
 // NEXT_PUBLIC_GAME_SERVER_URL=http://localhost:5063 keeps working.
