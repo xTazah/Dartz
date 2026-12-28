@@ -24,7 +24,9 @@ public class MatchSubmitter
         var payload = new
         {
             gameModeKey = lobby.GameModeKey,
-            outMode = lobby.OutMode,
+            outMode = lobby.GameModeKey == GameModeLogic.ModeCheckoutTraining
+                ? GameModeLogic.OutDouble
+                : lobby.OutMode,
             sets = lobby.TargetSets,
             legs = lobby.TargetLegs,
             winnerPlayerId = lobby.WinnerUserId.Value,
@@ -51,6 +53,8 @@ public class MatchSubmitter
                         multiplier2 = d.Multiplier2,
                         score3 = d.Score3,
                         multiplier3 = d.Multiplier3,
+                        scoreBefore = t.ScoreBefore,
+                        scoreAfter = t.ScoreAfter,
                         legNumber = t.LegNumber,
                         sequence = t.Sequence,
                     };

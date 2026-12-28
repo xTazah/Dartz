@@ -17,6 +17,9 @@ public class ServerThrow
     /// </summary>
     public int ScoreBefore { get; set; }
 
+    /// <summary>Actual score after the throw when the mode has non-X01 scoring rules.</summary>
+    public int? ScoreAfter { get; set; }
+
     /// <summary>
     /// True if this X01 turn was a bust. A bust is recorded as an empty
     /// (all-zero) throw so client-side averages are unaffected; the darts that

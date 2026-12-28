@@ -365,3 +365,95 @@ public class SequenceModeLogicTests
         updated.CurrentPlayerIndex.Should().Be(1);
     }
 }
+
+public class CheckoutTrainingLogicTests
+{
+    private static ServerLobby Lobby(string difficulty = "easy", bool reset = false, bool sameSetup = true)
+    {
+        var lobby = new ServerLobby
+        {
+            Id = "CHECKOUT",
+            GameModeKey = GameModeLogic.ModeCheckoutTraining,
+            CheckoutDifficulty = difficulty,
+            CheckoutResetAfterThreeDarts = reset,
+            CheckoutSameSetupForAll = sameSetup,
+            TargetLegs = 2,
+            Players =
+            {
+                new ServerPlayer { UserId = 1, Username = "p1" },
+                new ServerPlayer { UserId = 2, Username = "p2" },
+            },
+        };
+        GameModeLogic.Initialize(lobby);
+        return lobby;
+    }
+
+    private static ServerThrow Throw(int s1, int m1, int s2 = 0, int m2 = 1, int s3 = 0, int m3 = 1)
+        => new() { Score1 = s1, Multiplier1 = m1, Score2 = s2, Multiplier2 = m2, Score3 = s3, Multiplier3 = m3 };
+
+    private static bool CanFinish(int score, int dartsRemaining)
+    {
+        if (dartsRemaining == 0) return false;
+        foreach (int segment in Enumerable.Range(1, 20).Append(25))
+        for (int multiplier = 1; multiplier <= (segment == 25 ? 2 : 3); multiplier++)
+        {
+            int points = segment * multiplier;
+            if (points == score && multiplier == 2) return true;
+            if (points < score && CanFinish(score - points, dartsRemaining - 1)) return true;
+        }
+        return false;
+    }
+
+    [Theory]
+    [InlineData("easy", 1)]
+    [InlineData("medium", 2)]
+    [InlineData("hard", 3)]
+    public void Initial_scores_are_finishable_at_the_selected_difficulty(string difficulty, int maxDarts)
+    {
+        var lobby = Lobby(difficulty);
+
+        lobby.Players.Select(p => p.Score).Distinct().Should().ContainSingle();
+        lobby.Players.Should().OnlyContain(p =>
+            p.Score >= 2 && p.Score <= 170 && CanFinish(p.Score, maxDarts));
+    }
+
+    [Fact]
+    public void Individual_setup_scores_are_unique_and_match_the_difficulty()
+    {
+        var lobby = Lobby("hard", sameSetup: false);
+
+        lobby.Players.Select(p => p.Score).Distinct().Should().HaveCount(lobby.Players.Count);
+        lobby.Players.Should().OnlyContain(p => CanFinish(p.Score, 3));
+    }
+
+    [Theory]
+    [InlineData(false, 70)]
+    [InlineData(true, 100)]
+    public void Failed_three_dart_turn_keeps_or_resets_the_score(bool reset, int expectedScore)
+    {
+        var lobby = Lobby(reset: reset);
+        lobby.Players[0].Score = 100;
+
+        var (result, updated) = GameModeLogic.ProcessTurn(
+            lobby, Throw(10, 1, 10, 1, 10, 1));
+
+        result.Should().Be(TurnResult.Valid);
+        updated.Players[0].Score.Should().Be(expectedScore);
+        updated.Players[0].Throws.Single().ScoreAfter.Should().Be(expectedScore);
+        updated.CurrentPlayerIndex.Should().Be(1);
+    }
+
+    [Fact]
+    public void Checkout_training_always_requires_a_double_even_if_lobby_out_mode_is_straight()
+    {
+        var lobby = Lobby();
+        lobby.OutMode = GameModeLogic.OutStraight;
+        lobby.Players[0].Score = 2;
+
+        var (result, updated) = GameModeLogic.ProcessTurn(lobby, Throw(2, 1));
+
+        result.Should().Be(TurnResult.Bust);
+        updated.WinnerUserId.Should().BeNull();
+        updated.Players[0].Score.Should().Be(2);
+    }
+}

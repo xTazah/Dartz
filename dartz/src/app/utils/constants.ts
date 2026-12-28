@@ -1,4 +1,4 @@
-import { ClockIcon, PlayIcon, Square2StackIcon } from "@heroicons/react/24/solid";
+import { CheckBadgeIcon, ClockIcon, PlayIcon, Square2StackIcon } from "@heroicons/react/24/solid";
 import type { GameMode, GameModeKey, OutMode } from "./types";
 
 /**
@@ -15,6 +15,7 @@ export const GAME_MODES: readonly GameMode[] = [
   { key: "double-training", name: "Double Training", Icon: Square2StackIcon, kind: "sequence" },
   { key: "301", name: "301", Icon: PlayIcon, kind: "x01", startScore: 301 },
   { key: "701", name: "701", Icon: PlayIcon, kind: "x01", startScore: 701 },
+  { key: "checkout-training", name: "Checkout Training", Icon: CheckBadgeIcon, kind: "checkout-training" },
 ];
 
 /** Enforced by the game server (GameHub.MaxPlayersPerLobby). */
@@ -24,7 +25,7 @@ export const X01_STARTS = [301, 501, 701] as const;
 
 /** A mode as shown to the user: X01 is one entry covering 301/501/701. */
 export interface ModeFamily {
-  id: "x01" | "around-the-clock" | "double-training";
+  id: "x01" | "around-the-clock" | "double-training" | "checkout-training";
   name: string;
   description: string;
   Icon: GameMode["Icon"];
@@ -34,6 +35,7 @@ export const MODE_FAMILIES: readonly ModeFamily[] = [
   { id: "x01", name: "X01", description: "301 / 501 / 701 countdown", Icon: PlayIcon },
   { id: "around-the-clock", name: "Around the Clock", description: "Hit 1 to 20, then Bull", Icon: ClockIcon },
   { id: "double-training", name: "Double Training", description: "Hit D1 to D20 in order", Icon: Square2StackIcon },
+  { id: "checkout-training", name: "Checkout Training", description: "Practice randomized checkout scores", Icon: CheckBadgeIcon },
 ];
 
 export const OUT_MODES: readonly { key: OutMode; label: string; description: string }[] = [
@@ -65,4 +67,5 @@ export const IconsMap: Record<GameModeKey, GameMode["Icon"]> = {
   "701": PlayIcon,
   "double-training": Square2StackIcon,
   "around-the-clock": ClockIcon,
+  "checkout-training": CheckBadgeIcon,
 };

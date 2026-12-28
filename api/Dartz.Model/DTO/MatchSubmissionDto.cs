@@ -40,6 +40,12 @@ namespace Dartz.Model.DTO
         public int Score3 { get; set; }
         public int Multiplier3 { get; set; }
 
+        /// <summary>Actual mode score before the throw (checkout setups can be randomized).</summary>
+        public int? ScoreBefore { get; set; }
+
+        /// <summary>Actual mode score after the throw when it differs from replayed X01 rules.</summary>
+        public int? ScoreAfter { get; set; }
+
         /// <summary>1-based leg number (0 = unknown, legacy submissions).</summary>
         public int LegNumber { get; set; }
 

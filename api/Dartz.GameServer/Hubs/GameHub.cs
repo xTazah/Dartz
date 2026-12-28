@@ -331,6 +331,41 @@ public partial class GameHub : Hub
         await Clients.Group(GroupOf(lobby)).SendAsync("LobbyUpdated", lobby);
     }
 
+    public async Task ChangeCheckoutDifficulty(string lobbyId, string difficulty)
+    {
+        var authId = RequireAuth();
+        var lobby = RequireLobby(lobbyId);
+        RequireOwner(lobby, authId);
+        RequireNotRunning(lobby);
+        if (difficulty == null || !GameModeLogic.CheckoutDifficulties.Contains(difficulty))
+            throw new HubException("Invalid Checkout Training difficulty");
+
+        lobby.CheckoutDifficulty = difficulty;
+        await Clients.Group(GroupOf(lobby)).SendAsync("LobbyUpdated", lobby);
+    }
+
+    public async Task ChangeCheckoutResetAfterThreeDarts(string lobbyId, bool reset)
+    {
+        var authId = RequireAuth();
+        var lobby = RequireLobby(lobbyId);
+        RequireOwner(lobby, authId);
+        RequireNotRunning(lobby);
+
+        lobby.CheckoutResetAfterThreeDarts = reset;
+        await Clients.Group(GroupOf(lobby)).SendAsync("LobbyUpdated", lobby);
+    }
+
+    public async Task ChangeCheckoutSameSetupForAll(string lobbyId, bool sameSetup)
+    {
+        var authId = RequireAuth();
+        var lobby = RequireLobby(lobbyId);
+        RequireOwner(lobby, authId);
+        RequireNotRunning(lobby);
+
+        lobby.CheckoutSameSetupForAll = sameSetup;
+        await Clients.Group(GroupOf(lobby)).SendAsync("LobbyUpdated", lobby);
+    }
+
     public async Task ChangeSetsAndLegs(string lobbyId, int sets, int legs)
     {
         var authId = RequireAuth();
