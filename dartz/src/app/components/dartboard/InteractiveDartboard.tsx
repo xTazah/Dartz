@@ -161,41 +161,55 @@ const SegmentOverlay = memo(function SegmentOverlay({
   );
 });
 
-// Separate tooltip component - rendered outside the segment to prevent click blocking
-const HoverTooltip = memo(function HoverTooltip({
-  segment,
-  boardRadius,
-}: {
-  segment: DartboardSegment;
-  boardRadius: number;
-}) {
-  const hoverColor = getHoverColor(segment);
-  
-  // Position tooltip at center of screen, above the board
-  const tooltipPosition = useMemo(() => {
-    return new THREE.Vector3(0, -1.7, 0.5);
-  }, []);
+/** Distance from the canvas edge to the middle of the hover label, in pixels. */
+const LABEL_INSET = 22;
 
+/**
+ * What a click would score, in the half of the canvas the pointer is not in:
+ * fully visible at every size and never over the segment pointed at.
+ */
+const HoverLabel = memo(function HoverLabel({
+  atTop,
+  color,
+  border = color,
+  text,
+  points,
+}: {
+  atTop: boolean;
+  color: string;
+  border?: string;
+  text: string;
+  points: number;
+}) {
   return (
-    <Html position={tooltipPosition} center style={{ pointerEvents: "none" }}>
+    <Html
+      // Remounted on a change of side: with a demand frameloop it would not move.
+      key={String(atTop)}
+      calculatePosition={(_el, _camera, size) => [
+        size.width / 2,
+        atTop ? LABEL_INSET : size.height - LABEL_INSET,
+      ]}
+      center
+      style={{ pointerEvents: "none" }}
+    >
       <div
         style={{
           background: "rgba(0, 0, 0, 0.9)",
-          color: hoverColor,
-          padding: "8px 16px",
+          color,
+          padding: "4px 12px",
           borderRadius: "8px",
-          fontSize: "20px",
+          fontSize: "18px",
           fontWeight: "bold",
           whiteSpace: "nowrap",
-          border: `2px solid ${hoverColor}`,
-          boxShadow: `0 0 20px ${hoverColor}60`,
+          border: `2px solid ${border}`,
+          boxShadow: `0 0 20px ${border}60`,
           pointerEvents: "none",
           userSelect: "none",
         }}
       >
-        {segment.label}
+        {text}
         <span style={{ opacity: 0.6, marginLeft: "8px", fontSize: "14px" }}>
-          = {segment.score * segment.multiplier}
+          = {points}
         </span>
       </div>
     </Html>
@@ -218,34 +232,6 @@ const DartboardTexture = memo(function DartboardTexture({
   );
 });
 
-// Miss tooltip component
-const MissTooltip = memo(function MissTooltip() {
-  return (
-    <Html position={[0, -1.7, 0.5]} center style={{ pointerEvents: "none" }}>
-      <div
-        style={{
-          background: "rgba(0, 0, 0, 0.9)",
-          color: "#888",
-          padding: "8px 16px",
-          borderRadius: "8px",
-          fontSize: "20px",
-          fontWeight: "bold",
-          whiteSpace: "nowrap",
-          border: "2px solid #555",
-          boxShadow: "0 0 20px rgba(80,80,80,0.4)",
-          pointerEvents: "none",
-          userSelect: "none",
-        }}
-      >
-        MISS
-        <span style={{ opacity: 0.6, marginLeft: "8px", fontSize: "14px" }}>
-          = 0
-        </span>
-      </div>
-    </Html>
-  );
-});
-
 // Main dartboard scene - memoized
 const DartboardScene = memo(function DartboardScene({
   onSegmentClick,
@@ -263,7 +249,8 @@ const DartboardScene = memo(function DartboardScene({
   dartDesign: DartDesign;
 }) {
   const [hoveredSegment, setHoveredSegment] = useState<string | null>(null);
-  const [isHoveringMiss, setIsHoveringMiss] = useState(false);
+  // Which half of the board the pointer is in while it is beside the segments.
+  const [missHalf, setMissHalf] = useState<"upper" | "lower" | null>(null);
   const boardRadius = 2;
 
   // Stable callbacks, so the memoised segments only re-render when they change
@@ -327,8 +314,8 @@ const DartboardScene = memo(function DartboardScene({
       {/* Miss background - detects clicks outside segments */}
       <mesh
         position={[0, 0, -0.02]}
-        onPointerEnter={() => !disabled && setIsHoveringMiss(true)}
-        onPointerLeave={() => setIsHoveringMiss(false)}
+        onPointerMove={(e) => !disabled && setMissHalf(e.point.y > 0 ? "upper" : "lower")}
+        onPointerLeave={() => setMissHalf(null)}
         onClick={(e) => {
           if (!disabled && onMiss) {
             // Only register as miss if no segment overlay was hit
@@ -346,17 +333,21 @@ const DartboardScene = memo(function DartboardScene({
         <meshBasicMaterial
           color="#555"
           transparent
-          opacity={isHoveringMiss && !disabled ? 0.15 : 0}
+          opacity={missHalf && !disabled ? 0.15 : 0}
         />
       </mesh>
 
-      {/* Tooltip rendered at center, above the board */}
       {hoveredSegmentData && (
-        <HoverTooltip segment={hoveredSegmentData} boardRadius={boardRadius} />
+        <HoverLabel
+          atTop={Math.sin((hoveredSegmentData.angleStart + hoveredSegmentData.angleEnd) / 2) <= 0}
+          color={getHoverColor(hoveredSegmentData)}
+          text={hoveredSegmentData.label}
+          points={hoveredSegmentData.score * hoveredSegmentData.multiplier}
+        />
       )}
-      
-      {/* Miss tooltip */}
-      {isHoveringMiss && !hoveredSegmentData && !disabled && <MissTooltip />}
+      {missHalf && !hoveredSegmentData && !disabled && (
+        <HoverLabel atTop={missHalf === "lower"} color="#888" border="#555" text="MISS" points={0} />
+      )}
 
       {/* Render darts */}
       {darts && darts.length > 0 && (
