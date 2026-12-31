@@ -32,10 +32,10 @@ export interface ModeFamily {
 }
 
 export const MODE_FAMILIES: readonly ModeFamily[] = [
-  { id: "x01", name: "X01", description: "301 / 501 / 701 countdown", Icon: PlayIcon },
+  { id: "x01", name: "X01", description: "The classic: 301, 501 or 701", Icon: PlayIcon },
   { id: "around-the-clock", name: "Around the Clock", description: "Hit 1 to 20, then Bull", Icon: ClockIcon },
   { id: "double-training", name: "Double Training", description: "Hit D1 to D20 in order", Icon: Square2StackIcon },
-  { id: "checkout-training", name: "Checkout Training", description: "Practice randomized checkout scores", Icon: CheckBadgeIcon },
+  { id: "checkout-training", name: "Checkout Training", description: "Finish random scores", Icon: CheckBadgeIcon },
 ];
 
 export const OUT_MODES: readonly { key: OutMode; label: string; description: string }[] = [

@@ -212,31 +212,6 @@
   100% { background-position: -200% 0; }
 }
 
-/* ========== Compact (Dashboard) ========== */
-.compact .historyEntry {
-  padding: 8px 10px;
-  border-radius: 10px;
-}
-
-.compact .historyEntry::before {
-  display: none;
-}
-
-.compact .resultBadge {
-  min-width: 28px;
-  height: 28px;
-  font-size: 0.7rem;
-  border-radius: 7px;
-}
-
-.compact .entryDate {
-  font-size: 0.8rem;
-}
-
-.compact .entryPlayers {
-  font-size: 0.7rem;
-}
-
 /* ========== Responsive ========== */
 @media (max-width: 480px) {
   .historyEntry {

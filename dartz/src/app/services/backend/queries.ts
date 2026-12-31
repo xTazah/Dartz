@@ -103,7 +103,7 @@ export function prefetchPageData(path: string, userId: number | undefined): void
 
   if (userId === undefined) return;
   const queries: Record<string, Query<unknown>[]> = {
-    "/": [playerStatsQuery(userId), matchHistoryQuery(userId)],
+    "/": [playerStatsQuery(userId)],
     "/profile": [playerStatsQuery(userId), activityQuery(userId)],
     "/statistics": [
       playerStatsQuery(userId),
