@@ -416,3 +416,9 @@
     }
   }
 }
+
+@media (pointer: coarse) {
+  .textButton {
+    min-height: 44px;
+  }
+}

@@ -75,6 +75,27 @@ body {
   filter: brightness(0) opacity(0.87);
 }
 
+/* A quick second tap must count as a tap, not as a double-tap zoom. */
+a,
+button,
+input,
+select,
+textarea,
+label,
+summary,
+[role="button"] {
+  touch-action: manipulation;
+}
+
+/* iOS zooms into a focused field whose text is smaller than 16px. */
+@media (pointer: coarse) {
+  input,
+  select,
+  textarea {
+    font-size: max(16px, 1em) !important;
+  }
+}
+
 /* Keyboard focus: always visible, never for plain mouse clicks. */
 :focus-visible {
   outline: 2px solid var(--primary);
@@ -158,4 +179,10 @@ body {
 *::-webkit-scrollbar-thumb {
   background-color: var(--component-background-hover);
   border-radius: 10px;
+}
+
+@media (pointer: coarse) {
+  .dz-input {
+    min-height: 44px;
+  }
 }

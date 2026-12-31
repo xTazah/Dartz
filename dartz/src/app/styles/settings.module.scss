@@ -614,3 +614,47 @@
   font-size: 0.85rem;
   font-weight: 500;
 }
+
+/* Finger-sized targets; the desktop layout stays as dense as before. */
+@media (pointer: coarse) {
+  .segment,
+  .secondaryButton,
+  .dangerButton,
+  .ghostButton,
+  .saveButton,
+  .checkboxLabel,
+  .customColorLabel {
+    min-height: 44px;
+  }
+
+  .segment {
+    min-width: 44px;
+  }
+
+  /* Eight 44px swatches do not fit a phone in one row. */
+  .colorPresets {
+    grid-template-columns: repeat(4, 1fr);
+  }
+
+  .colorPresetButton {
+    height: 44px;
+    aspect-ratio: auto;
+  }
+
+  .customColorInput,
+  .stepperButton {
+    width: 44px;
+    height: 44px;
+  }
+
+  .stepperInput {
+    height: 44px;
+  }
+
+  /* The switch keeps its look; only the area that reacts grows. */
+  .toggleSwitch::after {
+    content: "";
+    position: absolute;
+    inset: -10px 0;
+  }
+}

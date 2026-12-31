@@ -34,42 +34,42 @@ const buttonVariants = cva(
 );
 
 export interface ButtonProps
-  extends Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "onPress">,
+  extends React.ButtonHTMLAttributes<HTMLButtonElement>,
     VariantProps<typeof buttonVariants> {
-  asChild?: boolean
-  onPress?: (event: React.PointerEvent<HTMLButtonElement>) => void
+  asChild?: boolean;
+  /** Shows a spinner and blocks further presses. */
+  loading?: boolean;
 }
 
+/** A native button, so that a tap on a touch device is always a click (or a submit). */
 const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
-  (
-    {
-      className,
-      variant,
-      size,
-      asChild = false,
-      onClick,
-      onPress,
-      ...props
-    },
-    ref
-  ) => {
-    const Comp = asChild ? Slot : "button"
-
+  ({ className, variant, size, asChild = false, loading, disabled, children, ...props }, ref) => {
+    const classes = cn(buttonVariants({ variant, size, className }));
+    if (asChild) {
+      return (
+        <Slot ref={ref} className={classes} {...props}>
+          {children}
+        </Slot>
+      );
+    }
     return (
-      <Comp
+      <button
         ref={ref}
-        type={!asChild ? "button" : undefined}
-        className={cn(buttonVariants({ variant, size, className }))}
-        onClick={(e) => {
-          onPress?.(e as any)
-          onClick?.(e)
-        }}
+        type="button"
+        className={classes}
+        disabled={disabled || loading}
+        aria-busy={loading || undefined}
         {...props}
-      />
-    )
+      >
+        {loading && (
+          <span className="size-4 shrink-0 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden="true" />
+        )}
+        {children}
+      </button>
+    );
   }
-)
+);
 
-Button.displayName = "Button"
+Button.displayName = "Button";
 
 export { Button, buttonVariants };

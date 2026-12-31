@@ -44,7 +44,7 @@ export function SettingsDropdown() {
         <button
           type="button"
           aria-label="Account menu"
-          className="p-1 rounded hover:bg-[var(--component-background-hover)] transition-colors"
+          className="inline-flex items-center justify-center p-1 rounded hover:bg-[var(--component-background-hover)] transition-colors [@media(pointer:coarse)]:size-11"
         >
           <Cog6ToothIcon
             className={`size-5 ${iconStyles.icon}`}
@@ -66,7 +66,7 @@ export function SettingsDropdown() {
           <button
             type="button"
             onClick={() => handleNavigation("/profile")}
-            className="flex items-center gap-3 w-full px-2 py-2 rounded-md text-sm hover:bg-[var(--component-background-hover)] transition-colors text-left"
+            className="flex items-center gap-3 w-full px-2 py-2 rounded-md text-sm hover:bg-[var(--component-background-hover)] transition-colors text-left [@media(pointer:coarse)]:min-h-11"
           >
             <UserIcon className="size-4" color="#6F7172" aria-hidden="true" />
             Profile
@@ -75,7 +75,7 @@ export function SettingsDropdown() {
           <button
             type="button"
             onClick={() => handleNavigation("/settings")}
-            className="flex items-center gap-3 w-full px-2 py-2 rounded-md text-sm hover:bg-[var(--component-background-hover)] transition-colors text-left"
+            className="flex items-center gap-3 w-full px-2 py-2 rounded-md text-sm hover:bg-[var(--component-background-hover)] transition-colors text-left [@media(pointer:coarse)]:min-h-11"
           >
             <Cog6ToothIcon className="size-4" color="#6F7172" aria-hidden="true" />
             Settings
@@ -86,7 +86,7 @@ export function SettingsDropdown() {
           <button
             type="button"
             onClick={handleLogout}
-            className="flex items-center gap-3 w-full px-2 py-2 rounded-md text-sm text-[var(--danger)] hover:bg-[var(--component-background-hover)] transition-colors text-left"
+            className="flex items-center gap-3 w-full px-2 py-2 rounded-md text-sm text-[var(--danger)] hover:bg-[var(--component-background-hover)] transition-colors text-left [@media(pointer:coarse)]:min-h-11"
           >
             <ArrowLeftEndOnRectangleIcon className="size-4" aria-hidden="true" />
             Log out

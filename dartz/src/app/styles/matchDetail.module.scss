@@ -159,6 +159,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  width: 100%;
+  text-align: left;
   padding: 12px 16px;
   cursor: pointer;
   transition: background 0.15s ease;
@@ -379,5 +381,18 @@
 
   .turnRowHeader > :last-child {
     display: none;
+  }
+}
+
+@media (pointer: coarse) {
+  .backButton {
+    width: 44px;
+    height: 44px;
+  }
+
+  .errorLink {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
   }
 }

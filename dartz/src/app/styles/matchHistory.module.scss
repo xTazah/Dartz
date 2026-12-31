@@ -30,6 +30,8 @@
   cursor: pointer;
   position: relative;
   overflow: hidden;
+  color: inherit;
+  text-decoration: none;
 }
 
 .historyEntry::before {

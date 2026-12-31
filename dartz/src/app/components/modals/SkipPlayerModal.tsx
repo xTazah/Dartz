@@ -67,9 +67,10 @@ export default function SkipPlayerPopover({
           </div>
 
           <button
+            type="button"
             onClick={onVoteSkip}
             disabled={hasVoted}
-            className={`flex items-center justify-center w-full px-2 py-2 rounded-md text-sm transition-colors ${
+            className={`flex items-center justify-center w-full px-2 py-2 rounded-md text-sm transition-colors [@media(pointer:coarse)]:min-h-11 ${
               hasVoted
                 ? "text-[var(--font-color-muted)] bg-[var(--component-background-hover)] cursor-default"
                 : "text-orange-400 hover:bg-[var(--component-background-hover)] cursor-pointer"
