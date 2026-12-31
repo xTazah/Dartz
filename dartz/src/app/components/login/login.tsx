@@ -9,7 +9,7 @@ import { toast } from "sonner";
 import React, { useContext, useEffect, useRef, useState } from "react";
 import { UserContext } from "@/app/components/userProvider/userProvider";
 import { useRouter } from "next/navigation";
-import { Button } from "@nextui-org/button";
+import { Button } from "@/components/ui/button";
 import Image from "next/image";
 import DartColorPicker from "../settings/DartColorPicker";
 import ThemeSwitcher from "../themeSwitcher/themeSwitcher";
@@ -142,7 +142,7 @@ export const LoginPage = () => {
   };
 
   const tabClass = (active: boolean) =>
-    `px-4 py-2 rounded-md text-sm font-medium transition-colors ${
+    `px-4 py-2 rounded-md text-sm font-medium transition-colors [@media(pointer:coarse)]:min-h-11 ${
       active
         ? "bg-[var(--component-background-hover)] text-[rgb(var(--foreground-rgb))] shadow"
         : "text-[var(--font-color-muted)] hover:text-[rgb(var(--foreground-rgb))]"
@@ -237,9 +237,9 @@ export const LoginPage = () => {
               )}
               <Button
                 type="submit"
-                className="mt-4 w-full bg-[var(--primary)] text-white"
-                isLoading={isLoginLoading}
-                color="primary"
+                size="lg"
+                className="mt-4 w-full"
+                loading={isLoginLoading}
               >
                 Login
               </Button>
@@ -297,8 +297,8 @@ export const LoginPage = () => {
               )}
               <Button
                 type="submit"
-                className="mt-4 w-full bg-[var(--primary)] text-white"
-                color="primary"
+                size="lg"
+                className="mt-4 w-full"
               >
                 Next: Design Your Darts
               </Button>
@@ -308,7 +308,7 @@ export const LoginPage = () => {
               <div className="mt-4">
                 <button
                   type="button"
-                  className="flex items-center gap-2 text-sm text-[var(--font-color-muted)] hover:text-[rgb(var(--foreground-rgb))] mb-4 transition-colors"
+                  className="flex items-center gap-2 text-sm text-[var(--font-color-muted)] hover:text-[rgb(var(--foreground-rgb))] mb-4 transition-colors [@media(pointer:coarse)]:min-h-11"
                   onClick={() => setSignupStep(1)}
                 >
                   <ArrowLeftIcon className="w-4 h-4" aria-hidden="true" />
@@ -328,9 +328,9 @@ export const LoginPage = () => {
               )}
               <Button
                 type="submit"
-                className="mt-4 w-full bg-[var(--primary)] text-white"
-                isLoading={isSignupLoading}
-                color="primary"
+                size="lg"
+                className="mt-4 w-full"
+                loading={isSignupLoading}
               >
                 Create Account
               </Button>

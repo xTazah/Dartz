@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import styles from "../../styles/matchHistory.module.scss";
 import { MatchHistoryEntry } from "@/app/utils/types";
 import { matchDetailQuery } from "@/app/services/backend/queries";
@@ -53,12 +54,12 @@ export default function HistoryItem({ match, playerId }: HistoryItemProps) {
   const modeLabel = GAME_MODE_LABELS[match.gameModeKey] ?? match.gameModeKey;
 
   return (
-    <div
+    <Link
+      href={href}
+      prefetch={false}
       className={styles.historyEntry}
-      onClick={() => router.push(href)}
       onMouseEnter={prefetchSoon}
       onMouseLeave={cancelPrefetch}
-      style={{ cursor: "pointer" }}
     >
       <div className={styles.entryLeft}>
         <div
@@ -75,6 +76,6 @@ export default function HistoryItem({ match, playerId }: HistoryItemProps) {
         <span className={styles.gameModeBadge}>{modeLabel}</span>
         <span className={styles.entryAvg}>Ø {avg}</span>
       </div>
-    </div>
+    </Link>
   );
 }

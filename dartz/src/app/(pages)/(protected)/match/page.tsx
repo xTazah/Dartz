@@ -76,9 +76,9 @@ export default function MatchDetailPage() {
       <div className={styles.matchDetailContainer}>
         <div className={styles.matchHeader}>
           <div className={styles.matchHeaderTop}>
-            <div className={styles.backButton} onClick={() => router.back()}>
-              <ArrowLeftIcon className="w-4 h-4" />
-            </div>
+            <button type="button" className={styles.backButton} onClick={() => router.back()} aria-label="Back">
+              <ArrowLeftIcon className="w-4 h-4" aria-hidden="true" />
+            </button>
             <h1 className={styles.matchTitle}>Loading match...</h1>
           </div>
         </div>
@@ -94,9 +94,9 @@ export default function MatchDetailPage() {
       <div className={styles.matchDetailContainer}>
         <div className={styles.matchHeader}>
           <div className={styles.matchHeaderTop}>
-            <div className={styles.backButton} onClick={() => router.back()}>
-              <ArrowLeftIcon className="w-4 h-4" />
-            </div>
+            <button type="button" className={styles.backButton} onClick={() => router.back()} aria-label="Back">
+              <ArrowLeftIcon className="w-4 h-4" aria-hidden="true" />
+            </button>
             <h1 className={styles.matchTitle}>Match not found</h1>
           </div>
         </div>
@@ -128,9 +128,9 @@ export default function MatchDetailPage() {
       {/* Header */}
       <div className={styles.matchHeader}>
         <div className={styles.matchHeaderTop}>
-          <div className={styles.backButton} onClick={() => router.back()}>
-            <ArrowLeftIcon className="w-4 h-4" />
-          </div>
+          <button type="button" className={styles.backButton} onClick={() => router.back()} aria-label="Back">
+            <ArrowLeftIcon className="w-4 h-4" aria-hidden="true" />
+          </button>
           <h1 className={styles.matchTitle}>Match Detail</h1>
         </div>
         <p className={styles.matchSubtitle}>
@@ -189,8 +189,10 @@ export default function MatchDetailPage() {
 
           return (
             <div key={leg.legNumber} className={styles.legCard}>
-              <div
+              <button
+                type="button"
                 className={styles.legHeader}
+                aria-expanded={isExpanded}
                 onClick={() => toggleLeg(leg.legNumber)}
               >
                 <div className={styles.legTitle}>
@@ -206,7 +208,7 @@ export default function MatchDetailPage() {
                     isExpanded ? styles.chevronOpen : ""
                   }`}
                 />
-              </div>
+              </button>
 
               {isExpanded && (
                 <div className={styles.turnsTable}>

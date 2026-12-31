@@ -86,3 +86,12 @@
   height: 62px;
   border-radius: 10px;
 }
+
+@media (pointer: coarse) {
+  .practise,
+  .practiseQuiet {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}

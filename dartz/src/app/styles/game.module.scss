@@ -1169,3 +1169,17 @@ $treble: #e11d48;
     background: var(--component-background-hover);
   }
 }
+
+@media (pointer: coarse) {
+  .modeButton,
+  .textButton {
+    min-height: 44px;
+  }
+
+  /* Looks the same; only the area that reacts grows to 44px. */
+  .dartSlotRemove::after {
+    content: "";
+    position: absolute;
+    inset: -8px;
+  }
+}

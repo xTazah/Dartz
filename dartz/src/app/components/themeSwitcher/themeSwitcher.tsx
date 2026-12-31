@@ -33,7 +33,7 @@ export default function ThemeSwitcher({ className = "" }: { className?: string }
       onClick={() => setPreference("theme", next)}
       aria-label={`Theme: ${LABEL[theme]}. Switch to ${LABEL[next]}`}
       title={`Theme: ${LABEL[theme]} (click for ${LABEL[next]})`}
-      className={`p-1 rounded hover:bg-[var(--component-background-hover)] transition-colors ${className}`}
+      className={`p-1 rounded hover:bg-[var(--component-background-hover)] transition-colors inline-flex items-center justify-center [@media(pointer:coarse)]:size-11 ${className}`}
     >
       <Icon className="size-5" color="#6F7172" aria-hidden="true" />
     </button>
