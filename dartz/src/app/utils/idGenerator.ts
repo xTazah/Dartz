@@ -1,8 +1,9 @@
 class IdGenerator {
-  private static readonly characters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+  // No O/0 or I/1/L: codes are read out loud and typed in by somebody else.
+  private static readonly characters = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 
   // Lobby codes double as the only "secret" needed to join a lobby, so they use
-  // a CSPRNG and enough length (36^8 ~ 2.8e12) to make guessing impractical.
+  // a CSPRNG and enough length (31^8 ~ 8.5e11) to make guessing impractical.
   static generateId(length: number = 8): string {
     const chars = this.characters;
     const limit = 256 - (256 % chars.length); // reject bytes that would bias the result
