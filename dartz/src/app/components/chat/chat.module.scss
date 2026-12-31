@@ -1,23 +1,35 @@
-// Next to the emote button, which has the outer place (see emotes.module.scss).
-.lobbyButton {
+// Where the emote button of the lobby page is, or next to it (see emotes.module.scss).
+// Phones: in the fixed top bar, clear of the bottom navigation and the number pad.
+.launcher {
   position: fixed;
   z-index: 35;
   top: 10px;
-  right: 116px;
-  width: 44px;
+  right: 64px;
+  min-width: 44px;
   height: 44px;
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 50%;
+  gap: 8px;
+  border-radius: 999px;
   border: 1px solid var(--border-color);
   background: var(--component-background);
   color: var(--primary);
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
 
+  :global(html[data-emote-button]) & {
+    right: 116px;
+  }
+
   > svg {
+    flex: none;
     width: 24px;
     height: 24px;
+  }
+
+  // Which chat is minimized.
+  > svg + span:not(.badge) {
+    display: none;
   }
 
   &:hover {
@@ -26,8 +38,28 @@
 
   @media (min-width: 1024px) {
     top: auto;
-    right: 72px;
+    right: 20px;
     bottom: 20px;
+
+    :global(html[data-emote-button]) & {
+      right: 72px;
+    }
+
+    > svg + span:not(.badge) {
+      display: block;
+      max-width: 160px;
+      margin-right: 6px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: rgb(var(--foreground-rgb));
+    }
+
+    &:has(> svg + span:not(.badge)) {
+      padding: 0 10px;
+    }
   }
 }
 
@@ -48,7 +80,7 @@
 }
 
 // Phones: the whole screen, above the friend list. Desktop: a window over the friend
-// list's column, above the lobby buttons.
+// list's column, above the emote button of the lobby page.
 .panel {
   position: fixed;
   z-index: 55;
@@ -61,39 +93,176 @@
 
   @media (min-width: 1024px) {
     // As wide as the column on a 1920 px screen, so it doesn't cover the game there.
-    inset: auto 12px 76px auto;
+    inset: auto 12px 20px auto;
     width: 320px;
     height: min(560px, calc(100dvh - 96px));
     overflow: hidden;
     border: 1px solid var(--border-color);
     border-radius: 16px;
     box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+
+    :global(html[data-emote-button]) & {
+      bottom: 76px;
+    }
+  }
+}
+
+// Pop-ups go beside the open chat, or above the button. On phones they are above the
+// text field and far from the button anyway.
+@media (min-width: 1024px) {
+  :global(html):has(.panel) :global([data-sonner-toaster][data-x-position="right"]) {
+    right: 344px;
+  }
+
+  :global(html):has(.launcher) :global([data-sonner-toaster][data-y-position="bottom"]) {
+    bottom: 76px;
   }
 }
 
 .header {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 8px 8px 8px 16px;
+  padding-right: 4px;
   border-bottom: 1px solid var(--border-color);
+}
 
-  h2 {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font-weight: 700;
-  }
+.tabs {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  overflow-x: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  // A shadow at the edge with more tabs: the first two layers move along and cover it at the end.
+  background:
+    linear-gradient(to right, var(--component-background) 40%, transparent) left / 32px 100% local,
+    linear-gradient(to left, var(--component-background) 40%, transparent) right / 32px 100% local,
+    linear-gradient(to right, rgba(0, 0, 0, 0.35), transparent) left / 14px 100% scroll,
+    linear-gradient(to left, rgba(0, 0, 0, 0.35), transparent) right / 14px 100% scroll;
+  background-repeat: no-repeat;
 
-  > button {
-    margin-left: auto;
+  &::-webkit-scrollbar {
+    display: none;
   }
 }
 
-.presence {
-  font-size: 0.75rem;
+.tab {
+  flex: none;
+  max-width: 140px;
+  display: flex;
+  align-items: center;
+  border-right: 1px solid var(--border-color);
   color: var(--font-color-muted);
+
+  // Room for a long name if there is nobody else.
+  &:only-child {
+    max-width: 100%;
+  }
+
+  &:hover {
+    background: var(--component-background-hover);
+  }
+
+  &:has([aria-selected="true"]) {
+    color: rgb(var(--foreground-rgb));
+    box-shadow: inset 0 -2px var(--primary);
+  }
+}
+
+.tabButton {
+  min-width: 0;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px;
+  font-size: 0.9rem;
+  font-weight: 600;
+
+  &:focus-visible {
+    outline-offset: -2px;
+  }
+
+  > svg {
+    flex: none;
+    width: 18px;
+    height: 18px;
+  }
+
+  > span:not(.presence, .badge) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  // In the row here, as the tabs cut off whatever hangs over.
+  > .badge {
+    position: static;
+    flex: none;
+  }
+
+  // The button to close it follows.
+  &:not(:last-child) {
+    padding-right: 2px;
+
+    @media (pointer: coarse) {
+      &[aria-selected="false"] {
+        padding-right: 12px;
+      }
+    }
+  }
+}
+
+// Filled or hollow, like in the friend list, so it doesn't depend on the colour.
+.presence {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 2px solid var(--secondary);
+
+  &.online {
+    border-color: var(--primary);
+    background: var(--primary);
+  }
+}
+
+.tabClose {
+  flex: none;
+  width: 28px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  &:hover {
+    color: var(--primary);
+  }
+
+  &:focus-visible {
+    outline-offset: -2px;
+  }
+
+  > svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  // Fingers need a larger one, which there is only room for on the selected tab.
+  @media (pointer: coarse) {
+    width: 44px;
+
+    [aria-selected="false"] + & {
+      display: none;
+    }
+  }
+}
+
+.tabPanel {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
 }
 
 .iconButton {
@@ -106,6 +275,11 @@
   justify-content: center;
   border-radius: 10px;
   color: var(--font-color-muted);
+
+  @media (pointer: coarse) {
+    width: 44px;
+    height: 44px;
+  }
 
   > svg {
     width: 24px;
@@ -139,6 +313,12 @@
   // which stays on top: all older messages would load one page after the other.
   .textButton {
     overflow-anchor: none;
+  }
+
+  @media (pointer: coarse) {
+    .textButton {
+      min-height: 44px;
+    }
   }
 }
 
@@ -272,6 +452,27 @@
   }
 }
 
+// Not confirmed by the server yet. The actions keep their room, so nothing moves then.
+.sending,
+.failed {
+  .actions {
+    visibility: hidden;
+  }
+}
+
+.bubble {
+  transition: opacity 0.15s;
+
+  .sending & {
+    opacity: 0.6;
+  }
+
+  .failed & {
+    outline: 1px solid var(--danger);
+    outline-offset: -1px;
+  }
+}
+
 .gif {
   display: block;
   max-width: 100%;
@@ -313,14 +514,28 @@
     width: 18px;
     height: 18px;
   }
+
+  // Taller than a line of text, without making the messages any higher.
+  @media (pointer: coarse) {
+    button {
+      width: 36px;
+      height: 44px;
+      margin: -8px 0;
+    }
+  }
 }
 
 .confirm {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 4px;
   margin-top: 4px;
   font-size: 0.8rem;
+
+  .mine & {
+    justify-content: flex-end;
+  }
 
   button {
     padding: 4px 8px;
@@ -328,6 +543,11 @@
 
     &:hover {
       background: var(--component-background-hover);
+    }
+
+    @media (pointer: coarse) {
+      min-width: 44px;
+      min-height: 44px;
     }
   }
 

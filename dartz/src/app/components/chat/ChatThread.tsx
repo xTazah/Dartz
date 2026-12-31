@@ -1,8 +1,8 @@
 "use client";
 
 import React, { useMemo, useRef, useState } from "react";
-import { ChatMessage, dayLabel, toRows } from "@/app/utils/chat";
-import { ChatActions } from "@/app/utils/chatStore";
+import { applyChanges, ChatMessage, dayLabel, toRows } from "@/app/utils/chat";
+import { ChatActions, useChatStore } from "@/app/utils/chatStore";
 import Composer from "./Composer";
 import MessageItem, { ChatPerson } from "./MessageItem";
 import styles from "./chat.module.scss";
@@ -13,7 +13,7 @@ const LOAD_OLDER_PX = 120;
 interface ChatThreadProps {
   chatKey: string;
   messages: ChatMessage[];
-  meId: number | undefined;
+  meId: number;
   personOf: (userId: number) => ChatPerson | undefined;
   actions: ChatActions;
   placeholder: string;
@@ -33,7 +33,12 @@ export default function ChatThread({
   empty,
   onLoadOlder,
 }: ChatThreadProps) {
-  const rows = useMemo(() => toRows(messages), [messages]);
+  const pending = useChatStore((s) => s.pending[chatKey]);
+  const changes = useChatStore((s) => s.changes[chatKey]);
+  const rows = useMemo(
+    () => toRows([...applyChanges(messages, changes ?? [], meId), ...(pending ?? [])]),
+    [messages, changes, pending, meId]
+  );
   const scroller = useRef<HTMLDivElement>(null);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const loadingRef = useRef(false);
@@ -47,11 +52,13 @@ export default function ChatThread({
     setLoadingOlder(false);
   };
 
-  const send: ChatActions["send"] = async (draft) => {
-    const ok = await actions.send(draft);
-    if (ok) scroller.current?.scrollTo({ top: 0 }); // the bottom, see .messages
-    return ok;
+  const send: ChatActions["send"] = (draft) => {
+    actions.send(draft);
+    scroller.current?.scrollTo({ top: 0 }); // the bottom, see .messages
   };
+
+  /** The button that was used is gone afterwards; keep the focus inside the chat. */
+  const keepFocus = () => scroller.current?.focus({ preventScroll: true });
 
   return (
     <>
@@ -75,14 +82,25 @@ export default function ChatThread({
           )}
           {rows.length === 0 && <div className={styles.empty}>{empty}</div>}
           {rows.map((row) => (
-            <React.Fragment key={row.message.id}>
+            <React.Fragment key={row.message.localId ?? row.message.id}>
               {row.startsDay && <div className={styles.day}>{dayLabel(row.message.sentAt)}</div>}
               <MessageItem
                 row={row}
                 meId={meId}
                 personOf={personOf}
-                onReact={(emoji, active) => void actions.react(row.message.id, emoji, active)}
-                onDelete={() => actions.remove(row.message.id)}
+                onReact={(emoji, active) => actions.react(row.message.id, emoji, active)}
+                onDelete={() => {
+                  actions.remove(row.message.id);
+                  keepFocus();
+                }}
+                onRetry={(message) => {
+                  actions.retry(message);
+                  keepFocus();
+                }}
+                onDiscard={(message) => {
+                  actions.discard(message);
+                  keepFocus();
+                }}
               />
             </React.Fragment>
           ))}

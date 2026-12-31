@@ -1,5 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { ChatMessage, dayLabel, fitGif, hasReacted, mergeMessages, splitLinks, toRows, withNewestPage } from "./chat";
+import {
+  applyChanges,
+  ChatMessage,
+  claimPending,
+  cleanText,
+  createPending,
+  dayLabel,
+  fitGif,
+  hasReacted,
+  mergeMessages,
+  PendingMessage,
+  placePending,
+  splitLinks,
+  toRows,
+  withNewestPage,
+} from "./chat";
 
 const message = (id: number, extra: Partial<ChatMessage> = {}): ChatMessage => ({
   id,
@@ -19,6 +34,94 @@ describe("mergeMessages", () => {
     const merged = mergeMessages([message(1), message(3)], [message(2), message(3, { text: "edited" })]);
     expect(ids(merged)).toEqual([1, 2, 3]);
     expect(merged[2].text).toBe("edited");
+  });
+
+  it("remembers which pending message a message was", () => {
+    const [merged] = mergeMessages([message(1, { localId: -4 })], [message(1, { text: "edited" })]);
+    expect(merged).toMatchObject({ text: "edited", localId: -4 });
+  });
+});
+
+const pending = (id: number, text: string, extra: Partial<PendingMessage> = {}): PendingMessage => ({
+  ...createPending(id, 1, { text, gif: null }, undefined),
+  ...extra,
+});
+
+describe("createPending", () => {
+  it("is never dated before the message it follows", () => {
+    const now = new Date(2026, 11, 26, 12, 0);
+    const draft = { text: "hi", gif: null };
+    expect(createPending(-1, 1, draft, message(5), now).sentAt).toBe(message(5).sentAt);
+    expect(createPending(-1, 1, draft, undefined, now).sentAt).toBe(now.toISOString());
+  });
+});
+
+describe("placePending", () => {
+  it("keeps the order of messages on their way and failed ones below them", () => {
+    let list = placePending([], pending(-1, "a"));
+    list = placePending(list, pending(-2, "b"));
+    list = placePending(list, pending(-1, "a", { error: "Not sent" }));
+    expect(ids(list)).toEqual([-2, -1]);
+    list = placePending(list, pending(-3, "c"));
+    expect(ids(list)).toEqual([-2, -3, -1]);
+    list = placePending(list, pending(-1, "a")); // sent again
+    expect(ids(list)).toEqual([-2, -3, -1]);
+    expect(list[2].error).toBeUndefined();
+  });
+});
+
+describe("claimPending", () => {
+  const sending = [pending(-1, "ok"), pending(-2, "ok")];
+
+  it("takes over the first pending message only", () => {
+    const result = claimPending(sending, range(1, 3), [message(4, { text: "ok" })]);
+    expect(ids(result.pending)).toEqual([-2]);
+    expect(result.incoming[0]).toMatchObject({ id: 4, localId: -1 });
+  });
+
+  it("ignores old messages, those of others and other texts", () => {
+    for (const incoming of [
+      message(3, { text: "ok" }),
+      message(4, { text: "ok", senderId: 2 }),
+      message(4, { text: "okay" }),
+    ]) {
+      expect(claimPending(sending, range(1, 3), [incoming])).toEqual({ pending: sending, incoming: [incoming] });
+    }
+  });
+
+  it("leaves failed messages alone", () => {
+    const failed = [pending(-1, "ok", { error: "Not sent" })];
+    expect(claimPending(failed, [], [message(1, { text: "ok" })]).pending).toBe(failed);
+  });
+});
+
+describe("applyChanges", () => {
+  it("shows reactions and deletions before the server knows", () => {
+    const messages = [message(1, { reactions: [{ emoji: "🎯", userIds: [2] }] }), message(2)];
+    const [first, second] = applyChanges(
+      messages,
+      [
+        { messageId: 1, kind: "react", emoji: "🎯", active: true },
+        { messageId: 1, kind: "react", emoji: "🔥", active: true },
+        { messageId: 1, kind: "react", emoji: "🔥", active: false },
+        { messageId: 2, kind: "delete" },
+      ],
+      1
+    );
+    expect(first.reactions).toEqual([{ emoji: "🎯", userIds: [2, 1] }]);
+    expect(second).toMatchObject({ deleted: true, text: null });
+  });
+
+  it("changes nothing that has already arrived", () => {
+    const known = message(1, { reactions: [{ emoji: "🎯", userIds: [1] }] });
+    expect(applyChanges([known], [{ messageId: 1, kind: "react", emoji: "🎯", active: true }], 1)[0]).toBe(known);
+  });
+});
+
+describe("cleanText", () => {
+  it("trims and drops control characters but keeps line breaks", () => {
+    expect(cleanText("  a\r\nb\u0007\t ")).toBe("a\nb");
+    expect(cleanText(" \n ")).toBe("");
   });
 });
 

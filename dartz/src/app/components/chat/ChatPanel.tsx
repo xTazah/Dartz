@@ -1,62 +1,65 @@
 "use client";
 
-import React, { useContext, useEffect, useMemo, useRef } from "react";
-import { XMarkIcon } from "@heroicons/react/24/solid";
-import { ChatTarget, closeChat, lobbyChatActions, markLobbyRead, useChatStore } from "@/app/utils/chatStore";
+import React, { useContext, useEffect, useMemo } from "react";
+import { MinusIcon, XMarkIcon } from "@heroicons/react/24/solid";
+import {
+  closeChat,
+  lobbyChatActions,
+  lobbyKey,
+  markLobbyRead,
+  minimizeChat,
+  useChatStore,
+} from "@/app/utils/chatStore";
+import { ChatTarget } from "@/app/utils/chatTabs";
 import { useFriendsStore } from "@/app/utils/globalStore";
 import { UserContext } from "../userProvider/userProvider";
+import ChatTabBar, { CHAT_TAB_PANEL_ID, chatTabId } from "./ChatTabBar";
 import ChatThread from "./ChatThread";
 import FriendChat from "./FriendChat";
 import { ChatPerson } from "./MessageItem";
 import { usePageVisible } from "./usePageVisible";
 import styles from "./chat.module.scss";
 
-/** The open chat: a window at the bottom right, or the whole screen on phones. */
+/** The open chats: a window at the bottom right, or the whole screen on phones. */
 export default function ChatPanel({ target }: { target: ChatTarget }) {
   const me = useContext(UserContext)?.user;
-  const friends = useFriendsStore((s) => s.friends);
-  const inLobby = useChatStore((s) => s.lobby !== null);
-  const friend =
-    target.kind === "friend" ? friends?.find((f) => f.user!.id === target.friendId) : undefined;
+  const friend = useFriendsStore((s) =>
+    target.kind === "friend" ? s.friends?.find((f) => f.user!.id === target.friendId)?.user : undefined
+  );
 
-  // The friend was removed, or the lobby left.
-  const gone = target.kind === "friend" ? friends !== null && !friend : !inLobby;
+  // Emote bubbles make room for the panel.
   useEffect(() => {
-    if (gone) closeChat();
-  }, [gone]);
-
-  // Emote bubbles make room for the panel, and focus goes back to the button that opened it.
-  const opener = useRef<Element | null>(null);
-  useEffect(() => {
-    opener.current = document.activeElement;
     document.documentElement.dataset.chatOpen = "";
     return () => {
       delete document.documentElement.dataset.chatOpen;
-      if (opener.current instanceof HTMLElement && opener.current.isConnected) opener.current.focus();
     };
   }, []);
 
-  if (!me || gone || (target.kind === "friend" && !friend)) return null;
+  if (!me) return null;
 
-  const title = friend ? friend.user!.username : "Lobby chat";
   return (
     <section
       className={styles.panel}
-      aria-label={friend ? `Chat with ${title}` : title}
+      aria-label="Chat"
       // Keys typed here must not reach the dart shortcuts on window.
       onKeyDown={(e) => {
         e.stopPropagation();
-        if (e.key === "Escape") closeChat();
+        if (e.key === "Escape" && !e.nativeEvent.isComposing) minimizeChat();
       }}
     >
       <header className={styles.header}>
-        <h2>{title}</h2>
-        {friend && <span className={styles.presence}>{friend.online ? "Online" : "Offline"}</span>}
+        <ChatTabBar target={target} />
+        <button type="button" className={styles.iconButton} onClick={minimizeChat} aria-label="Minimize chat">
+          <MinusIcon aria-hidden="true" />
+        </button>
         <button type="button" className={styles.iconButton} onClick={closeChat} aria-label="Close chat">
           <XMarkIcon aria-hidden="true" />
         </button>
       </header>
-      {friend ? <FriendChat key={friend.user!.id} me={me} friend={friend.user!} /> : <LobbyThread meId={me.id} />}
+      <div id={CHAT_TAB_PANEL_ID} role="tabpanel" aria-labelledby={chatTabId(target)} className={styles.tabPanel}>
+        {target.kind === "lobby" && <LobbyThread meId={me.id} />}
+        {friend && <FriendChat key={friend.id} me={me} friend={friend} />}
+      </div>
     </section>
   );
 }
@@ -71,12 +74,12 @@ function LobbyThread({ meId }: { meId: number }) {
   }, [visible, lobby?.unread]);
 
   const lobbyId = lobby?.id;
-  const actions = useMemo(() => lobbyChatActions(lobbyId ?? ""), [lobbyId]);
+  const actions = useMemo(() => lobbyChatActions(lobbyId ?? "", meId), [lobbyId, meId]);
   if (!lobby) return null;
 
   return (
     <ChatThread
-      chatKey={`lobby-${lobby.id}`}
+      chatKey={lobbyKey(lobby.id)}
       messages={lobby.messages}
       meId={meId}
       personOf={(id): ChatPerson | undefined => people[id]}
