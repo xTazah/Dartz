@@ -4,6 +4,7 @@ import {
   HubConnectionState,
   LogLevel,
 } from "@microsoft/signalr";
+import { getAuthToken } from "../authToken";
 
 const GAME_SERVER_URL =
   process.env.NEXT_PUBLIC_GAME_SERVER_URL || "http://localhost:5063";
@@ -11,6 +12,8 @@ const GAME_SERVER_URL =
 let connection: HubConnection | null = null;
 let startPromise: Promise<void> | null = null;
 
+/** Who should be registered, whether or not that has worked yet. */
+let wantedUser: { id: number; username: string } | null = null;
 // A new connection is unknown to the server until it registers again.
 let registeredUser: { id: number; username: string } | null = null;
 const reconnectListeners = new Set<() => void>();
@@ -32,14 +35,6 @@ async function handleReconnected(conn: HubConnection): Promise<void> {
   reconnectListeners.forEach((listener) => listener());
 }
 
-// JWT for the game-server connection, kept in memory only (never localStorage,
-// so it isn't exposed to XSS). Set from the login/session response.
-let accessToken: string | null = null;
-
-export function setGameServerToken(token: string | null): void {
-  accessToken = token;
-}
-
 /**
  * Connecting needs the JWT from the session restore, and both servers may be
  * cold-starting. Pinging this one right away lets them wake up in parallel
@@ -49,13 +44,20 @@ export function wakeGameServer(): void {
   fetch(`${GAME_SERVER_URL}/health`, { mode: "no-cors", credentials: "omit", cache: "no-store" }).catch(() => {});
 }
 
+const RECONNECT_DELAYS_MS = [0, 1000, 2000, 5000, 10000, 30000];
+
 export function getConnection(): HubConnection {
   if (!connection) {
     connection = new HubConnectionBuilder()
       .withUrl(`${GAME_SERVER_URL}/gamehub`, {
-        accessTokenFactory: () => accessToken ?? "",
+        accessTokenFactory: () => getAuthToken() ?? "",
       })
-      .withAutomaticReconnect([0, 1000, 2000, 5000, 10000, 30000])
+      .withAutomaticReconnect({
+        // Don't give up while somebody is looking. Hidden tabs do, and reconnect on return.
+        nextRetryDelayInMilliseconds: ({ previousRetryCount }) =>
+          RECONNECT_DELAYS_MS[previousRetryCount] ??
+          (document.visibilityState === "visible" ? 30000 : null),
+      })
       .configureLogging(LogLevel.Information)
       .build();
     const created = connection;
@@ -102,16 +104,36 @@ export async function ensureConnected(): Promise<HubConnection> {
   return conn;
 }
 
+/** Reconnects at once if the connection was given up or waits for its next attempt. */
+export async function reviveConnection(): Promise<void> {
+  if (!wantedUser || startPromise) return;
+  const conn = getConnection();
+  if (conn.state === HubConnectionState.Reconnecting) {
+    startPromise = conn
+      .stop()
+      .then(() => startWithRetry(conn))
+      .finally(() => {
+        startPromise = null;
+      });
+  }
+  await ensureConnected();
+  if (registeredUser || !wantedUser) return; // startWithRetry has registered again
+  await registerUser(wantedUser.id, wantedUser.username);
+  reconnectListeners.forEach((listener) => listener());
+}
+
 export async function registerUser(
   userId: number,
   username: string
 ): Promise<void> {
+  wantedUser = { id: userId, username };
   const conn = await ensureConnected();
   await conn.invoke("Register", userId, username);
   registeredUser = { id: userId, username };
 }
 
 export async function disconnectSignalR(): Promise<void> {
+  wantedUser = null;
   registeredUser = null;
   if (connection && connection.state !== HubConnectionState.Disconnected) {
     await connection.stop();

@@ -1,3 +1,10 @@
+// Fingers need 44px. Below 1024px the list is a slide-over with room for that.
+@mixin touch{
+    @media (pointer: coarse), (max-width: 1023px){
+        @content;
+    }
+}
+
 .friendList
 {
     width:100%;
@@ -17,9 +24,142 @@
     display:flex;
     justify-content: space-between;
     align-items: center;
+    flex-wrap: wrap; // on tablets the larger buttons don't fit next to the name
     gap:5px;
     font-size: 14px;
     margin-bottom:30px;
+}
+
+.userName{
+    flex: 1 1 5.5rem;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.userActions{
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+
+    // Includes the theme and account buttons, which bring their own look.
+    > button{
+        @include touch{
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 44px;
+            min-height: 44px;
+        }
+    }
+
+    @include touch{
+        gap: 0;
+    }
+}
+
+.iconButton{
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 28px;
+    min-height: 28px;
+    border-radius: 4px;
+    transition: background-color 0.15s;
+
+    &:hover{
+        background-color: var(--component-background-hover);
+    }
+
+    @include touch{
+        min-width: 44px;
+        min-height: 44px;
+    }
+}
+
+// Keeps a count next to the icon, however large the button around it is.
+.badgeAnchor{
+    position: relative;
+    padding: 4px;
+}
+
+.button{
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 36px;
+    padding: 0 14px;
+    border: 1px solid var(--component-outline);
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 500;
+    color: rgb(var(--foreground-rgb));
+    transition: background-color 0.15s;
+
+    &:hover:not(:disabled){
+        background-color: var(--component-background-hover);
+    }
+
+    &:disabled{
+        opacity: 0.5;
+        cursor: not-allowed;
+    }
+
+    @include touch{
+        min-height: 44px;
+    }
+}
+
+.primary{
+    border-color: var(--primary);
+    background-color: var(--primary);
+    color: var(--on-primary);
+
+    &:hover:not(:disabled){
+        background-color: var(--primary-hover);
+    }
+}
+
+.menuItem{
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 36px;
+    padding: 0 8px;
+    border-radius: 6px;
+    font-size: 14px;
+    text-align: left;
+    transition: background-color 0.15s;
+
+    @include touch{
+        min-height: 44px;
+    }
+}
+
+.notice{
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    padding: 24px 8px;
+    font-size: 14px;
+    text-align: center;
+    text-wrap: balance;
+    color: var(--font-color-muted);
+}
+
+.friendRow{
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 44px;
+    margin-bottom: 11px;
+    font-size: 14px;
 }
 
 .circle{
@@ -63,4 +203,9 @@
     background-color: var(--secondary);
     color: #fff;
     border-radius: 100px;
+}
+
+// After .friendCircle, whose colour it replaces.
+.placeholder{
+    background-color: var(--component-outline);
 }
