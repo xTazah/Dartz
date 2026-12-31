@@ -203,15 +203,6 @@ class LobbyHandler {
     return (await withHubToast(() => gameServerLobby.changeCheckoutSameSetupForAll(lobbyId, sameSetup).then(() => true))) ?? false;
   }
 
-  /** Adds a local player; `password` null works only for no-auth friends. */
-  static async addLocalPlayer(lobbyId: string, targetUserId: number, password: string | null): Promise<Lobby | null> {
-    const serverLobby = await withHubToast(
-      () => gameServerLobby.addLocalPlayer(lobbyId, targetUserId, password),
-      "Could not add the local player."
-    );
-    return serverLobby ? mapServerLobbyToLobby(serverLobby) : null;
-  }
-
   static async removeLocalPlayer(lobbyId: string, targetUserId: number): Promise<boolean> {
     return (await withHubToast(() => gameServerLobby.removeLocalPlayer(lobbyId, targetUserId).then(() => true), "Could not remove the player.")) ?? false;
   }

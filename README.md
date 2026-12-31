@@ -85,7 +85,9 @@ Test it live at [dartz.finn-koehler.com](https://dartz.finn-koehler.com).
   popover.
 - **Online status** for friends, updated in real time when they connect or
   disconnect.
-- **Lobby invites** — invite friends directly from the friend list; invites
+- **Lobby invites** — the empty seat in a lobby opens one panel for inviting
+  friends, sharing the code or link, adding somebody on the same device and
+  adding bots. Friends can also be invited from the friend list; invites
   clear automatically when the lobby is deleted or the invite is accepted,
   kept in sync across open tabs.
 - **Drag and drop** — drop a friend on the lobby to invite them, on a game mode

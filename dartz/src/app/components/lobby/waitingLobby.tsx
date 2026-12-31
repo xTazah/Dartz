@@ -6,17 +6,17 @@ import { ArrowRightOnRectangleIcon, LockClosedIcon, PlayIcon } from "@heroicons/
 import { Lobby, Player } from "@/app/utils/types";
 import LobbyHandler from "@/app/handlers/lobbyHandler";
 import { OUT_MODE_LABELS, describeFormat, isLocalPlayer } from "@/app/gameLogic/matchFormat";
-import { isBot } from "@/app/gameLogic/bots";
+import { hasBots, isBot } from "@/app/gameLogic/bots";
 import { MAX_LOBBY_PLAYERS } from "@/app/utils/constants";
 import { removeBot } from "@/app/services/gameServer/botService";
 import { leaveLobbyForGood } from "@/app/utils/lobbySessionStore";
 import { UserContext } from "../userProvider/userProvider";
 import InviteDropZone from "../DragDrop/inviteDropZone";
 import styles from "@/app/styles/lobby.module.scss";
-import SharePanel from "./waiting/SharePanel";
+import LobbyShare from "./waiting/LobbyShare";
 import SortablePlayerGrid from "./waiting/SortablePlayerGrid";
-import AddPlayerPopover from "./waiting/AddPlayerPopover";
-import BotSettings from "./waiting/BotSettings";
+import AddPlayers from "./waiting/AddPlayers";
+import BotNote from "./waiting/BotNote";
 import ModeSettings from "./waiting/ModeSettings";
 import MatchFormatSettings from "./waiting/MatchFormatSettings";
 import LobbyPasswordSettings from "./waiting/LobbyPasswordSettings";
@@ -80,13 +80,12 @@ const WaitingLobby = ({ lobby }: WaitingLobbyProps) => {
 
   return (
     <div className={styles.container}>
-      <SharePanel lobbyId={lobby.id} />
-
       <InviteDropZone lobby={lobby}>
         <section className={styles.section} aria-labelledby="lobby-players-title">
+          <LobbyShare lobbyId={lobby.id} />
           <div className={styles.sectionHeader}>
             <h3 id="lobby-players-title" className={styles.sectionTitle}>
-              Players ({players.length})
+              Players ({players.length} of {MAX_LOBBY_PLAYERS})
             </h3>
           </div>
           <SortablePlayerGrid
@@ -96,13 +95,15 @@ const WaitingLobby = ({ lobby }: WaitingLobbyProps) => {
             connectedOf={connectedOf}
             onRemove={removePlayer}
           >
-            {players.length < MAX_LOBBY_PLAYERS && (
-              <li>
-                <AddPlayerPopover lobby={lobby} user={user} />
-              </li>
-            )}
+            <li>
+              <AddPlayers lobby={lobby} user={user} isOwner={isOwner} />
+            </li>
           </SortablePlayerGrid>
-          <BotSettings lobby={lobby} isOwner={isOwner} />
+          {hasBots(lobby) && (
+            <div className="mt-4">
+              <BotNote />
+            </div>
+          )}
         </section>
       </InviteDropZone>
 

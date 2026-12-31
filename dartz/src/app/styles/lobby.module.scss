@@ -1,4 +1,4 @@
-/* Pre-game lobby: layout, settings controls, player cards, add-player popover. */
+/* Pre-game lobby: layout, settings controls, player cards, add-players panel. */
 
 $fg: rgb(var(--foreground-rgb));
 
@@ -127,11 +127,13 @@ $fg: rgb(var(--foreground-rgb));
   transition: background 0.15s ease, color 0.15s ease;
   min-width: 0;
 
-  &:hover:not(:disabled):not(.selected) {
+  &:hover:not(:disabled):not(.selected):not([data-state="active"]) {
     background: var(--component-background);
   }
 
-  &.selected {
+  // Also used for tabs, which mark the active one with an attribute.
+  &.selected,
+  &[data-state="active"] {
     background: var(--primary);
     color: var(--on-primary);
     border-color: var(--primary);
@@ -399,8 +401,7 @@ $fg: rgb(var(--foreground-rgb));
   border: 2px dashed var(--component-outline);
   background: transparent;
   color: var(--font-color-muted);
-  font-size: 0.875rem;
-  font-weight: 500;
+  font-size: 0.8rem;
   cursor: pointer;
   transition: border-color 0.2s ease, color 0.2s ease, background 0.2s ease;
   width: 100%;
@@ -413,6 +414,12 @@ $fg: rgb(var(--foreground-rgb));
   }
 }
 
+.addTitle {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: $fg;
+}
+
 .addIcon {
   display: flex;
   align-items: center;
@@ -423,21 +430,7 @@ $fg: rgb(var(--foreground-rgb));
   background: var(--component-background-hover);
 }
 
-/* ---------- Add player popover ---------- */
-
-.popover {
-  z-index: 60;
-  padding: 16px;
-  border-radius: 14px;
-  background: var(--component-background);
-  border: 1px solid var(--component-outline);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
-  color: $fg;
-  width: min(340px, calc(100vw - 24px));
-  max-height: min(520px, var(--radix-popover-content-available-height));
-  overflow-y: auto;
-  outline: none;
-}
+/* ---------- Small forms ---------- */
 
 .popoverStack {
   display: flex;
@@ -470,56 +463,360 @@ $fg: rgb(var(--foreground-rgb));
   color: var(--font-color-muted);
 }
 
-.friendList {
-  border: 1px solid var(--component-outline);
-  border-radius: 10px;
-  background: var(--component-background-hover);
-  padding: 4px;
+/* ---------- Add players panel ---------- */
+
+.panelOverlay {
+  position: fixed;
+  z-index: 60;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.6);
+  animation: panelFade 0.15s ease-out;
 }
 
-.friendItem {
+// Phones: a sheet from the bottom edge. Wider and tall enough: a dialog in the middle.
+// The height is fixed, so that the tabs stay in place when switching between them.
+.panel {
+  // Above the on-screen keyboard, see useVisibleViewport.
+  --panel-height: min(660px, calc(var(--visible-height, 100dvh) - 24px));
+
+  position: fixed;
+  z-index: 61;
+  inset: calc(var(--visible-bottom, 100dvh) - var(--panel-height)) 0 auto;
+  margin: 0 auto;
+  width: 100%;
+  max-width: 640px;
+  height: var(--panel-height);
+  container-type: size;
+  overflow: hidden;
+  border: 1px solid var(--component-outline);
+  border-bottom: none;
+  border-radius: 20px 20px 0 0;
+  background: var(--component-background);
+  color: $fg;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+  outline: none;
+  animation: panelRise 0.2s ease-out;
+
+  @media (min-width: 640px) and (min-height: 501px) {
+    inset: 0;
+    margin: auto;
+    max-width: 540px;
+    border-bottom: 1px solid var(--component-outline);
+    border-radius: 20px;
+    animation-name: panelFade;
+  }
+}
+
+@keyframes panelFade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes panelRise {
+  from {
+    transform: translateY(60%);
+  }
+}
+
+.panelLayout {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.panelHeader {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px 12px 20px;
+  border-bottom: 1px solid var(--component-outline);
+
+  > [role="tablist"] {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    margin-inline-end: 8px;
+  }
+
+  @media (max-width: 480px) {
+    padding-left: 16px;
+
+    > [role="tablist"] {
+      margin-inline-end: 4px;
+    }
+  }
+
+  // Phones on their side or with an open keyboard: everything in one row, height is scarce.
+  @container (max-height: 420px) {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    padding-block: 4px;
+
+    > [role="tablist"] {
+      grid-row: 1;
+      grid-column: 2;
+      grid-auto-columns: auto;
+      padding: 2px;
+    }
+  }
+
+  @container (max-height: 420px) and (max-width: 480px) {
+    grid-template-columns: minmax(0, 1fr) auto;
+
+    > [role="tablist"] {
+      grid-column: 1;
+    }
+
+    > .panelTitle {
+      position: absolute;
+      clip-path: inset(50%);
+    }
+  }
+}
+
+.panelTitle {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.panelBody {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 16px 20px;
+  outline-offset: -2px;
+
+  > * {
+    flex-shrink: 0;
+  }
+
+  &[hidden] {
+    display: none;
+  }
+
+  @media (max-width: 480px) {
+    padding-inline: 16px;
+  }
+}
+
+.panelFooter {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  min-height: 40px;
-  padding: 6px 10px;
-  border-radius: 8px;
-  cursor: pointer;
+  gap: 12px;
+  padding: 10px 20px max(10px, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--component-outline);
   font-size: 0.9rem;
-  color: $fg;
+  color: var(--font-color-muted);
 
-  &[data-selected="true"] {
-    background: var(--component-background);
+  > button {
+    width: auto;
+    min-width: 120px;
   }
 
-  &[data-disabled="true"] {
-    opacity: 0.5;
-    cursor: default;
+  @media (max-width: 480px) {
+    padding-inline: 16px;
+  }
+
+  // The close button at the top is enough there.
+  @container (max-height: 420px) {
+    display: none;
   }
 }
 
-.friendMeta {
-  font-size: 0.72rem;
-  color: var(--font-color-muted);
+.tabIntro {
+  margin: 0;
+  font-size: 0.95rem;
+  line-height: 1.45;
+}
+
+.fullNote {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--warning);
+  font-size: 0.9rem;
+}
+
+.shareBox {
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--component-background-hover);
+
+  > .share {
+    margin: 0;
+    padding: 0;
+    border: none;
+  }
+
+  > .hint {
+    margin-top: 8px;
+  }
+
+  .shareButton {
+    background: var(--component-background);
+  }
+}
+
+.groupTitle {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.friendRows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.friendRow {
+  padding: 6px 0;
+
+  & + & {
+    border-top: 1px solid var(--component-outline);
+  }
+}
+
+.friendLine {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.friendAvatar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--component-background-hover);
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.friendName {
+  display: block;
+  font-size: 0.95rem;
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.rowButton {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 100px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 12px;
+  border: 1px solid var(--component-outline);
+  background: var(--component-background-hover);
+  color: $fg;
+  font-size: 0.9rem;
+  font-weight: 600;
   white-space: nowrap;
+  cursor: pointer;
+
+  &:hover {
+    border-color: var(--primary);
+  }
+
+  &:active {
+    transform: scale(0.97);
+  }
+
+  &[data-primary] {
+    border-color: var(--primary);
+    background: var(--primary);
+    color: var(--on-primary);
+  }
+
+  &[data-done] {
+    border-color: transparent;
+    background: transparent;
+    color: var(--primary);
+  }
+
+  &[aria-disabled="true"] {
+    cursor: default;
+    transform: none;
+  }
+}
+
+.rowState {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 100px;
+  min-height: 44px;
+  font-size: 0.9rem;
+  color: var(--font-color-muted);
+}
+
+.playerForm {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 8px 0 10px;
+  scroll-margin: 8px;
+
+  input {
+    min-height: 44px;
+  }
+}
+
+.passwordLine {
+  display: flex;
+  gap: 8px;
+
+  > input {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+.formError {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--danger);
 }
 
 .friendSearch {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 0 10px;
-  border-bottom: 1px solid var(--component-outline);
+  padding: 0 12px;
+  border: 1px solid var(--component-outline);
+  border-radius: 12px;
+  background: var(--component-background-hover);
+  color: var(--font-color-muted);
+
+  &:focus-within {
+    border-color: var(--primary);
+  }
 
   input {
     width: 100%;
-    min-height: 40px;
+    min-height: 44px;
     background: transparent;
     border: none;
     outline: none;
     color: $fg;
-    font-size: 0.9rem;
+    font-size: 1rem;
 
     &::placeholder {
       color: var(--font-color-muted);
@@ -528,10 +825,64 @@ $fg: rgb(var(--foreground-rgb));
 }
 
 .friendEmpty {
-  padding: 16px 8px;
-  text-align: center;
-  font-size: 0.85rem;
+  margin: 0;
+  font-size: 0.9rem;
   color: var(--font-color-muted);
+}
+
+.botLevels {
+  list-style: none;
+  margin-bottom: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+
+  @container (max-height: 420px) and (min-width: 481px) {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.botLevel {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 60px;
+  padding: 8px 14px;
+  border: 1px solid var(--component-outline);
+  border-radius: 14px;
+  background: var(--component-background-hover);
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.1s ease, border-color 0.15s ease;
+
+  &:hover:not(:disabled) {
+    border-color: var(--primary);
+  }
+
+  &:active:not(:disabled) {
+    transform: scale(0.98);
+    border-color: var(--primary);
+  }
+
+  &:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+
+  > svg {
+    color: var(--primary);
+  }
+}
+
+.botCount {
+  flex: none;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--primary);
+  color: var(--on-primary);
+  font-size: 0.8rem;
+  font-weight: 600;
 }
 
 .actionButton {
@@ -571,20 +922,6 @@ $fg: rgb(var(--foreground-rgb));
   }
 }
 
-.linkButton {
-  align-self: flex-start;
-  min-height: 40px;
-  padding: 0 4px;
-  border: none;
-  background: transparent;
-  color: var(--primary);
-  font-size: 0.85rem;
-  font-weight: 600;
-  cursor: pointer;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
 .buttonRow {
   display: flex;
   flex-wrap: wrap;
@@ -597,37 +934,45 @@ $fg: rgb(var(--foreground-rgb));
 
 /* ---------- Share ---------- */
 
+// Heads the players card, and appears again where people are invited.
 .share {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 14px;
-  text-align: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin-bottom: 16px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--component-outline);
 }
 
 .codeLabel {
+  display: block;
   font-size: 0.8rem;
   color: var(--font-color-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
 }
 
 .code {
-  font-family: monospace;
-  font-size: clamp(1.6rem, 8vw, 2.4rem);
+  display: flex;
+  gap: 0.4em;
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 1.75rem;
   font-weight: 700;
-  letter-spacing: 0.12em;
+  line-height: 1.2;
+  letter-spacing: 0.08em;
   color: $fg;
-  overflow-wrap: anywhere;
   user-select: all;
 }
 
 .shareActions {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
+  flex: 1 1 250px;
+  max-width: 320px;
   gap: 8px;
-  width: 100%;
+
+  @media (max-width: 480px) {
+    max-width: none;
+  }
 }
 
 .shareButton {
@@ -635,8 +980,7 @@ $fg: rgb(var(--foreground-rgb));
   align-items: center;
   justify-content: center;
   gap: 6px;
-  flex: 1 1 120px;
-  max-width: 200px;
+  flex: 1 1 0;
   min-height: 44px;
   padding: 8px 10px;
   white-space: nowrap;
@@ -647,6 +991,12 @@ $fg: rgb(var(--foreground-rgb));
   font-size: 0.9rem;
   font-weight: 600;
   cursor: pointer;
+
+  > svg {
+    flex: none;
+    width: 20px;
+    height: 20px;
+  }
 
   &:hover {
     border-color: var(--primary);
@@ -673,8 +1023,8 @@ $fg: rgb(var(--foreground-rgb));
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   border-radius: 10px;
   border: none;
   background: transparent;
