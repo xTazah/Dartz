@@ -1,5 +1,6 @@
 import axios, { AxiosError } from "axios";
 import { ApiResponse } from "../../utils/types";
+import { sendAuthorized } from "../authToken";
 
 abstract class ApiService {
   protected BaseURL: string;
@@ -18,12 +19,11 @@ abstract class ApiService {
     withCredentials: boolean = true
   ): Promise<ApiResponse<any>> {
     try {
-      const response = await axios.post<any>(
-        `${this.BaseURL}${endpoint}`,
-        payload,
-        {
+      const response = await sendAuthorized((headers) =>
+        axios.post<any>(`${this.BaseURL}${endpoint}`, payload, {
           withCredentials,
-        }
+          headers,
+        })
       );
       return { data: response.data, status: response.status };
     } catch (error) {
@@ -34,7 +34,9 @@ abstract class ApiService {
 
   protected async get<T>(endpoint: string): Promise<ApiResponse<T>> {
     try {
-      const response = await axios.get<T>(`${this.BaseURL}${endpoint}`);
+      const response = await sendAuthorized((headers) =>
+        axios.get<T>(`${this.BaseURL}${endpoint}`, { headers })
+      );
       return { data: response.data, status: response.status };
     } catch (error) {
       this.handleError(error);
@@ -47,9 +49,9 @@ abstract class ApiService {
     payload?: T
   ): Promise<ApiResponse<T>> {
     try {
-      const response = await axios.delete<T>(`${this.BaseURL}${endpoint}`, {
-        data: payload,
-      });
+      const response = await sendAuthorized((headers) =>
+        axios.delete<T>(`${this.BaseURL}${endpoint}`, { data: payload, headers })
+      );
       return { data: response.data, status: response.status };
     } catch (error) {
       this.handleError(error);
@@ -63,12 +65,11 @@ abstract class ApiService {
     withCredentials: boolean = true
   ): Promise<ApiResponse<T>> {
     try {
-      const response = await axios.put<T>(
-        `${this.BaseURL}${endpoint}`,
-        payload,
-        {
+      const response = await sendAuthorized((headers) =>
+        axios.put<T>(`${this.BaseURL}${endpoint}`, payload, {
           withCredentials,
-        }
+          headers,
+        })
       );
       return { data: response.data, status: response.status };
     } catch (error) {

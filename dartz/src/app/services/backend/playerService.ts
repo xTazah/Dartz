@@ -1,5 +1,6 @@
 import ApiService from "./apiService";
 import { queryCache } from "./queryCache";
+import { announceLogout, setAuthToken } from "../authToken";
 import axios from "axios";
 import { ApiResponse } from "../../utils/types";
 import { DartDesign, toDartFields } from "../../utils/dartDesign";
@@ -35,6 +36,17 @@ function startCacheFor(userId: number | undefined) {
   cacheOwnerId = userId;
 }
 
+/** Takes over a token the API issued, before anything reacts to the response. */
+function keepToken(response: ApiResponse<any>) {
+  if (typeof response.data?.token === "string") setAuthToken(response.data.token);
+}
+
+/** Forgets the signed-in user after a logout in this or another tab. */
+export function endSession() {
+  setAuthToken(null);
+  startCacheFor(undefined);
+}
+
 class PlayerService extends ApiService {
   constructor() {
     super("player");
@@ -53,24 +65,35 @@ class PlayerService extends ApiService {
     setCookies: boolean = true
   ): Promise<ApiResponse<T>> {
     const response = await this.post("login", payload, setCookies);
+    keepToken(response);
     startCacheFor(response.data?.id);
     return response;
   }
 
   async logout<T>(): Promise<ApiResponse<T>> {
-    const response = await this.post("logout", undefined, true);
-    startCacheFor(undefined);
+    let response: ApiResponse<any>;
+    try {
+      response = await this.post("logout", undefined, true);
+    } catch (error) {
+      // The session is over already.
+      if (getApiErrorStatus(error) !== 401) throw error;
+      response = { data: undefined, status: 401 };
+    }
+    if (cacheOwnerId !== undefined) announceLogout(cacheOwnerId);
+    endSession();
     return response;
   }
 
   async signup<T>(payload: T): Promise<ApiResponse<T>> {
-    const response = await this.post("signup", payload, false);
+    const response = await this.post("signup", payload, true);
+    keepToken(response);
     startCacheFor(response.data?.id);
     return response;
   }
 
   async getUserBySession<T>(): Promise<ApiResponse<T>> {
     const response = await this.post("login/sessionId", undefined, true);
+    keepToken(response);
     const userId = response.data?.id;
     // Another tab may have signed in as somebody else in the meantime.
     if (cacheOwnerId !== undefined && cacheOwnerId !== userId) startCacheFor(userId);
@@ -80,6 +103,7 @@ class PlayerService extends ApiService {
 
   async updateUserProfile<T>(ID: number, username: string, profilePicture: string, bio: string): Promise<ApiResponse<T>> {
     const response = await this.post("editProfile", { ID, username, profilePicture, bio }, true);
+    keepToken(response);
     queryCache.invalidate(`player/${ID}`);
     return response;
   }
@@ -101,7 +125,9 @@ class PlayerService extends ApiService {
     currentPassword: string,
     newPassword: string
   ): Promise<ApiResponse<{ currentPassword: string; newPassword: string }>> {
-    return this.put("password", { currentPassword, newPassword });
+    const response = await this.put("password", { currentPassword, newPassword });
+    keepToken(response);
+    return response;
   }
 
   async checkAllowNoAuth(playerId: number): Promise<ApiResponse<boolean>> {
