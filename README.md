@@ -143,13 +143,17 @@ any other server.
 Players authenticate with a username/password. On login/signup the REST API
 issues a signed **JWT** that is:
 
-- set as an `HttpOnly`, `Secure` cookie (`SessionId`) for REST calls, and
+- set as an `HttpOnly`, `Secure`, `Partitioned` cookie (`SessionId`) for REST
+  calls, and
 - returned in the response body so the SignalR client can present it to the
   Game Server via `accessTokenFactory` (browsers can't attach an
   `Authorization` header to the WebSocket handshake). The frontend keeps this
   copy in memory only (never `localStorage`). Because script code can read
   this copy, an XSS bug could still steal the token; the Content-Security-Policy
-  set in `next.config.mjs` is the main defence against that.
+  set in `next.config.mjs` is the main defence against that. Browsers that block
+  third-party cookies don't send the `SessionId` cookie if the frontend and the
+  API run on different sites. REST calls then fall back to an `Authorization`
+  header with the same copy, which lasts until the page is reloaded.
 
 Tokens are valid for 7 days and are re-issued on every page load. Logout
 revokes the token on the REST API (in-memory denylist keyed by `jti`). Login
