@@ -8,6 +8,7 @@ import Image from "next/image";
 import { ChevronLeftIcon } from "@heroicons/react/24/solid";
 import { NAV_ITEMS } from "./navConfig";
 import { useGuardedNavigation } from "./useGuardedNavigation";
+import LiveGame from "../lobby/session/LiveGame";
 
 interface NavigationProps {
   collapsed: boolean;
@@ -37,6 +38,8 @@ export default function Navigation({ collapsed, setCollapsed }: NavigationProps)
       <Link
         {...linkProps("/")}
         aria-label="Dartz home"
+        aria-current={pathname === "/" ? "page" : undefined}
+        title="Home"
         className={styles.logo}
       >
         {/* The same image twice, cut into symbol and text, so the text can fade out on its own. */}
@@ -59,6 +62,8 @@ export default function Navigation({ collapsed, setCollapsed }: NavigationProps)
           </Link>
         );
       })}
+
+      <LiveGame variant={collapsed ? "mini" : "card"} />
 
       {leaveModal}
     </nav>

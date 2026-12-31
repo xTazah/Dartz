@@ -39,6 +39,21 @@ export function describeFormat(lobby: Pick<Lobby, "sets" | "legs">): string {
   return "Single leg";
 }
 
+/**
+ * The match winner: the server's winnerUserId, otherwise whoever reached the
+ * target sets / legs. Never guessed from usernames or a zero score (sequence
+ * modes keep a target, not a score, in player.score).
+ */
+export function findMatchWinner(lobby: Lobby): Player | undefined {
+  if (lobby.winnerUserId != null) {
+    const byId = lobby.players.find((p) => p.user?.id === lobby.winnerUserId);
+    if (byId) return byId;
+  }
+  const format = getMatchFormat(lobby);
+  if (format.type === "sets") return lobby.players.find((p) => p.sets >= format.sets);
+  return lobby.players.find((p) => p.legs >= format.legs);
+}
+
 export const OUT_MODE_LABELS: Record<OutMode, string> = {
   double: "Double out",
   straight: "Straight out",

@@ -9,7 +9,7 @@ import { OUT_MODE_LABELS, describeFormat, isLocalPlayer } from "@/app/gameLogic/
 import { isBot } from "@/app/gameLogic/bots";
 import { MAX_LOBBY_PLAYERS } from "@/app/utils/constants";
 import { removeBot } from "@/app/services/gameServer/botService";
-import { leaveLobby } from "@/app/services/gameServer/lobbyService";
+import { leaveLobbyForGood } from "@/app/utils/lobbySessionStore";
 import { UserContext } from "../userProvider/userProvider";
 import InviteDropZone from "../DragDrop/inviteDropZone";
 import styles from "@/app/styles/lobby.module.scss";
@@ -62,7 +62,7 @@ const WaitingLobby = ({ lobby }: WaitingLobbyProps) => {
 
   const leave = () => {
     if (user?.id !== undefined) {
-      leaveLobby(lobby.id, user.id);
+      void leaveLobbyForGood(lobby.id, user.id);
     }
     router.push("/");
   };

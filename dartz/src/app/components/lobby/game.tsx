@@ -9,11 +9,11 @@ import { Lobby, Multiplier } from "@/app/utils/types";
 import LobbyHandler from "@/app/handlers/lobbyHandler";
 import {
   LegWonEvent,
-  listenToDartPositions,
   listenToLegWon,
   listenToSkipVoteUpdate,
   listenToTurnSkipped,
 } from "@/app/services/gameServer/lobbyService";
+import { setTurnDarts as setDarts, useLobbySession } from "@/app/utils/lobbySessionStore";
 import { usePreferences } from "@/app/utils/preferencesStore";
 import { callTurnTotal, dartFeedback, playSound, speak, vibrate } from "@/app/utils/feedback";
 import { getCheckoutPath, MAX_CHECKOUT } from "@/app/gameLogic/checkout";
@@ -25,7 +25,7 @@ import styles from "@/app/styles/game.module.scss";
 import { UserContext } from "../userProvider/userProvider";
 import type { DartInstance } from "../dartboard/InteractiveDartboard";
 
-import { makeDart, MAX_DARTS, toThrow, TurnDart } from "./game/turn";
+import { makeDart, MAX_DARTS, SeenDart, toThrow, turnKeyOf } from "./game/turn";
 import { useDartKeyboard } from "./game/useDartKeyboard";
 import TurnPanel, { TurnPreview } from "./game/TurnPanel";
 import NumberPad from "./game/NumberPad";
@@ -37,12 +37,6 @@ import LegWonOverlay from "./game/LegWonOverlay";
 const InteractiveDartboard = lazy(() => import("../dartboard/InteractiveDartboard"));
 
 type InputMode = "manual" | "dartboard";
-
-interface SeenDart {
-  score: number;
-  multiplier: Multiplier;
-  coordinates: DartCoordinates;
-}
 
 /** How long a partial-turn confirm stays armed for the second tap. */
 const ARM_TIMEOUT_MS = 4000;
@@ -60,9 +54,10 @@ const Game = ({ lobby }: { lobby: Lobby }) => {
   const setPreference = usePreferences((s) => s.setPreference);
 
   const [inputMode, setInputMode] = useState<InputMode>(preferredInputMode);
-  const [darts, setDarts] = useState<TurnDart[]>([]);
+  // Kept with the session, so that they survive a look at another page.
+  const darts = useLobbySession((s) => s.darts);
+  const spectatorDarts = useLobbySession((s) => s.seenDarts);
   const [modifier, setModifier] = useState<Multiplier>(Multiplier.Single);
-  const [spectatorDarts, setSpectatorDarts] = useState<SeenDart[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [armed, setArmed] = useState(false);
   const [undoing, setUndoing] = useState(false);
@@ -77,53 +72,23 @@ const Game = ({ lobby }: { lobby: Lobby }) => {
   const isMyTurn = canThrowFor(currentPlayer, meId);
   const sequenceKey = isSequenceMode(lobby.gameMode.key) ? lobby.gameMode.key : null;
   const outMode = lobby.gameMode.key === "checkout-training" ? "double" : lobby.outMode;
-  const totalTurns = players.reduce((n, p) => n + (p.throws?.length ?? 0), 0);
-  /** Changes whenever a turn is submitted, undone or skipped. */
-  const turnKey = `${lobby.currentPlayerIndex}:${currentPlayerId}:${totalTurns}`;
+  const turnKey = turnKeyOf(lobby);
 
   const dartsRef = useRef(darts);
   dartsRef.current = darts;
-  const currentPlayerIdRef = useRef(currentPlayerId);
-  currentPlayerIdRef.current = currentPlayerId;
   const syncedRef = useRef(false);
 
   // ---------- turn lifecycle ----------
 
   useEffect(() => {
-    setDarts([]);
     setModifier(Multiplier.Single);
     setArmed(false);
     syncedRef.current = false;
-    // A reconnecting spectator gets the darts already thrown this turn from the lobby.
-    const live = lobby.customData?.currentTurnDarts;
-    if (live && live.playerId === currentPlayerId && Array.isArray(live.darts)) {
-      setSpectatorDarts(
-        live.darts.map((d: any) => ({
-          score: d.score ?? 0,
-          multiplier: d.multiplier ?? Multiplier.Single,
-          coordinates: { x: d.x, y: d.y, z: d.z },
-        }))
-      );
-    } else {
-      setSpectatorDarts([]);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [turnKey]);
 
   useEffect(() => {
     setSkipVotes({ votes: 0, needed: 0, hasVoted: false });
   }, [currentPlayerId]);
-
-  // "Your turn" chime when control passes to this device (or to another of its local players).
-  const prevTurnOwner = useRef<string | null>(null);
-  useEffect(() => {
-    const owner = isMyTurn ? String(currentPlayerId) : null;
-    if (prevTurnOwner.current !== undefined && owner && owner !== prevTurnOwner.current) {
-      playSound("yourTurn");
-      vibrate(30);
-    }
-    prevTurnOwner.current = owner;
-  }, [isMyTurn, currentPlayerId]);
 
   // ---------- server events ----------
 
@@ -136,20 +101,6 @@ const Game = ({ lobby }: { lobby: Lobby }) => {
       unsubVote();
       unsubSkipped();
     };
-  }, []);
-
-  // Live darts of whoever is throwing on another device.
-  useEffect(() => {
-    return listenToDartPositions((playerId: number, incoming: any[]) => {
-      if (playerId !== currentPlayerIdRef.current) return;
-      setSpectatorDarts(
-        (incoming ?? []).map((d: any) => ({
-          score: d.score ?? 0,
-          multiplier: d.multiplier ?? Multiplier.Single,
-          coordinates: { x: d.x, y: d.y, z: d.z },
-        }))
-      );
-    });
   }, []);
 
   // Caller: announce each recorded turn (deferred so a leg win can replace it with "Game shot").

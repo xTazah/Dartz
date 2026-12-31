@@ -1,9 +1,7 @@
 import {
   AcademicCapIcon,
-  HomeIcon,
   UserCircleIcon,
   ChartPieIcon,
-  PlayIcon,
   Cog6ToothIcon,
 } from "@heroicons/react/24/solid";
 
@@ -16,14 +14,8 @@ export interface NavItem {
   isActive: (pathname: string) => boolean;
 }
 
+/** The way home is the logo. */
 export const NAV_ITEMS: NavItem[] = [
-  {
-    key: "home",
-    label: "Home",
-    path: "/",
-    Icon: HomeIcon,
-    isActive: (p) => p === "/",
-  },
   {
     key: "statistics",
     label: "Statistics",
@@ -44,13 +36,6 @@ export const NAV_ITEMS: NavItem[] = [
     path: "/profile",
     Icon: UserCircleIcon,
     isActive: (p) => p === "/profile",
-  },
-  {
-    key: "quickplay",
-    label: "Quick play",
-    path: "/lobby?mode=x01",
-    Icon: PlayIcon,
-    isActive: (p) => p.startsWith("/lobby"),
   },
   {
     key: "settings",

@@ -1,36 +1,20 @@
 "use client";
 
 import React, { useContext, useEffect, useMemo } from "react";
-import { useRouter } from "next/navigation";
 import { TrophyIcon, ArrowLeftIcon, ArrowPathIcon, SignalSlashIcon, UserIcon } from "@heroicons/react/24/solid";
-import { Lobby, Player } from "@/app/utils/types";
+import { Lobby } from "@/app/utils/types";
 import LobbyHandler from "@/app/handlers/lobbyHandler";
 import { calculate100Plus, calculateAverage, calculateHighestScore } from "@/app/handlers/statisticsHandler";
 import { hasBots } from "@/app/gameLogic/bots";
-import { describeFormat, getMatchFormat } from "@/app/gameLogic/matchFormat";
+import { describeFormat, findMatchWinner, getMatchFormat } from "@/app/gameLogic/matchFormat";
 import { isSequenceMode } from "@/app/gameLogic/sequenceLogic";
 import { playSound, speak } from "@/app/utils/feedback";
+import { disconnectLobby } from "@/app/utils/lobbySessionStore";
 import styles from "@/app/styles/game.module.scss";
 import { UserContext } from "../userProvider/userProvider";
 import BotBadge from "./BotBadge";
 
-/**
- * The match winner: the server's winnerUserId, otherwise whoever reached the
- * target sets / legs. Never guessed from usernames or a zero score (sequence
- * modes keep a target, not a score, in player.score).
- */
-export function findMatchWinner(lobby: Lobby): Player | undefined {
-  if (lobby.winnerUserId != null) {
-    const byId = lobby.players.find((p) => p.user?.id === lobby.winnerUserId);
-    if (byId) return byId;
-  }
-  const format = getMatchFormat(lobby);
-  if (format.type === "sets") return lobby.players.find((p) => p.sets >= format.sets);
-  return lobby.players.find((p) => p.legs >= format.legs);
-}
-
 export default function WinnerScreen({ lobby }: { lobby: Lobby }) {
-  const router = useRouter();
   const meId = useContext(UserContext)?.user?.id;
   const winner = useMemo(() => findMatchWinner(lobby), [lobby]);
   const winnerId = winner?.user?.id;
@@ -128,7 +112,7 @@ export default function WinnerScreen({ lobby }: { lobby: Lobby }) {
       </ul>
 
       <div className={styles.winnerActions}>
-        <button type="button" className={styles.secondaryButton} onClick={() => router.push("/")}>
+        <button type="button" className={styles.secondaryButton} onClick={disconnectLobby}>
           <ArrowLeftIcon className="w-5 h-5" aria-hidden="true" />
           Leave
         </button>

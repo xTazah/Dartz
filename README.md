@@ -53,12 +53,15 @@ Test it live at [dartz.finn-koehler.com](https://dartz.finn-koehler.com).
   updates.
 - **Live dart position sync** — while the active player is aiming, spectators
   see the darts land on the board in real time (not just the final score).
-- **Disconnect handling** — leaving the tab keeps you in the lobby as
+- **Live game bar** — other pages can be visited during a game without leaving
+  it. A bar shows the score and whose turn it is, says when it is yours and
+  leads back; darts already entered are kept.
+- **Disconnect handling** — closing the tab keeps you in the lobby as
   "disconnected" so you can reconnect without losing your score.
 - **Throwing order** — before the game, the host drags player cards (or uses
   the arrow buttons) to decide who throws when.
-- **Rejoin** — the dashboard offers the way back into a running game you still
-  have a seat in, or lets you leave it for good.
+- **Rejoin** — after a reload or on another device, the same bar offers the way
+  back into a running game you still have a seat in, or lets you leave it for good.
 - **Skip-vote** — when a player goes offline mid-turn, the remaining connected
   players can vote to skip their turn instead of waiting them out.
 - **Automatic cleanup** once every human has been disconnected for 5 minutes

@@ -38,6 +38,12 @@
     position: relative;
     height: 65px;
     overflow: hidden;
+    border-radius: 15px;
+    transition: background-color 0.3s;
+
+    &:hover{
+        background-color:var(--component-background-hover);
+    }
 
     img{
         position: absolute;
@@ -77,6 +83,7 @@ $logo-split: 26.4%;
 .phoneNavigationButton
 {
     width:100%;
+    min-height:48px;
     padding:6px 2px;
     border-radius: 12px;
     display:flex;
@@ -84,7 +91,7 @@ $logo-split: 26.4%;
     justify-content: center;
     align-items: center;
     gap:2px;
-    font-size: 0.68rem;
+    font-size: 0.75rem;
     font-weight: 600;
     line-height: 1.1;
     transition:0.3s;
@@ -103,20 +110,29 @@ $logo-split: 26.4%;
     list-style:none;
 }
 
-/* Six entries only just fit on narrow phones. */
-@media (max-width: 400px)
+.phoneLogo
 {
-    .phoneNavList { gap:1px; }
-    .phoneNavigationButton { padding-inline:0; font-size:0.62rem; white-space:nowrap; }
-}
-@media (max-width: 350px)
-{
-    .phoneNavigationButton { font-size:0.55rem; }
+    display:flex;
+    align-items:center;
+    min-height:44px;
+    padding:0 10px;
+    margin-left:-6px;
+    border-radius: 10px;
+    transition: background-color 0.2s;
+
+    &:hover,
+    &:active{
+        background-color:var(--component-background-hover);
+    }
 }
 
 .phoneTopButton
 {
-    padding:6px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    width:44px;
+    height:44px;
     border-radius: 10px;
 
     &:hover{
