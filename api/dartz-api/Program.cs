@@ -87,12 +87,13 @@ builder.Services
 
         // The token is delivered in the HttpOnly "SessionId" cookie for REST calls.
         // Pull it out of the cookie into the bearer pipeline. An Authorization
-        // header is still honoured if present.
+        // header wins: the frontend sends one when its cookie was not accepted.
         options.Events = new JwtBearerEvents
         {
             OnMessageReceived = context =>
             {
                 if (string.IsNullOrEmpty(context.Token) &&
+                    string.IsNullOrEmpty(context.Request.Headers.Authorization) &&
                     context.Request.Cookies.TryGetValue(AuthConstants.TokenCookieName, out var cookieToken))
                 {
                     context.Token = cookieToken;

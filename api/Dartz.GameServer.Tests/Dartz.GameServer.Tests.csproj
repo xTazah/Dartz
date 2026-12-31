@@ -26,6 +26,8 @@
 
   <ItemGroup>
     <!-- Linked rather than referencing the API project, which would bring a second Program. -->
+    <Compile Include="..\dartz-api\Auth\AuthConstants.cs" Link="Api\AuthConstants.cs" />
+    <Compile Include="..\dartz-api\Auth\AuthCookie.cs" Link="Api\AuthCookie.cs" />
     <Compile Include="..\dartz-api\Auth\ProfileInputValidator.cs" Link="Api\ProfileInputValidator.cs" />
   </ItemGroup>
 

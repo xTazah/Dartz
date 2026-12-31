@@ -46,14 +46,7 @@ namespace Dartz_API.Controllers
                 compression.Mode = HttpsCompressionMode.DoNotCompress;
 
             var token = _tokenService.CreateToken(playerId, username);
-            Response.Cookies.Append(AuthConstants.TokenCookieName, token, new CookieOptions
-            {
-                HttpOnly = true,
-                Secure = true,
-                SameSite = SameSiteMode.None,
-                Expires = DateTimeOffset.UtcNow.Add(JwtTokenService.Lifetime),
-                Path = "/"
-            });
+            AuthCookie.Set(Response, token, DateTimeOffset.UtcNow.Add(JwtTokenService.Lifetime));
             return token;
         }
 
@@ -318,13 +311,7 @@ namespace Dartz_API.Controllers
                 _revocation.Revoke(jti, expiresUtc);
             }
 
-            Response.Cookies.Delete(AuthConstants.TokenCookieName, new CookieOptions
-            {
-                HttpOnly = true,
-                Secure = true,
-                SameSite = SameSiteMode.None,
-                Path = "/",
-            });
+            AuthCookie.Clear(Response);
             return Ok();
         }
 
