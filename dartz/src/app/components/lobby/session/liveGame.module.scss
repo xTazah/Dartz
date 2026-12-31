@@ -1,0 +1,258 @@
+// The game going on in the background, see LiveGame.tsx.
+
+.barWrapper {
+  padding: 0 8px 6px;
+  // Nothing of the page shows in the gap to the navigation.
+  background: linear-gradient(transparent, var(--background) 60%);
+}
+
+.cardWrapper,
+.miniWrapper {
+  margin-top: 24px;
+}
+
+.live {
+  position: relative;
+  display: flex;
+  border: 1px solid var(--component-outline);
+  border-radius: 14px;
+  background: var(--component-background);
+  color: rgb(var(--foreground-rgb));
+  overflow: hidden;
+}
+
+.myTurn,
+.rejoin {
+  border-color: var(--primary);
+  // Opaque, because the bar floats above the page.
+  background: linear-gradient(rgba(var(--primary-rgb), 0.16), rgba(var(--primary-rgb), 0.16)), var(--component-background);
+}
+
+.main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  transition: background-color 0.2s ease;
+
+  &:hover {
+    background-color: rgba(var(--primary-rgb), 0.08);
+  }
+
+  &:focus-visible {
+    outline-offset: -3px;
+    border-radius: 14px;
+  }
+}
+
+.dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--primary);
+  animation: pulse 1.8s ease-out infinite;
+}
+
+@keyframes pulse {
+  from {
+    box-shadow: 0 0 0 0 rgba(var(--primary-rgb), 0.6);
+  }
+  70%,
+  to {
+    box-shadow: 0 0 0 9px rgba(var(--primary-rgb), 0);
+  }
+}
+
+.icon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  color: var(--primary);
+}
+
+.text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+
+.headline,
+.detail,
+.scoreName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.headline {
+  font-size: 0.9rem;
+  font-weight: 700;
+
+  .myTurn & {
+    color: var(--primary);
+  }
+}
+
+.detail {
+  font-size: 0.75rem;
+  color: var(--font-color-muted);
+}
+
+.scores {
+  flex: none;
+  display: flex;
+  gap: 12px;
+}
+
+.score {
+  display: flex;
+  min-width: 0;
+}
+
+.scoreName {
+  font-size: 0.7rem;
+  color: var(--font-color-muted);
+
+  .throwing & {
+    color: var(--primary);
+    font-weight: 600;
+  }
+}
+
+.scoreValue {
+  font-size: 1.1rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.action {
+  flex: none;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--component-background-hover);
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-align: center;
+
+  .myTurn &,
+  .rejoin & {
+    background: var(--primary);
+    color: var(--on-primary);
+  }
+}
+
+.leave {
+  flex: none;
+  width: 44px;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--font-color-muted);
+
+  &:hover {
+    color: rgb(var(--foreground-rgb));
+  }
+
+  &:focus-visible {
+    outline-offset: -3px;
+  }
+}
+
+.bar {
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+
+  .main {
+    min-height: 52px;
+    padding: 6px 0 6px 14px;
+  }
+
+  .score {
+    flex-direction: column;
+    align-items: center;
+    min-width: 34px;
+    max-width: 64px;
+  }
+
+  .scoreName {
+    max-width: 100%;
+  }
+}
+
+.card {
+  .main {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    padding: 12px;
+  }
+
+  // In the corner, next to the headline.
+  .dot,
+  .icon {
+    position: absolute;
+    top: 17px;
+    left: 14px;
+  }
+
+  .icon {
+    top: 12px;
+    left: 10px;
+  }
+
+  .text {
+    padding: 0 26px 0 22px;
+  }
+
+  // The sidebar can be very narrow.
+  .headline {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .scores {
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .score {
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .scoreName {
+    font-size: 0.85rem;
+  }
+
+  .action {
+    padding: 8px 12px;
+  }
+
+  .leave {
+    position: absolute;
+    top: 0;
+    right: 0;
+  }
+}
+
+.mini {
+  .main {
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+    min-height: 52px;
+    padding: 8px 2px;
+  }
+}
+
+.miniValue {
+  font-size: 0.85rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}

@@ -1,4 +1,4 @@
-import { Multiplier, Throw } from "@/app/utils/types";
+import { Lobby, Multiplier, Throw } from "@/app/utils/types";
 import {
   DartCoordinates,
   findSegmentByScore,
@@ -16,7 +16,16 @@ export interface TurnDart {
   coordinates: DartCoordinates;
 }
 
+/** A dart of the turn thrown on another device. */
+export type SeenDart = Omit<TurnDart, "id">;
+
 export const MAX_DARTS = 3;
+
+/** Changes whenever a turn is submitted, undone or skipped. */
+export const turnKeyOf = (lobby: Pick<Lobby, "players" | "currentPlayerIndex">): string => {
+  const turns = lobby.players.reduce((n, p) => n + (p.throws?.length ?? 0), 0);
+  return `${lobby.currentPlayerIndex}:${lobby.players[lobby.currentPlayerIndex]?.user?.id}:${turns}`;
+};
 
 let nextId = 0;
 

@@ -23,7 +23,7 @@ export default function LobbyChatSession({ lobby }: { lobby: Lobby }) {
     void loadLobbyChat(lobbyId);
     const unsubscribe = [
       listenToLobbyChat((id, message) => handleLobbyMessage(id, message, meId)),
-      // Deferred, so that the lobby page takes its seat back first.
+      // Deferred, so that the session takes its seat back first.
       onReconnected(() => setTimeout(() => void loadLobbyChat(lobbyId), 0)),
     ];
     return () => {

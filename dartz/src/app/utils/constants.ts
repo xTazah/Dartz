@@ -6,8 +6,7 @@ import type { GameMode, GameModeKey, OutMode } from "./types";
  * server ("301" / "501" / "701") but are presented as one mode with a
  * starting-score choice (see MODE_FAMILIES).
  *
- * Index 1 must stay the 501 entry: the navigation's quick-play link reads
- * GAME_MODES[1].key.
+ * Index 1 must stay the 501 entry: mapServerLobbyToLobby falls back to it.
  */
 export const GAME_MODES: readonly GameMode[] = [
   { key: "around-the-clock", name: "Around the Clock", Icon: ClockIcon, kind: "sequence" },

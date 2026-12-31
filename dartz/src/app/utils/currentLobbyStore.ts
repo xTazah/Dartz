@@ -1,6 +1,6 @@
 import { create } from "zustand";
 
-/** The lobby on screen, for inviting friends from outside the lobby page. */
+/** The lobby the user is in, for inviting friends from anywhere in the app. */
 export interface InviteTarget {
   lobbyId: string;
   /** Users currently connected to the lobby as player or spectator. */

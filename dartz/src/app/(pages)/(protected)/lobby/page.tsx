@@ -1,24 +1,30 @@
 "use client";
-import React, { useEffect, useState, useRef, useCallback, useMemo } from "react";
-import LobbyHandler, { mapServerLobbyToLobby } from "@/app/handlers/lobbyHandler";
-import * as gameServerLobby from "@/app/services/gameServer/lobbyService";
-import { disconnectFromLobby } from "@/app/services/gameServer/lobbyService";
+import React, { useContext, useEffect, useMemo, useState } from "react";
 import WaitingLobby from "@/app/components/lobby/waitingLobby";
 import dynamic from "next/dynamic";
 import { useSearchParams, useRouter } from "next/navigation";
+import { ArrowRightOnRectangleIcon } from "@heroicons/react/24/solid";
 import { UserContext } from "@/app/components/userProvider/userProvider";
-import { GameMode, GameStatus, Lobby, User } from "@/app/utils/types";
-import { findGameMode, isX01Key, x01Key } from "@/app/utils/constants";
+import { GameMode, GameStatus } from "@/app/utils/types";
+import { findGameMode, x01Key } from "@/app/utils/constants";
 import { getPreferences } from "@/app/utils/preferencesStore";
-import { getMatchFormat, toSetsAndLegs } from "@/app/gameLogic/matchFormat";
+import {
+  createLobby,
+  disconnectLobby,
+  enterLobby,
+  leaveLobbyForGood,
+  sameLobby,
+  submitLobbyPassword,
+  useLobbySession,
+} from "@/app/utils/lobbySessionStore";
 import LobbyCodeBadge from "@/app/components/lobby/waiting/LobbyCodeBadge";
-import { toast } from "sonner";
-import { getHubErrorMessage } from "@/app/utils/hubError";
 import LobbyPasswordPrompt from "@/app/components/lobby/LobbyPasswordPrompt";
-import { isPasswordRequired } from "@/app/services/gameServer/accessService";
-import { onReconnected } from "@/app/services/gameServer/signalRClient";
+import SwitchLobbyPrompt from "@/app/components/lobby/session/SwitchLobbyPrompt";
+import { hasSeat } from "@/app/components/lobby/session/liveStatus";
+import { useLeaveLobby } from "@/app/components/lobby/session/useLeaveLobby";
 import InviteDropZone from "@/app/components/DragDrop/inviteDropZone";
 import { useInviteFromUrl } from "@/app/components/DragDrop/useInviteFromUrl";
+import styles from "@/app/styles/lobby.module.scss";
 
 // Only the waiting room is needed to show the lobby; the rest is split off.
 const loadGame = () => import("@/app/components/lobby/game");
@@ -29,7 +35,6 @@ const Game = dynamic(loadGame, {
 const WinnerScreen = dynamic(loadWinnerScreen);
 const EmoteLayer = dynamic(() => import("@/app/components/lobby/emotes/EmoteLayer"));
 const LobbyChatButton = dynamic(() => import("@/app/components/chat/LobbyChatButton"));
-const LobbyChatSession = dynamic(() => import("@/app/components/chat/LobbyChatSession"));
 
 /** `?mode=x01` means "X01 with the user's preferred starting score". */
 function resolveGameMode(paramMode: string | null): GameMode | undefined {
@@ -38,11 +43,33 @@ function resolveGameMode(paramMode: string | null): GameMode | undefined {
   return findGameMode(paramMode);
 }
 
-/** Lobby codes are case-insensitive on the server. */
-const sameLobby = (a: string | null | undefined, b: string | null | undefined) =>
-  !!a && !!b && a.toUpperCase() === b.toUpperCase();
-
+/**
+ * `/lobby?id=<code>` joins that lobby, `/lobby?mode=<mode>` creates one. The page is
+ * only a view: the user stays in the lobby when leaving it (see lobbySessionStore).
+ */
 export default function LobbyPage() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const id = searchParams.get("id");
+  const userId = useContext(UserContext)?.user?.id;
+  const { status, lobby } = useLobbySession();
+
+  // One lobby at a time, but never give up a running game without asking.
+  const busy = status === "joined" && lobby?.gameStatus === GameStatus.Running && hasSeat(lobby, userId);
+  if (busy && (id ? !sameLobby(id, lobby.id) : searchParams.has("mode"))) {
+    return (
+      <SwitchLobbyPrompt
+        lobby={lobby}
+        joinId={id}
+        onStay={() => router.replace(`/lobby?id=${lobby.id}`)}
+        onLeave={() => void leaveLobbyForGood(lobby.id, userId!)}
+      />
+    );
+  }
+  return <LobbyView />;
+}
+
+function LobbyView() {
   const searchParams = useSearchParams();
   const id = searchParams.get("id");
   const paramMode = searchParams.get("mode");
@@ -50,14 +77,9 @@ export default function LobbyPage() {
   const gameMode = useMemo(() => resolveGameMode(paramMode), [paramMode]);
 
   const router = useRouter();
-  const { user, setInLobby } = React.useContext(UserContext)!;
+  const { user } = useContext(UserContext)!;
   const userId = user?.id;
-  const [lobby, setLobby] = useState<Lobby | null>(null);
-  /** Lobby that is waiting for its password to be entered. */
-  const [lockedLobbyId, setLockedLobbyId] = useState<string | null>(null);
-  const lobbyRef = useRef<Lobby | null>(null);
-  const userRef = useRef<User | null>(null);
-  const unsubscribeRef = useRef<(() => void) | null>(null);
+  const session = useLobbySession();
 
   // Fetch the game, the 3D board and its models while connecting and waiting,
   // so that starting the game doesn't wait for them.
@@ -75,185 +97,68 @@ export default function LobbyPage() {
     return () => window.cancelIdleCallback(handle);
   }, []);
 
-  useEffect(() => { lobbyRef.current = lobby; }, [lobby]);
-  useEffect(() => { userRef.current = user; }, [user]);
-  useInviteFromUrl(lobby);
-
-  /**
-   * Canonical id of the lobby this page is in. Updates for any other lobby are
-   * ignored, and navigating to a different lobby (quick play, accepting an
-   * invite) on this same mounted page first disconnects from this one.
-   */
-  const activeLobbyIdRef = useRef<string | null>(null);
-
-  // Handle incoming lobby updates from SignalR
-  const handleLobbyUpdate = useCallback((serverLobby: any) => {
-    if (!sameLobby(serverLobby?.id, activeLobbyIdRef.current)) return;
-    setLobby(mapServerLobbyToLobby(serverLobby));
-  }, []);
-
-  const enterLobby = useCallback((joined: Lobby, requestedId: string) => {
-    activeLobbyIdRef.current = joined.id || requestedId;
-    setLockedLobbyId(null);
-    setLobby(joined);
-    setInLobby(true);
-    // Codes are case-insensitive on the server; keep its canonical id in the URL.
-    if (joined.id && joined.id !== requestedId) {
-      history.replaceState(null, "", `/lobby?id=${joined.id}`);
-    }
-  }, [setInLobby]);
-
-  const lobbyGone = useCallback(() => {
-    toast.error("Lobby not found or no longer exists.");
-    router.push("/");
-  }, [router]);
-
-  const submitPassword = async (password: string) => {
-    if (!lockedLobbyId) return;
-    const joined = await LobbyHandler.joinLobbyWithPassword(lockedLobbyId, user, password);
-    if (!sameLobby(lockedLobbyId, activeLobbyIdRef.current)) {
-      // Cancelled or moved on while joining: don't stay behind as connected.
-      if (joined && user) disconnectFromLobby(joined.id, user.id).catch(() => {});
-      return;
-    }
-    if (joined) enterLobby(joined, lockedLobbyId);
-    else lobbyGone();
-  };
-
-  // The server only knows the old connection after a drop: take the seat back.
+  // Left, or could not enter.
   useEffect(
     () =>
-      onReconnected(() => {
-        const current = lobbyRef.current;
-        if (!current || !userRef.current || !sameLobby(current.id, activeLobbyIdRef.current)) return;
-        LobbyHandler.joinLobby(current.id, userRef.current)
-          .then((joined) => {
-            if (!sameLobby(current.id, activeLobbyIdRef.current)) return;
-            if (joined) setLobby(joined);
-            else lobbyGone();
-          })
-          .catch((err) => console.error("Failed to rejoin after reconnect:", err));
+      useLobbySession.subscribe((now, before) => {
+        if (now.status === "closed" && before.status !== "closed") router.push("/");
       }),
-    [lobbyGone]
+    [router]
   );
 
+  /** What the URL asked for when it was last acted on; until then the session may be an older lobby. */
+  const [handled, setHandled] = useState<string | null>(null);
+  const request = id ?? gameMode?.key ?? null;
   useEffect(() => {
-    let cancelled = false;
+    if (id) void enterLobby(id, user);
+    else if (gameMode) void createLobby(gameMode, user);
+    else if (useLobbySession.getState().status !== "joined") router.replace("/");
+    setHandled(request);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- a changed profile is no reason to enter again
+  }, [id, gameMode, userId]);
 
-    // Our own replaceState to the canonical id (after create/join) re-runs
-    // this effect: stay in the current lobby.
-    if (id && sameLobby(id, activeLobbyIdRef.current)) return;
-
-    const leaveCurrentLobby = () => {
-      const previous = activeLobbyIdRef.current;
-      const currentUser = userRef.current;
-      unsubscribeRef.current?.();
-      unsubscribeRef.current = null;
-      activeLobbyIdRef.current = null;
-      if (previous && currentUser) disconnectFromLobby(previous, currentUser.id).catch(() => {});
-      setLobby(null);
-      setLockedLobbyId(null);
-    };
-
-    const init = async () => {
-      try {
-        if (!id && gameMode) {
-          leaveCurrentLobby();
-          // Create new lobby
-          const newLobbyId = await LobbyHandler.createLobby(userRef.current, gameMode);
-          if (cancelled) return;
-
-          activeLobbyIdRef.current = newLobbyId;
-          unsubscribeRef.current = gameServerLobby.listenToLobby(handleLobbyUpdate);
-
-          const joinedLobby = await LobbyHandler.joinLobby(newLobbyId, userRef.current);
-          if (cancelled) return;
-          if (joinedLobby) {
-            activeLobbyIdRef.current = joinedLobby.id || newLobbyId;
-            setLobby(joinedLobby);
-          }
-
-          // Apply the user's default match settings (results arrive via LobbyUpdated).
-          // Done before replaceState: that changes the search params and re-runs this effect.
-          const prefs = getPreferences();
-          const { sets, legs } = toSetsAndLegs({
-            type: prefs.defaultMatchFormat,
-            sets: prefs.defaultSets,
-            legs: prefs.defaultLegs,
-          });
-          const current = joinedLobby ? toSetsAndLegs(getMatchFormat(joinedLobby)) : null;
-          // Sent together to save a round trip; the server handles them in order.
-          await Promise.all([
-            !current || current.sets !== sets || current.legs !== legs
-              ? LobbyHandler.changeSetsAndLegs(newLobbyId, sets, legs)
-              : null,
-            isX01Key(gameMode.key) && (!joinedLobby || joinedLobby.outMode !== prefs.defaultOutMode)
-              ? LobbyHandler.changeOutMode(newLobbyId, prefs.defaultOutMode)
-              : null,
-          ]);
-
-          history.replaceState(null, "", `/lobby?id=${activeLobbyIdRef.current}`);
-          setInLobby(true);
-        } else if (id) {
-          leaveCurrentLobby();
-          // Join or reconnect to existing lobby
-          activeLobbyIdRef.current = id;
-          unsubscribeRef.current = gameServerLobby.listenToLobby(handleLobbyUpdate);
-
-          const joinedLobby = await LobbyHandler.joinLobby(id, userRef.current);
-          if (cancelled) return;
-
-          if (joinedLobby) {
-            enterLobby(joinedLobby, id);
-          } else {
-            lobbyGone();
-          }
-        }
-      } catch (err) {
-        if (id && isPasswordRequired(err)) {
-          if (sameLobby(id, activeLobbyIdRef.current)) setLockedLobbyId(id);
-          return;
-        }
-        console.error("Failed to join lobby:", err);
-        if (!cancelled) {
-          // e.g. "Lobby is full" from the server, or a network failure.
-          toast.error(getHubErrorMessage(err, "Failed to connect to lobby."));
-          router.push("/");
-        }
-      }
-    };
-    init();
-
-    return () => { cancelled = true; };
-  }, [id, paramMode, gameMode, userId, setInLobby, handleLobbyUpdate, router, enterLobby, lobbyGone]);
-
+  // Show the server's id of the lobby in the URL, whatever led here. Runs after the
+  // effect above, which has already let go of an older lobby.
+  const { status, lobbyId } = session;
   useEffect(() => {
-    return () => {
-      setInLobby(false);
-      const currentLobby = lobbyRef.current;
-      const currentUser = userRef.current;
+    const now = useLobbySession.getState();
+    if (now.status === "joined" && now.lobbyId !== id) {
+      history.replaceState(null, "", `/lobby?id=${now.lobbyId}`);
+    }
+  }, [status, lobbyId, id]);
 
-      if (currentLobby && currentUser) {
-        // Mark as disconnected (not removed) so other players see the status
-        // and the user can reconnect later
-        disconnectFromLobby(currentLobby.id, currentUser.id);
-      }
-      activeLobbyIdRef.current = null;
-      unsubscribeRef.current?.();
-    };
-  }, [setInLobby]);
+  const isRequested = id ? sameLobby(id, lobbyId) : handled === request;
+  const lobby = isRequested ? session.lobby : null;
+  useInviteFromUrl(lobby);
+
+  const running = lobby?.gameStatus === GameStatus.Running;
+  const { requestLeave, confirmModal } = useLeaveLobby(
+    lobby?.id,
+    lobby && { state: "running", seated: hasSeat(lobby, userId) }
+  );
+
+  // On the way to the dashboard.
+  if (handled !== null && status === "closed") return null;
 
   return (
     <>
       {/* The winner screen has a heading of its own. */}
       {lobby?.gameStatus !== GameStatus.Finished && (
-        <div
-          className={`flex items-center justify-between gap-3 mb-3 ${
-            lobby?.gameStatus === GameStatus.Running ? "" : "max-w-[800px] mx-auto"
-          }`}
-        >
-          <h1 className="text-xl font-bold">{lobby?.gameStatus === GameStatus.Running ? "Game" : "Lobby"}</h1>
-          {lobby?.gameStatus === GameStatus.Running && <LobbyCodeBadge lobbyId={lobby.id} />}
+        <div className={`flex items-center justify-between gap-3 mb-3 ${running ? "" : "max-w-[800px] mx-auto"}`}>
+          <h1 className="text-xl font-bold">{running ? "Game" : "Lobby"}</h1>
+          {running && (
+            <div className="flex min-w-0 items-center gap-2">
+              <LobbyCodeBadge lobbyId={lobby.id} />
+              <button
+                type="button"
+                className="flex items-center gap-2 min-h-[44px] px-3 rounded-xl text-sm font-semibold text-[var(--danger)] hover:bg-[var(--component-background-hover)] transition-colors"
+                onClick={requestLeave}
+              >
+                <ArrowRightOnRectangleIcon aria-hidden="true" className="size-5" />
+                Leave
+              </button>
+            </div>
+          )}
         </div>
       )}
 
@@ -270,13 +175,13 @@ export default function LobbyPage() {
           case GameStatus.Finished:
             return <WinnerScreen lobby={lobby} />;
           default:
-            if (lockedLobbyId) {
+            if (isRequested && status === "locked" && lobbyId) {
               return (
                 <LobbyPasswordPrompt
-                  key={lockedLobbyId}
-                  lobbyId={lockedLobbyId}
-                  onSubmit={submitPassword}
-                  onCancel={() => router.push("/")}
+                  key={lobbyId}
+                  lobbyId={lobbyId}
+                  onSubmit={submitLobbyPassword}
+                  onCancel={disconnectLobby}
                 />
               );
             }
@@ -285,8 +190,8 @@ export default function LobbyPage() {
       })()}
 
       {lobby && <EmoteLayer lobby={lobby} />}
-      {lobby && <LobbyChatSession lobby={lobby} />}
       {lobby && <LobbyChatButton />}
+      {confirmModal}
     </>
   );
 }

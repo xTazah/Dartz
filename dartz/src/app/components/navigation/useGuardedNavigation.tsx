@@ -7,55 +7,58 @@ import { prefetchPageData } from "@/app/services/backend/queries";
 import { LeaveWarning, useLeaveWarningStore } from "@/app/utils/leaveWarningStore";
 import { UserContext } from "../userProvider/userProvider";
 
-// Only needed in a lobby or a drill, so it stays out of the shell every page loads.
+// Only needed in a drill, so it stays out of the shell every page loads.
 const LeaveGameModal = dynamic(() => import("../modals/LeaveGameModal"), { ssr: false });
 
 /**
- * Shared by the desktop and mobile navigation so both behave identically:
- * while the user is in a lobby/game or something else registered a warning
- * (see leaveWarningStore), leaving the current page asks for confirmation
- * first. Navigating to the page we are already on does not.
+ * Shared by everything in the shell that navigates: while something on the page
+ * registered a warning (see leaveWarningStore), leaving that page asks for
+ * confirmation first. Navigating to the page we are already on does not. A lobby
+ * needs no question, it stays open in the background (see lobbySessionStore).
  *
  * Spread `linkProps(path)` on a next/link: its code is prefetched as soon as the
  * link is visible, its data once the user points at it.
  */
 export function useGuardedNavigation() {
   const router = useRouter();
-  const { user, inLobby } = useContext(UserContext)!;
+  const user = useContext(UserContext)?.user;
   const [isOpen, setIsOpen] = useState(false);
   const [pendingPath, setPendingPath] = useState<string | null>(null);
 
-  const warning = useLeaveWarningStore((s) => s.warning);
-  const guarded = inLobby || warning !== null;
-
   // Load the modal as soon as leaving needs it, so it opens without delay. It
   // stays mounted afterwards, which lets the close animation finish.
-  const [modalMounted, setModalMounted] = useState(false);
-  const shownWarning = useRef<LeaveWarning | undefined>(undefined);
+  const warning = useLeaveWarningStore((s) => s.warning);
+  const [shownWarning, setShownWarning] = useState<LeaveWarning | null>(null);
   useEffect(() => {
-    if (!guarded) return;
-    setModalMounted(true);
-    // Kept while the modal fades out, after the warning is gone.
-    shownWarning.current = warning ?? undefined;
-  }, [guarded, warning]);
+    if (warning) setShownWarning(warning);
+  }, [warning]);
 
-  const guard = (e: React.MouseEvent<HTMLAnchorElement>, path: string) => {
-    // Opening a new tab or window does not leave the lobby.
-    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  /** True if leaving for `path` has to wait for an answer. */
+  const ask = (path: string): boolean => {
     const current = window.location.pathname + window.location.search;
-    if (guarded && path !== current) {
-      e.preventDefault(); // stops next/link from navigating
-      setPendingPath(path);
-      setIsOpen(true);
-    }
+    if (!useLeaveWarningStore.getState().warning || path === current) return false;
+    setPendingPath(path);
+    setIsOpen(true);
+    return true;
   };
+
+  const navigate = (path: string) => {
+    if (!ask(path)) router.push(path);
+  };
+  // For handlers that outlive a render, like the ones of toasts.
+  const navigateRef = useRef(navigate);
+  navigateRef.current = navigate;
 
   const linkProps = (path: string) => {
     const prefetchData = () => prefetchPageData(path, user?.id);
     return {
       href: path,
       prefetch: true,
-      onClick: (e: React.MouseEvent<HTMLAnchorElement>) => guard(e, path),
+      onClick: (e: React.MouseEvent<HTMLAnchorElement>) => {
+        // Opening a new tab or window does not leave the page.
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        if (ask(path)) e.preventDefault(); // stops next/link from navigating
+      },
       onMouseEnter: prefetchData,
       onFocus: prefetchData,
       onTouchStart: prefetchData,
@@ -72,9 +75,9 @@ export function useGuardedNavigation() {
     cancelLeave();
   };
 
-  const leaveModal = modalMounted ? (
-    <LeaveGameModal isOpen={isOpen} onClose={cancelLeave} onConfirm={confirmLeave} warning={shownWarning.current} />
+  const leaveModal = shownWarning ? (
+    <LeaveGameModal isOpen={isOpen} onClose={cancelLeave} onConfirm={confirmLeave} warning={shownWarning} />
   ) : null;
 
-  return { linkProps, leaveModal };
+  return { linkProps, navigateRef, leaveModal };
 }

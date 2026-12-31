@@ -10,6 +10,7 @@ import DndProvider from "@/app/components/DragDrop/dndProvider";
 import { XMarkIcon } from "@heroicons/react/24/solid";
 import PhoneNavigation from "@/app/components/navigation/phoneNavigation";
 import ChatHost from "@/app/components/chat/ChatHost";
+import LobbySessionHost from "@/app/components/lobby/session/LobbySessionHost";
 import { useChatStore } from "@/app/utils/chatStore";
 
 // The router prefetches a page's code but not its styles, so a prefetched page would
@@ -103,7 +104,7 @@ function ProtectedLayout({
           <Navigation collapsed={collapsed} setCollapsed={setCollapsed} />
         </div>
 
-        <div className="min-w-0 pt-20 pb-24 px-4 sm:px-8 lg:p-0 lg:pb-6 relative">
+        <div className="min-w-0 pt-20 pb-[calc(6rem+var(--live-bar-height))] px-4 sm:px-8 lg:p-0 lg:pb-6 relative">
           <main id="main-content" tabIndex={-1} className="lg:mt-4 outline-none">
             {children}
           </main>
@@ -133,7 +134,7 @@ function ProtectedLayout({
               type="button"
               onClick={closeFriendList}
               aria-label="Close friends panel"
-              className="p-2 rounded-md hover:bg-[var(--component-background-hover)] transition-colors"
+              className="flex size-11 items-center justify-center rounded-md hover:bg-[var(--component-background-hover)] transition-colors"
             >
               <XMarkIcon className="size-6" aria-hidden="true" />
             </button>
@@ -149,6 +150,7 @@ function ProtectedLayout({
           friendListId={FRIEND_PANEL_ID}
         />
       </div>
+      <LobbySessionHost />
       <ChatHost />
     </DndProvider>
   );

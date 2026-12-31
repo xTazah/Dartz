@@ -1,5 +1,5 @@
 import React from "react";
-import { Modal, ModalContent, ModalHeader, ModalBody, ModalFooter, Button } from "@nextui-org/react";
+import { Modal, ModalContent, ModalHeader, ModalBody, ModalFooter } from "@nextui-org/react";
 import { ExclamationTriangleIcon } from "@heroicons/react/24/solid";
 import type { LeaveWarning } from "@/app/utils/leaveWarningStore";
 
@@ -7,23 +7,18 @@ interface LeaveGameModalProps {
   isOpen: boolean;
   onClose: () => void;
   onConfirm: () => void;
-  /** Lobby wording by default. */
-  warning?: LeaveWarning;
+  warning: LeaveWarning;
 }
 
-const LOBBY_WARNING: LeaveWarning = {
-  title: "Leave this page?",
-  message: "You will be shown as disconnected, but you keep your place in the lobby.",
-  hint: "You can come back with the lobby code. If you are playing in a running game, the dashboard also shows a Rejoin button.",
-  confirmLabel: "Leave page",
-};
+// Native buttons: NextUI's miss taps on some phones, and so does its close button.
+const BUTTON = "min-h-[44px] px-4 rounded-xl text-sm font-semibold transition-colors";
 
-export default function LeaveGameModal({ isOpen, onClose, onConfirm, warning = LOBBY_WARNING }: LeaveGameModalProps) {
+export default function LeaveGameModal({ isOpen, onClose, onConfirm, warning }: LeaveGameModalProps) {
   return (
-    <Modal isOpen={isOpen} onClose={onClose} backdrop="blur">
+    <Modal isOpen={isOpen} onClose={onClose} backdrop="blur" hideCloseButton>
       <ModalContent className="bg-[var(--component-background)] text-[rgb(var(--foreground-rgb))]">
         <ModalHeader className="flex gap-2 items-center">
-          <ExclamationTriangleIcon className="w-6 h-6 text-warning" />
+          <ExclamationTriangleIcon className="w-6 h-6 shrink-0 text-warning" aria-hidden="true" />
           {warning.title}
         </ModalHeader>
         <ModalBody>
@@ -31,16 +26,16 @@ export default function LeaveGameModal({ isOpen, onClose, onConfirm, warning = L
           {warning.hint && <p className="text-sm text-[var(--font-color-muted)]">{warning.hint}</p>}
         </ModalBody>
         <ModalFooter>
-          <Button
-            variant="light"
-            onPress={onClose}
-            className="text-[rgb(var(--foreground-rgb))] data-[hover=true]:bg-[var(--component-background-hover)]"
+          <button
+            type="button"
+            className={`${BUTTON} hover:bg-[var(--component-background-hover)]`}
+            onClick={onClose}
           >
             Stay
-          </Button>
-          <Button className="bg-red-600 text-white" onPress={onConfirm}>
+          </button>
+          <button type="button" className={`${BUTTON} bg-red-600 text-white hover:bg-red-700`} onClick={onConfirm}>
             {warning.confirmLabel}
-          </Button>
+          </button>
         </ModalFooter>
       </ModalContent>
     </Modal>

@@ -36,6 +36,9 @@
   --nextui-primary: 160 97% 35%;
   --nextui-default-100: 220 4% 14%;
   --nextui-foreground: 220 1% 48%;
+
+  /* Height of the live game bar above the phone navigation, set by LiveGame.tsx. */
+  --live-bar-height: 0px;
 }
 
 :root.light {
@@ -184,5 +187,12 @@ summary,
 @media (pointer: coarse) {
   .dz-input {
     min-height: 44px;
+  }
+}
+
+/* Toasts keep clear of the navigation and the live game bar on phones. */
+@media (max-width: 1023px) {
+  html [data-sonner-toaster][data-y-position="bottom"] {
+    bottom: calc(68px + var(--live-bar-height));
   }
 }

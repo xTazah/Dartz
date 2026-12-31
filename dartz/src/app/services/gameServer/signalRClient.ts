@@ -122,6 +122,8 @@ export async function reviveConnection(): Promise<void> {
   reconnectListeners.forEach((listener) => listener());
 }
 
+export const isConnected = (): boolean => connection?.state === HubConnectionState.Connected;
+
 export async function registerUser(
   userId: number,
   username: string
