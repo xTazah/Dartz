@@ -1,103 +1,436 @@
+$fg: rgb(var(--foreground-rgb));
+
+/* The width left between the sidebars decides about the layout, not the window. */
+$two-columns: 640px;
+$three-columns: 780px;
+
 .dashboard {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+  max-width: 960px;
+  margin: 0 auto;
+
+  @media (min-width: 1024px) {
+    padding-top: 24px;
+  }
 }
 
-.tile {
-  width: 100%;
-  background-color: var(--component-background);
-  border-radius: 15px;
-  padding: 20px;
+.headline {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  color: $fg;
 
-  @media (max-width: 480px) {
-    padding: 14px;
+  @container (min-width: #{$two-columns}) {
+    font-size: 2rem;
+  }
+}
+
+.subline {
+  margin: 4px 0 0;
+  color: var(--font-color-muted);
+
+  @container (min-width: #{$two-columns}) {
+    margin-bottom: 10px;
+  }
+}
+
+.card {
+  min-width: 0;
+  border: 1px solid transparent;
+  border-radius: 16px;
+  background: var(--component-background);
+  color: $fg;
+
+  :global(:root.light) & {
+    border-color: var(--component-outline);
+  }
+}
+
+/* ---------- Game modes ---------- */
+
+.start {
+  display: grid;
+  gap: 14px;
+
+  @container (min-width: #{$two-columns}) {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  }
+}
+
+.modes {
+  display: grid;
+  gap: 10px;
+
+  @container (min-width: #{$three-columns}) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+
+    // Four would leave one alone in the second row.
+    &:has(> :nth-child(4):last-child) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+}
+
+.mode {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 68px;
+  padding: 12px 16px;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+
+  @container (min-width: #{$three-columns}) {
+    min-height: 88px;
+
+    .chevron {
+      display: none; // the names need the space
+    }
+  }
+
+  @container (min-width: 900px) {
+    .chevron {
+      display: block;
+    }
+  }
+
+  // Would stick after a tap on phones.
+  @media (hover: hover) {
+    &:hover {
+      border-color: var(--primary);
+
+      .chevron {
+        color: var(--primary);
+      }
+    }
+  }
+
+  &:active {
+    background-color: var(--component-background-hover);
+  }
+}
+
+.modeIcon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: rgba(var(--primary-rgb), 0.14);
+  color: var(--primary);
+
+  svg {
+    width: 22px;
+    height: 22px;
+  }
+}
+
+.modeText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.modeName {
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.modeDescription {
+  font-size: 0.85rem;
+  line-height: 1.35;
+  text-wrap: balance;
+  color: var(--font-color-muted);
+}
+
+.chevron {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  color: var(--font-color-muted);
+  transition: color 0.15s ease;
+}
+
+/* The "Drop to invite" hint sits on the border of the small tiles, not on their names. */
+.mode .dropHintOnEdge {
+  padding-top: 0;
+
+  > * {
+    transform: translateY(-55%);
+  }
+}
+
+.main {
+  overflow: hidden;
+  padding: 18px;
+  background: linear-gradient(110deg, rgba(var(--primary-rgb), 0.06), rgba(var(--primary-rgb), 0.24)),
+    var(--component-background);
+  background-origin: border-box;
+
+  .modeText,
+  .playButton {
+    position: relative; // above the board
+  }
+
+  .modeName {
+    font-size: 1.75rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+  }
+
+  .modeDescription {
+    font-size: 0.95rem;
+    color: $fg;
+    opacity: 0.8;
+  }
+
+  @container (min-width: #{$two-columns}) {
+    flex-direction: column;
+    align-items: flex-start;
+    min-height: 260px;
+    padding: 28px;
+
+    .modeName {
+      font-size: 2.75rem;
+    }
+
+    .modeDescription {
+      font-size: 1rem;
+    }
+  }
+}
+
+.board {
+  position: absolute;
+  top: 50%;
+  right: -60px;
+  width: 240px;
+  height: 240px;
+  color: var(--primary);
+  opacity: 0.22;
+  transform: translateY(-50%);
+  mask-image: linear-gradient(to right, transparent 5%, #000 60%); // keeps the text readable
+
+  @container (min-width: #{$two-columns}) {
+    right: -110px;
+    width: 420px;
+    height: 420px;
+  }
+}
+
+.playButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 22px;
+  border-radius: 12px;
+  background: var(--primary);
+  color: var(--on-primary);
+  font-weight: 700;
+  transition: background-color 0.15s ease;
+
+  svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  @media (hover: hover) {
+    .mode:hover & {
+      background: var(--primary-hover);
+    }
+  }
+}
+
+/* ---------- Join with a code ---------- */
+
+.join {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+
+  @container (min-width: #{$two-columns}) {
+    padding: 28px;
   }
 }
 
 .joinTitle {
-  font-size: 20px;
-  text-align: center;
-  color: var(--primary);
-  font-weight: bold;
-  margin-bottom: 1em;
-  //text-shadow: 0px 0px 10px var(--primary);
-}
-
-.banner {
-  background: var(--component-background);
-  overflow: hidden;
-  //     box-shadow: 0px 0px 10px var(--primary);
-}
-
-.modes {
-  // rendered as a <button>: reset native chrome
-  border: 0;
-  font: inherit;
-  color: inherit;
-  cursor: pointer;
-  min-width: 0;
-  padding: 12px;
-  aspect-ratio: 1/1;
-  height: 100%;
-  transition: 0.3s;
-
-  @media (max-width: 640px) {
-    // keep three tiles readable at 360px: less padding, no forced square
-    padding: 10px 6px;
-    aspect-ratio: auto;
-    min-height: 96px;
-    gap: 6px;
-    overflow-wrap: anywhere;
-
-    span {
-      font-size: 0.75rem;
-      line-height: 1.15;
-    }
-  }
-
-  &:hover,
-  &:focus-visible {
-    cursor: pointer;
-    background-color: var(--primary) !important;
-    box-shadow: 0px 0px 10px var(--primary);
-    color: var(--on-primary);
-    svg {
-      fill: var(--on-primary);
-    }
-  }
-
-  svg {
-    transition: 0.3s;
-    width: 60%;
-    flex-shrink: 0; // keeps its size when the name needs two lines
-
-    @media (min-width: 1024px) and (max-width: 1279px) {
-      width: 40%;
-    }
-
-    @media (max-width: 640px) {
-      width: 40%;
-    }
-  }
-}
-
-.title {
-  margin: -14px 0px -30px 0px;
-  font-size: large;
-}
-
-.score {
+  margin: 0;
+  font-size: 1.05rem;
   font-weight: 600;
+}
+
+.joinHint {
+  margin: 2px 0 0;
+  font-size: 0.85rem;
+  color: var(--font-color-muted);
+
+  @container (max-width: #{$two-columns - 1px}) {
+    display: none; // the title says enough where space is short
+  }
+}
+
+.joinRow {
+  display: flex;
+  gap: 8px;
+
+  @container (min-width: #{$two-columns}) {
+    flex-direction: column;
+    gap: 10px;
+    margin-top: auto;
+  }
+}
+
+.codeField {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+
+  input {
+    width: 100%;
+    height: 48px;
+    padding: 0 14px;
+    border: 1px solid var(--component-outline);
+    border-radius: 12px;
+    background: var(--component-background-hover);
+    color: $fg;
+    font-size: 1rem; // iOS zooms in on anything smaller
+    font-weight: 600;
+    letter-spacing: 0.08em;
+
+    &::placeholder {
+      color: var(--font-color-muted);
+      font-weight: 400;
+      letter-spacing: normal;
+    }
+
+    &[aria-invalid="true"] {
+      border-color: var(--danger);
+    }
+  }
+}
+
+.paste {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  height: 44px;
+  padding: 0 14px;
+  border-radius: 10px;
   color: var(--primary);
-  font-size: large;
+  font-size: 0.9rem;
+  font-weight: 600;
 }
 
-.scoreAmount {
-  color: var(--font-color);
-  font-size: medium;
-  white-space: nowrap;
+.joinButton {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 88px;
+  height: 48px;
+  padding: 0 18px;
+  border: 1px solid var(--component-outline);
+  border-radius: 12px;
+  background: transparent;
+  color: $fg;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+
+  &.ready {
+    border-color: var(--primary);
+    background: var(--primary);
+    color: var(--on-primary);
+  }
+
+  &:disabled {
+    cursor: progress;
+    opacity: 0.7;
+  }
+
+  @media (hover: hover) {
+    &:hover:not(:disabled) {
+      border-color: var(--primary);
+    }
+
+    &.ready:hover:not(:disabled) {
+      background: var(--primary-hover);
+    }
+  }
 }
 
-.x {
-  font-size: 100px;
-  font-weight: 100;
-  margin: 0px 20px 0px 0px;
+.joinMessage {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--danger);
+  overflow-wrap: anywhere;
+
+  &:empty {
+    display: none;
+  }
+}
+
+/* ---------- Statistics ---------- */
+
+.stats {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 8px 16px;
+  color: var(--font-color-muted);
+  font-size: 0.9rem;
+  transition: border-color 0.15s ease;
+
+  @media (hover: hover) {
+    &:hover {
+      border-color: var(--primary);
+    }
+  }
+}
+
+.statsIcon {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+}
+
+.statsValues {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 2px 18px;
+  min-width: 0;
+
+  b {
+    font-weight: 600;
+    color: $fg;
+  }
+}
+
+.statsMore,
+.streak {
+  @container (max-width: #{$two-columns - 1px}) {
+    display: none;
+  }
 }

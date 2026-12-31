@@ -22,15 +22,9 @@ interface OlderMatches {
 
 interface HistoryListProps {
   playerId?: number;
-  compact?: boolean; // For dashboard embed
-  limit?: number; // Max items for dashboard, at most one page
 }
 
-export default function HistoryList({
-  playerId,
-  compact = false,
-  limit,
-}: HistoryListProps) {
+export default function HistoryList({ playerId }: HistoryListProps) {
   const { data, loading } = useQuery(playerId ? matchHistoryQuery(playerId) : null);
   const firstPage = data ?? NO_MATCHES;
   const [older, setOlder] = useState<OlderMatches | null>(null);
@@ -39,9 +33,7 @@ export default function HistoryList({
   // A newly finished match shifts all pages, so older ones have to be loaded again.
   const current = older?.firstPage === firstPage ? older : null;
   const hasMore = current?.hasMore ?? firstPage.length === HISTORY_PAGE_SIZE;
-  const history = limit
-    ? firstPage.slice(0, limit)
-    : [...firstPage, ...(current?.matches ?? NO_MATCHES)];
+  const history = [...firstPage, ...(current?.matches ?? NO_MATCHES)];
 
   const loadMore = async () => {
     if (!playerId || loadingMore) return;
@@ -66,7 +58,7 @@ export default function HistoryList({
 
   if (loading) {
     return (
-      <div className={`${styles.list} ${compact ? styles.compact : ""}`}>
+      <div className={styles.list}>
         {[1, 2, 3].map((i) => (
           <div key={i} className={styles.loadingSkeleton} />
         ))}
@@ -84,14 +76,14 @@ export default function HistoryList({
   }
 
   return (
-    <div className={`${styles.historySection} ${compact ? styles.compact : ""}`}>
+    <div className={styles.historySection}>
       <div className={styles.list}>
         {history.map((match) => (
           <HistoryItem key={match.matchId} match={match} playerId={playerId!} />
         ))}
       </div>
 
-      {!compact && hasMore && (
+      {hasMore && (
         <button
           className={styles.loadMoreButton}
           onClick={loadMore}

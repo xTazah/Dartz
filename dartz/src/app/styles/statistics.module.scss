@@ -530,19 +530,6 @@
   100% { background-position: -200% 0; }
 }
 
-/* ========== Legacy circle (old component) ========== */
-.circle {
-  aspect-ratio: 1;
-  width: 75%;
-  min-width: 130px;
-  max-width: 240px;
-  border-radius: 1000px;
-  border: 3px solid var(--primary);
-  box-shadow: 0px 0px 10px var(--primary);
-}
-.amount { font-weight: bold; font-size: 30px; }
-.amount2 { font-weight: bold; font-size: 20px; }
-
 /* ========== Opponent Stats Grid ========== */
 .statsGrid {
   display: grid;

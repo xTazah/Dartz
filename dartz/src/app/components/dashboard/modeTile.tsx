@@ -1,13 +1,23 @@
+"use client";
+
 import React, { useEffect } from "react";
 import { useRouter } from "next/navigation";
+import { ChevronRightIcon } from "@heroicons/react/24/solid";
 import styles from "../../styles/dashboard.module.scss";
 import dropStyles from "../../styles/dropzone.module.scss";
 import type { ModeFamily } from "@/app/utils/constants";
 import { DragDataType } from "@/app/utils/types";
 import { useDropTarget } from "../DragDrop/dropzone";
+import BoardArt from "./boardArt";
+
+interface ModeTileProps {
+  family: ModeFamily;
+  /** The one big tile of the page. */
+  main?: boolean;
+}
 
 /** Creates a lobby on click, or with an invite when a friend is dropped on it. */
-export default function ModeTile({ family }: { family: ModeFamily }) {
+export default function ModeTile({ family, main = false }: ModeTileProps) {
   const router = useRouter();
   const href = `/lobby?mode=${family.id}`;
   const { setNodeRef, accepting, isOver, dragged } = useDropTarget({
@@ -24,15 +34,33 @@ export default function ModeTile({ family }: { family: ModeFamily }) {
     <button
       ref={setNodeRef}
       type="button"
-      aria-label={`Create ${family.name} lobby`}
-      title={family.description}
-      className={`${styles.tile} ${styles.modes} relative flex justify-center items-center flex-col`}
+      className={`${styles.card} ${styles.mode} ${main ? styles.main : ""}`}
       onClick={() => router.push(href)}
     >
-      <family.Icon aria-hidden="true" className="modeIcons" color="#6F7172" />
-      <span className="text-center text-sm lg:text-md">{family.name}</span>
+      {main ? (
+        <BoardArt className={styles.board} />
+      ) : (
+        <span className={styles.modeIcon}>
+          <family.Icon aria-hidden="true" />
+        </span>
+      )}
+      <span className={styles.modeText}>
+        <span className={styles.modeName}>{family.name}</span>
+        <span className={styles.modeDescription}>{family.description}</span>
+      </span>
+      {main ? (
+        <span className={styles.playButton}>
+          <family.Icon aria-hidden="true" />
+          Play
+        </span>
+      ) : (
+        <ChevronRightIcon aria-hidden="true" className={styles.chevron} />
+      )}
       {accepting && (
-        <span className={`${dropStyles.dropzone} ${isOver ? dropStyles.over : ""}`} aria-hidden="true">
+        <span
+          className={`${dropStyles.dropzone} ${isOver ? dropStyles.over : ""} ${main ? "" : styles.dropHintOnEdge}`}
+          aria-hidden="true"
+        >
           <span className={dropStyles.hint}>{isOver ? `Invite ${dragged!.label}` : "Drop to invite"}</span>
         </span>
       )}
