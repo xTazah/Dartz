@@ -7,6 +7,7 @@ import {
   BellSlashIcon,
   XMarkIcon,
   CheckIcon,
+  ExclamationTriangleIcon,
   PlusIcon,
   BellIcon,
   UserPlusIcon,
@@ -21,21 +22,13 @@ import FriendsService from "@/app/services/backend/friendsService";
 import { refreshAfterMatch } from "@/app/services/backend/queries";
 import { listenToGameFinished } from "@/app/services/gameServer/lobbyService";
 import { UserContext } from "../userProvider/userProvider";
-import { Button as NextUiButton } from "@nextui-org/button";
 import { Badge } from "@/components/ui/badge";
 import { SettingsDropdown } from "../settingsDropdown/settingsDropdown";
 import {
   DragDataType,
   FriendlistUser,
-  FriendRequest,
-  LobbyInvite,
 } from "@/app/utils/types";
 import {
-  onLobbyInviteReceived,
-  onLobbyInviteRemoved,
-  onFriendRequestReceived,
-  onPendingInvites,
-  onPendingFriendRequests,
   clearLobbyInvite,
   clearFriendRequest,
   acceptFriendRequest,
@@ -43,7 +36,6 @@ import {
   sendFriendRequest as sendFriendRequestSignalR,
 } from "@/app/services/gameServer/userService";
 import Draggable from "../DragDrop/draggable";
-import { Tooltip } from "@nextui-org/tooltip";
 import { useRouter } from "next/navigation";
 import {
   Popover,
@@ -52,13 +44,64 @@ import {
 } from "@/components/ui/popover";
 import { toast } from "sonner";
 import { useFriendsStore } from "@/app/utils/globalStore";
+import { useNotificationStore } from "@/app/utils/notificationStore";
+import { onReturn } from "@/app/utils/onReturn";
+import { onReconnected } from "@/app/services/gameServer/signalRClient";
 
 type AddStatus = { kind: "error" | "success"; text: string } | null;
+
+interface NotificationActionsProps {
+  /** Names the notification for screen readers, e.g. "lobby invite from ben". */
+  subject: string;
+  onDecline: () => void;
+  onAccept: () => void;
+  acceptDisabled?: boolean;
+}
+
+function NotificationActions({ subject, onDecline, onAccept, acceptDisabled }: NotificationActionsProps) {
+  return (
+    <div className="flex gap-2 mt-2">
+      <button
+        type="button"
+        className={`flex-1 ${styles.button}`}
+        aria-label={`Decline ${subject}`}
+        onClick={onDecline}
+      >
+        <XMarkIcon className="size-4" aria-hidden="true" />
+        Decline
+      </button>
+      <button
+        type="button"
+        className={`flex-1 ${styles.button} ${styles.primary}`}
+        aria-label={`Accept ${subject}`}
+        disabled={acceptDisabled}
+        onClick={onAccept}
+      >
+        <CheckIcon className="size-4" aria-hidden="true" />
+        Accept
+      </button>
+    </div>
+  );
+}
+
+function LoadingRows() {
+  return (
+    <div role="status" className="dz-delayed-fade-in">
+      <span className="sr-only">Loading your friends</span>
+      {["70%", "45%", "60%", "50%"].map((width) => (
+        <div key={width} className={`animate-pulse ${styles.friendRow}`} aria-hidden="true">
+          <div className={`${styles.friendCircle} ${styles.placeholder}`} />
+          <div className={`h-3 rounded ${styles.placeholder}`} style={{ width }} />
+        </div>
+      ))}
+    </div>
+  );
+}
 
 export default function FriendList() {
   const { user, inLobby } = useContext(UserContext)!;
 
-  const { friends, fetchFriends } = useFriendsStore();
+  const { friends, failed, fetchFriends, refreshFriends } = useFriendsStore();
 
   // By id: the user object is replaced whenever the profile or settings are saved.
   const userId = user?.id;
@@ -66,99 +109,70 @@ export default function FriendList() {
     if (userId !== undefined) fetchFriends(userId);
   }, [userId, fetchFriends]);
 
+  // Changes were missed while the tab was in the background or a connection was lost.
+  useEffect(() => {
+    const refresh = () => void refreshFriends();
+    const unsubscribe = [onReturn(refresh), onReconnected(refresh)];
+    return () => unsubscribe.forEach((stop) => stop());
+  }, [refreshFriends]);
+
   // This component stays mounted across all pages, including a running game.
   useEffect(() => listenToGameFinished(refreshAfterMatch), []);
 
   const [friendUsername, setFriendUsername] = useState("");
   const [addStatus, setAddStatus] = useState<AddStatus>(null);
   const [addBusy, setAddBusy] = useState(false);
+  const [addOpen, setAddOpen] = useState(false);
 
   const router = useRouter();
 
-  const [lobbyInvites, setLobbyInvites] = useState<Record<string, LobbyInvite>>(
-    {}
-  );
-  const [friendRequests, setFriendRequests] = useState<
-    Record<string, FriendRequest>
-  >({});
+  const { lobbyInvites, friendRequests, setInvite, setRequest } = useNotificationStore();
 
+  // The game server notifies both sides once a request has been accepted.
   useEffect(() => {
-    if (!user) return;
+    if (userId === undefined) return;
+    return onFriendAdded(() => fetchFriends(userId));
+  }, [userId, fetchFriends]);
 
-    const unsubInvites = onLobbyInviteReceived((invite: any) => {
-      setLobbyInvites((prev: any) => ({ ...prev, [invite.key]: invite }));
-    });
-    const unsubRemoved = onLobbyInviteRemoved((key: string) => {
-      setLobbyInvites((prev) => {
-        if (!(key in prev)) return prev;
-        const next = { ...prev };
-        delete next[key];
-        return next;
-      });
-    });
-    // The game server notifies both sides once a request has been accepted.
-    const unsubFriendAdded = onFriendAdded(() => fetchFriends(user!.id));
-    const unsubRequests = onFriendRequestReceived((request: any) => {
-      setFriendRequests((prev: any) => ({ ...prev, [request.key]: request }));
-    });
-    const unsubPending = onPendingInvites((invites: any[]) => {
-      const mapped: Record<string, any> = {};
-      invites.forEach((i: any) => { mapped[i.key] = i; });
-      setLobbyInvites(mapped);
-    });
-    const unsubPendingFR = onPendingFriendRequests((requests: any[]) => {
-      const mapped: Record<string, any> = {};
-      requests.forEach((r: any) => { mapped[r.key] = r; });
-      setFriendRequests(mapped);
-    });
-
-    return () => { unsubInvites(); unsubRemoved(); unsubFriendAdded(); unsubRequests(); unsubPending(); unsubPendingFR(); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- only the id is used, fetchFriends is a stable store action
-  }, [userId]);
-
+  // Answered notifications disappear at once and come back if the server didn't get the answer.
   const handleAcceptFriend = (key: string) => {
+    const request = friendRequests[key];
+    setRequest(key, null);
     // The game server verifies the pending request and persists the friendship.
     acceptFriendRequest(key)
       .then((ok) => {
         if (ok) fetchFriends(user!.id);
         else toast("This friend request is no longer valid");
       })
-      .catch(() => toast("Failed to accept friend request"));
-    setFriendRequests((prev) => {
-      const next = { ...prev };
-      delete next[key];
-      return next;
-    });
+      .catch(() => {
+        setRequest(key, request);
+        toast.error("Failed to accept friend request");
+      });
   };
 
   const handleDeclineFriend = (key: string) => {
-    clearFriendRequest(user!.id, key).catch(() =>
-      toast.error("Failed to decline friend request")
-    );
-    setFriendRequests((prev) => {
-      const next = { ...prev };
-      delete next[key];
-      return next;
-    });
-  };
-
-  const removeInviteLocal = (key: string) => {
-    setLobbyInvites((prev) => {
-      const next = { ...prev };
-      delete next[key];
-      return next;
+    const request = friendRequests[key];
+    setRequest(key, null);
+    clearFriendRequest(user!.id, key).catch(() => {
+      setRequest(key, request);
+      toast.error("Failed to decline friend request");
     });
   };
 
   const handleAcceptInvite = (key: string, lobbyId: string) => {
-    clearLobbyInvite(user!.id, key);
-    removeInviteLocal(key);
+    setInvite(key, null);
+    // Joining works without this, the invite would only show up again.
+    clearLobbyInvite(user!.id, key).catch(() => {});
     router.push(`/lobby?id=${lobbyId}`);
   };
 
   const handleDeclineInvite = (key: string) => {
-    clearLobbyInvite(user!.id, key);
-    removeInviteLocal(key);
+    const invite = lobbyInvites[key];
+    setInvite(key, null);
+    clearLobbyInvite(user!.id, key).catch(() => {
+      setInvite(key, invite);
+      toast.error("Failed to decline lobby invite");
+    });
   };
 
   const handleAddFriend = async (e: React.FormEvent) => {
@@ -227,7 +241,7 @@ export default function FriendList() {
       className="w-full min-h-full p-4 pt-3 lg:pt-5 bg-[var(--component-background)]"
     >
       <div className={styles.userProfile}>
-        <div className="flex flex-row items-center gap-2 min-w-0">
+        <div className={styles.userName}>
         <div className={`${styles.circle}`}>
         {user?.profilePicture ? (
           <img src={user.profilePicture} alt="" className={`${styles.friendListImage}`} />
@@ -239,7 +253,7 @@ export default function FriendList() {
           </div>
           <div className="truncate" title={user?.username}>{user?.username}</div>
         </div>
-        <div className="flex shrink-0 items-center gap-1">
+        <div className={styles.userActions}>
           <Popover>
             <PopoverTrigger asChild>
               <button
@@ -249,14 +263,16 @@ export default function FriendList() {
                     ? `Notifications, ${numNotifications} new`
                     : "Notifications"
                 }
-                className="relative p-1 rounded hover:bg-[var(--component-background-hover)] transition-colors"
+                className={styles.iconButton}
               >
-                <BellIcon className="h-5 w-5" aria-hidden="true" />
-                {numNotifications > 0 && (
-                  <Badge aria-hidden="true" className="absolute -top-1 -right-1 flex items-center justify-center min-w-4 h-4 px-1 rounded-full bg-red-500 text-white text-[0.65rem] leading-none font-medium">
-                    {numNotifications}
-                  </Badge>
-                )}
+                <span className={styles.badgeAnchor}>
+                  <BellIcon className="h-5 w-5" aria-hidden="true" />
+                  {numNotifications > 0 && (
+                    <Badge aria-hidden="true" className="absolute -top-0.5 -right-1 flex items-center justify-center min-w-4 h-4 px-1 rounded-full bg-red-500 text-white text-[0.65rem] leading-none font-medium">
+                      {numNotifications}
+                    </Badge>
+                  )}
+                </span>
               </button>
             </PopoverTrigger>
             <PopoverContent
@@ -285,26 +301,11 @@ export default function FriendList() {
                               Friend request from{" "}
                               <span className="font-medium break-words">{friendRequest.senderUsername}</span>
                             </p>
-                            <div className="flex gap-2 mt-2">
-                              <NextUiButton
-                                isIconOnly
-                                aria-label={`Decline friend request from ${friendRequest.senderUsername}`}
-                                onClick={() => handleDeclineFriend(key)}
-                                className="min-w-6 h-6 w-6 flex items-center gap-1 text-sm text-white rounded-full bg-red-500"
-                              >
-                                <XMarkIcon className="size-4" aria-hidden="true" />
-                              </NextUiButton>
-                              <NextUiButton
-                                aria-label={`Accept friend request from ${friendRequest.senderUsername}`}
-                                onClick={() =>
-                                  handleAcceptFriend(key)
-                                }
-                                isIconOnly
-                                className="min-w-6 h-6 w-6 flex items-center gap-1 text-sm text-white rounded-full bg-[var(--primary)]"
-                              >
-                                <CheckIcon className="size-4" aria-hidden="true" />
-                              </NextUiButton>
-                            </div>
+                            <NotificationActions
+                              subject={`friend request from ${friendRequest.senderUsername}`}
+                              onDecline={() => handleDeclineFriend(key)}
+                              onAccept={() => handleAcceptFriend(key)}
+                            />
                           </div>
                         </div>
                       )
@@ -324,37 +325,17 @@ export default function FriendList() {
                             Lobby invite from{" "}
                             <span className="font-medium break-words">{invite.senderUsername}</span>
                           </p>
-                          <div className="flex gap-2 mt-2">
-                            <NextUiButton
-                              isIconOnly
-                              aria-label={`Decline lobby invite from ${invite.senderUsername}`}
-                              onClick={() => handleDeclineInvite(key)}
-                              className="min-w-6 h-6 w-6 flex items-center gap-1 text-sm text-white rounded-full bg-red-500"
-                            >
-                              <XMarkIcon className="size-4" aria-hidden="true" />
-                            </NextUiButton>
-                            <Tooltip
-                              content={"You are already in a lobby"}
-                              className="text-black"
-                              showArrow
-                              placement="top"
-                              isDisabled={!inLobby}
-                            >
-                              <span>
-                                <NextUiButton
-                                  aria-label={`Accept lobby invite from ${invite.senderUsername}`}
-                                  onClick={() =>
-                                    handleAcceptInvite(key, invite.lobbyId)
-                                  }
-                                  isIconOnly
-                                  isDisabled={inLobby}
-                                  className="min-w-6 h-6 w-6 flex items-center gap-1 text-sm text-white rounded-full bg-[var(--primary)]"
-                                >
-                                  <CheckIcon className="size-4" aria-hidden="true" />
-                                </NextUiButton>
-                              </span>
-                            </Tooltip>
-                          </div>
+                          {inLobby && (
+                            <p className="mt-1 text-xs text-[var(--font-color-muted)]">
+                              Leave your current lobby to join this one.
+                            </p>
+                          )}
+                          <NotificationActions
+                            subject={`lobby invite from ${invite.senderUsername}`}
+                            onDecline={() => handleDeclineInvite(key)}
+                            onAccept={() => handleAcceptInvite(key, invite.lobbyId)}
+                            acceptDisabled={inLobby}
+                          />
                         </div>
                       </div>
                     ))}
@@ -378,7 +359,9 @@ export default function FriendList() {
         <div className="flex justify-between items-center">
           <h2 className="title">Friend List</h2>
           <Popover
+            open={addOpen}
             onOpenChange={(open) => {
+              setAddOpen(open);
               if (!open) setAddStatus(null);
             }}
           >
@@ -386,7 +369,7 @@ export default function FriendList() {
               <button
                 type="button"
                 aria-label="Add friend"
-                className="p-1 rounded hover:bg-[var(--component-background-hover)] transition-colors"
+                className={styles.iconButton}
               >
                 <PlusIcon className="size-5" color="#6F7172" aria-hidden="true" />
               </button>
@@ -435,23 +418,43 @@ export default function FriendList() {
                       </p>
                     )}
                   </div>
-                  <NextUiButton
+                  <button
                     type="submit"
-                    isLoading={addBusy}
-                    className="w-full bg-[var(--primary)] text-white"
+                    disabled={addBusy}
+                    className={`w-full ${styles.button} ${styles.primary}`}
                   >
-                    Send request
-                  </NextUiButton>
+                    {addBusy ? "Sending…" : "Send request"}
+                  </button>
                 </div>
               </form>
             </PopoverContent>
           </Popover>
         </div>
 
-        {friends && friends.length === 0 && (
-          <p className="text-sm text-[var(--font-color-muted)]">
-            No friends yet. Use the + button to send a friend request.
-          </p>
+        {!friends && !failed && <LoadingRows />}
+
+        {!friends && failed && (
+          <div role="alert" className={styles.notice}>
+            <ExclamationTriangleIcon className="size-6 text-[var(--warning)]" aria-hidden="true" />
+            <p>Couldn&apos;t load your friends</p>
+            <button type="button" className={styles.button} onClick={() => fetchFriends(user!.id)}>
+              Retry
+            </button>
+          </div>
+        )}
+
+        {friends?.length === 0 && (
+          <div className={styles.notice}>
+            <UserPlusIcon className="size-6" aria-hidden="true" />
+            <p>No friends here yet. Add someone you play with to chat and invite them to a game.</p>
+            <button
+              type="button"
+              className={`${styles.button} ${styles.primary}`}
+              onClick={() => setAddOpen(true)}
+            >
+              Add a friend
+            </button>
+          </div>
         )}
 
         {friends &&
