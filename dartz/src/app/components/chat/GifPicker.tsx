@@ -9,11 +9,10 @@ const SEARCH_DELAY_MS = 400;
 
 interface GifPickerProps {
   onPick: (gif: ChatGif) => void;
-  disabled: boolean;
 }
 
 /** GIF search above the message field; shows popular GIFs until something is typed. */
-export default function GifPicker({ onPick, disabled }: GifPickerProps) {
+export default function GifPicker({ onPick }: GifPickerProps) {
   const [input, setInput] = useState("");
   const [search, setSearch] = useState("");
   const [results, setResults] = useState<GifResult[]>([]);
@@ -74,7 +73,6 @@ export default function GifPicker({ onPick, disabled }: GifPickerProps) {
             <button
               key={`${result.id}-${i}`}
               type="button"
-              disabled={disabled}
               onClick={() => pick(result)}
               aria-label={`Send GIF: ${result.gif.title ?? "untitled"}`}
             >

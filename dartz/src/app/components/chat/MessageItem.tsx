@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { FaceSmileIcon, TrashIcon } from "@heroicons/react/24/outline";
-import { ChatRow, fitGif, hasReacted, splitLinks } from "@/app/utils/chat";
+import { ChatRow, fitGif, hasReacted, isPending, PendingMessage, splitLinks } from "@/app/utils/chat";
 import EmojiPicker from "./EmojiPicker";
 import styles from "./chat.module.scss";
 
@@ -16,30 +16,37 @@ interface MessageItemProps {
   meId: number | undefined;
   personOf: (userId: number) => ChatPerson | undefined;
   onReact: (emoji: string, active: boolean) => void;
-  onDelete: () => Promise<boolean>;
+  onDelete: () => void;
+  onRetry: (message: PendingMessage) => void;
+  onDiscard: (message: PendingMessage) => void;
 }
 
 const timeOf = (sentAt: string) =>
   new Date(sentAt).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
 
-export default function MessageItem({ row, meId, personOf, onReact, onDelete }: MessageItemProps) {
+export default function MessageItem({
+  row,
+  meId,
+  personOf,
+  onReact,
+  onDelete,
+  onRetry,
+  onDiscard,
+}: MessageItemProps) {
   const { message, startsGroup } = row;
   const [confirming, setConfirming] = useState(false);
-  const [deleting, setDeleting] = useState(false);
+  const pending = isPending(message) ? message : undefined;
   const mine = message.senderId === meId;
   const sender = personOf(message.senderId);
   const name = sender?.name ?? message.senderName ?? "Unknown player";
   const nameOf = (id: number) => (id === meId ? "You" : personOf(id)?.name ?? "Someone");
 
-  const confirmDelete = async () => {
-    setDeleting(true);
-    await onDelete();
-    setDeleting(false);
-    setConfirming(false);
-  };
-
   return (
-    <div className={`${styles.message} ${mine ? styles.mine : ""} ${startsGroup ? styles.groupStart : ""}`}>
+    <div
+      className={`${styles.message} ${mine ? styles.mine : ""} ${startsGroup ? styles.groupStart : ""} ${
+        pending ? (pending.error ? styles.failed : styles.sending) : ""
+      }`}
+    >
       {!mine && (
         <span className={styles.avatar} aria-hidden="true">
           {startsGroup &&
@@ -113,10 +120,31 @@ export default function MessageItem({ row, meId, personOf, onReact, onDelete }: 
           )}
         </div>
 
+        {pending && !pending.error && <span className="sr-only">Sending</span>}
+        {pending?.error && (
+          <div className={styles.confirm} role="group" aria-label="Message not sent">
+            <span className={styles.danger}>{pending.error}</span>
+            <button type="button" onClick={() => onRetry(pending)}>
+              Try again
+            </button>
+            <button type="button" onClick={() => onDiscard(pending)}>
+              Delete
+            </button>
+          </div>
+        )}
+
         {confirming && !message.deleted && (
           <div className={styles.confirm} role="group" aria-label="Delete this message?">
             Delete for everyone?
-            <button type="button" className={styles.danger} onClick={confirmDelete} disabled={deleting} autoFocus>
+            <button
+              type="button"
+              className={styles.danger}
+              onClick={() => {
+                setConfirming(false);
+                onDelete();
+              }}
+              autoFocus
+            >
               Delete
             </button>
             <button type="button" onClick={() => setConfirming(false)}>

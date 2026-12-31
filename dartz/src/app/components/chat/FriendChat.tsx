@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { friendChatActions, loadOlder, loadThread, markRead, useChatStore } from "@/app/utils/chatStore";
+import { friendChatActions, friendKey, loadOlder, loadThread, markRead, useChatStore } from "@/app/utils/chatStore";
 import { User } from "@/app/utils/types";
 import ChatThread from "./ChatThread";
 import { usePageVisible } from "./usePageVisible";
@@ -31,7 +31,7 @@ export default function FriendChat({ me, friend }: FriendChatProps) {
     if (visible && unread > 0 && newestId !== undefined) void markRead(friend.id, newestId);
   }, [visible, unread, newestId, friend.id]);
 
-  const actions = useMemo(() => friendChatActions(friend.id), [friend.id]);
+  const actions = useMemo(() => friendChatActions(friend.id, me.id), [friend.id, me.id]);
 
   if (!thread) {
     return (
@@ -48,7 +48,7 @@ export default function FriendChat({ me, friend }: FriendChatProps) {
 
   return (
     <ChatThread
-      chatKey={`friend-${friend.id}`}
+      chatKey={friendKey(friend.id)}
       messages={thread.messages}
       meId={me.id}
       personOf={(id) => {

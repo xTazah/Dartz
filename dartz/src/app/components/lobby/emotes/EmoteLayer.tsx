@@ -97,6 +97,15 @@ function Emotes({ lobby }: { lobby: Lobby }) {
   const isMember =
     lobby.players.some((p) => p.user?.id === meId) || !!lobby.spectators?.some((s) => s.user?.id === meId);
 
+  // The chat button makes room for this one.
+  useEffect(() => {
+    if (!isMember) return;
+    document.documentElement.dataset.emoteButton = "";
+    return () => {
+      delete document.documentElement.dataset.emoteButton;
+    };
+  }, [isMember]);
+
   return (
     <>
       <div className={styles.bubbles} aria-live="polite">

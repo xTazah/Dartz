@@ -78,6 +78,9 @@ Test it live at [dartz.finn-koehler.com](https://dartz.finn-koehler.com).
 
 - **Direct messages** — chat with a friend from the friend list, with unread
   badges on every open tab. Stored in PostgreSQL.
+- **Chat tabs** — the lobby chat and all open conversations share one window that
+  can be minimized. Messages show up at once and are sent in the background; one
+  that fails stays in place and can be sent again.
 - **GIFs, emojis and reactions** in both chats, and you can delete your own
   messages. GIF search is by [KLIPY](https://klipy.com) and needs an API key,
   see below. Pop-ups for new messages can be turned off in Settings.
