@@ -18,6 +18,8 @@ builder.Services.AddSignalR(options =>
     options.EnableDetailedErrors = builder.Environment.IsDevelopment();
     options.KeepAliveInterval = TimeSpan.FromSeconds(15);
     options.ClientTimeoutInterval = TimeSpan.FromSeconds(30);
+    // Default 32 KB; a camera's picture of the board has up to 60,000 characters.
+    options.MaximumReceiveMessageSize = 96 * 1024;
 });
 
 // ==================== Authentication ====================

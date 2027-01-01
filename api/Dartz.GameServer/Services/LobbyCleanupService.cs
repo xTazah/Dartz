@@ -38,6 +38,10 @@ public class LobbyCleanupService : BackgroundService
                 // so dangling invites stop pointing at lobbies that no longer exist.
                 foreach (var lobbyId in removed)
                 {
+                    // A camera may still be there; it doesn't keep a lobby alive.
+                    await _hub.Clients.Group(GameHub.GroupOf(lobbyId))
+                        .SendAsync("LobbyClosed", lobbyId, stoppingToken);
+
                     var purged = _invites.RemoveInvitesForLobby(lobbyId);
                     foreach (var (userId, key) in purged)
                     {

@@ -75,6 +75,7 @@ public partial class GameHub
     private bool MayEnterWithoutPassword(ServerLobby lobby, int userId) =>
         lobby.OwnerUserId == userId
         || IsMember(lobby, userId)
+        || lobby.Cameras.Any(c => c.UserId == userId)
         || lobby.Access.HasRecentInvite(userId, DateTime.UtcNow)
         || _invites.GetLobbyInvites(userId).Any(i => i.LobbyId == lobby.Id);
 
