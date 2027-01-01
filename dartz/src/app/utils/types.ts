@@ -116,7 +116,7 @@ export type CameraEvent = {
 
 export type LobbyCamera = {
   id: string;
-  /** The account the device is signed in with. May well be one of the players. */
+  /** The account the device is signed in with, which may well be one of the players; 0 without one. */
   userId: number;
   username: string;
   connected: boolean;

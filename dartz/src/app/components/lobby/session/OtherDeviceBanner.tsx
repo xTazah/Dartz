@@ -3,6 +3,7 @@
 import React from "react";
 import { useRouter } from "next/navigation";
 import { VideoCameraIcon, XMarkIcon } from "@heroicons/react/24/outline";
+import { becomeCamera } from "@/app/components/camera/device/becomeCamera";
 import { useLobbySession } from "@/app/utils/lobbySessionStore";
 import styles from "@/app/styles/camera.module.scss";
 
@@ -18,7 +19,7 @@ export default function OtherDeviceBanner({ lobbyId }: { lobbyId: string }) {
         type="button"
         className={styles.smallButton}
         data-primary
-        onClick={() => router.push(`/camera?id=${encodeURIComponent(lobbyId)}`)}
+        onClick={() => becomeCamera(lobbyId, router.push)}
       >
         Use as camera
       </button>

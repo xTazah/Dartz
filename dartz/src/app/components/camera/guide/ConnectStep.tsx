@@ -11,6 +11,7 @@ import { cameraLink, copyText } from "@/app/components/lobby/waiting/clipboard";
 import { UserContext } from "@/app/components/userProvider/userProvider";
 import styles from "@/app/styles/camera.module.scss";
 import { cameraStatus } from "../boardStatus";
+import { becomeCamera } from "../device/becomeCamera";
 import StatusPill from "../StatusPill";
 import HandsFreeOption from "./HandsFreeOption";
 
@@ -57,12 +58,13 @@ export default function ConnectStep({ lobby, onDone }: ConnectStepProps) {
         </div>
         <div className={styles.side}>
           <ol className={styles.numbered}>
-            <li>Scan the code with the phone that will be the camera. It can be signed in with any account.</li>
+            <li>Scan the code with the phone that will be the camera. It doesn&apos;t need an account.</li>
             <li>Put it on a stand beside the board and follow the steps on it.</li>
             <li>Play on here. It reads {whoseDarts(playersOnDevice(lobby, meId), meId)}.</li>
           </ol>
           <p className={styles.privacy}>
-            Can&apos;t scan? Open Dartz there, type the code <strong>{lobby.id}</strong> and tap “Use as camera”.
+            Can&apos;t scan? Open <strong>{window.location.host}/camera</strong> there and type the code{" "}
+            <strong>{lobby.id}</strong>.
           </p>
           <CopyLink link={link} />
         </div>
@@ -119,7 +121,7 @@ function Connected({
         <CheckIcon className="w-10 h-10" aria-hidden="true" />
       </span>
       <h2>
-        {cameraName(camera, meId)} is {camera.connected ? "connected" : "offline"}
+        {cameraName(camera, meId, "Your camera")} is {camera.connected ? "connected" : "offline"}
       </h2>
       <StatusPill tone={tone}>{status}</StatusPill>
       <p>
@@ -176,7 +178,7 @@ function ThisOneInstead({ lobbyId }: { lobbyId: string }) {
       <button
         type="button"
         className={styles.smallButton}
-        onClick={() => router.push(`/camera?id=${encodeURIComponent(lobbyId)}`)}
+        onClick={() => becomeCamera(lobbyId, router.push)}
       >
         Make this one the camera
       </button>

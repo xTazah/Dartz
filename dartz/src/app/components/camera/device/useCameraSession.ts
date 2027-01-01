@@ -16,11 +16,10 @@ import {
 import { listenToDartPositions, listenToLobby } from "@/app/services/gameServer/lobbyService";
 import { isConnected, onReconnected } from "@/app/services/gameServer/signalRClient";
 import { getHubErrorMessage } from "@/app/utils/hubError";
-import { disconnectLobby, forgetLobby, sameLobby, useLobbySession } from "@/app/utils/lobbySessionStore";
-import { CameraStatus, GameStatus, Lobby, User } from "@/app/utils/types";
+import { sameLobby } from "@/app/utils/lobbySessionStore";
+import { CameraStatus, GameStatus, Lobby } from "@/app/utils/types";
 import { cameraFor } from "@/app/gameLogic/cameras";
 import { turnKeyOf } from "@/app/components/lobby/game/turn";
-import { cameraIdOf } from "./cameraId";
 import { Outbox, Report } from "./outbox";
 
 export type DeviceSession =
@@ -40,8 +39,7 @@ export function turnToRead(lobby: Lobby | null, cameraId: string): string | null
  * This device in a lobby as its camera: without a seat, and known to the server by
  * its connection. So it may use the same account as the device that is played on.
  */
-export function useCameraSession(lobbyId: string, user: NonNullable<User>, playerKey: string | null) {
-  const [cameraId] = useState(() => cameraIdOf(user.id));
+export function useCameraSession(lobbyId: string, cameraId: string, playerKey: string | null) {
   const [session, setSession] = useState<DeviceSession>(CONNECTING);
   /** Labels of the turn as the device that is played on shows them, corrections included. */
   const [darts, setDarts] = useState<{ score: number; multiplier: number }[]>([]);
@@ -87,10 +85,6 @@ export function useCameraSession(lobbyId: string, user: NonNullable<User>, playe
   );
 
   useEffect(() => {
-    // Nobody plays on the camera. In the same lobby the server settles what becomes of the seat.
-    const { status, lobbyId: playedIn } = useLobbySession.getState();
-    if (sameLobby(playedIn, lobbyId)) forgetLobby();
-    else if (status !== "idle" && status !== "closed") disconnectLobby();
     void join();
 
     const unsubscribe = [

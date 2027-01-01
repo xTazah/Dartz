@@ -102,10 +102,12 @@ public class GameServerFactory : WebApplicationFactory<Program>
         return new JwtSecurityTokenHandler().WriteToken(token);
     }
 
-    public HubConnection CreateHubConnection(int userId, string username)
+    public HubConnection CreateHubConnection(int userId, string username) =>
+        CreateHubConnection(CreateToken(userId, username));
+
+    public HubConnection CreateHubConnection(string token)
     {
         var server = Server;
-        var token = CreateToken(userId, username);
         return new HubConnectionBuilder()
             .WithUrl(new Uri(server.BaseAddress, "gamehub"), options =>
             {

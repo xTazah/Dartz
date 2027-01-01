@@ -248,7 +248,10 @@ export function disconnectLobby(): void {
 
 /** This device goes on in the lobby as its camera, and the server is told so by joining as one. */
 export function forgetLobby(): void {
-  close();
+  latest++;
+  creatingMode = null;
+  // Not "closed", which leads to the homescreen.
+  set({ ...NO_SESSION, status: "idle" });
 }
 
 /** Gives up the seat in the current lobby, or in a running game without a session. */

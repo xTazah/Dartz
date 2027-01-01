@@ -5,6 +5,7 @@ import PlayerService, {
   getApiErrorMessage,
   getApiErrorStatus,
 } from "@/app/services/backend/playerService";
+import Link from "next/link";
 import { takeReturnPath } from "@/app/utils/returnPath";
 import { toast } from "sonner";
 import React, { useContext, useEffect, useRef, useState } from "react";
@@ -14,7 +15,7 @@ import { Button } from "@/components/ui/button";
 import Image from "next/image";
 import DartColorPicker from "../settings/DartColorPicker";
 import ThemeSwitcher from "../themeSwitcher/themeSwitcher";
-import { ArrowLeftIcon } from "@heroicons/react/24/solid";
+import { ArrowLeftIcon, VideoCameraIcon } from "@heroicons/react/24/solid";
 import { DEFAULT_DART_DESIGN, toDartFields } from "@/app/utils/dartDesign";
 
 type Mode = "login" | "signup";
@@ -338,6 +339,16 @@ export const LoginPage = () => {
             </form>
           )}
         </div>
+
+        <Link
+          href="/camera"
+          className="mt-4 inline-flex min-h-[44px] items-center gap-2 text-sm text-[var(--font-color-muted)] hover:text-[var(--font-color)]"
+        >
+          <VideoCameraIcon className="size-5" aria-hidden="true" />
+          <span>
+            Just the camera for a game? <span className="underline">No account needed</span>
+          </span>
+        </Link>
       </div>
     </div>
   );

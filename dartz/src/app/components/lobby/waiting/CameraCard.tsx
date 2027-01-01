@@ -35,7 +35,7 @@ export default function CameraCard({ lobby, meId }: { lobby: Lobby; meId: number
         </span>
         <div className="min-w-0 flex-1">
           <h3 id="lobby-camera-title" className={styles.cameraTitle}>
-            {remote ? cameraName(remote, meId) : usesOwn ? "This device is the camera" : "Let a camera keep score"}
+            {remote ? cameraName(remote, meId, "Your camera") : usesOwn ? "This device is the camera" : "Let a camera keep score"}
             {!usesOwn && <span className={camera.beta}>Beta</span>}
           </h3>
           <p className={styles.cameraText}>

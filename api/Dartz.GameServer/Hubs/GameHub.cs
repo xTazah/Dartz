@@ -147,22 +147,23 @@ public partial class GameHub : Hub
         // Find the lobby BEFORE clearing the connection
         var (lobbyId, _) = _lobbies.FindLobbyByConnection(Context.ConnectionId);
 
+        bool wentOffline = userId.HasValue && _presence.UserDisconnected(userId.Value, Context.ConnectionId);
+
+        // Mark as disconnected (does NOT remove from lobby). Local players
+        // controlled by this connection's player are marked too. Also for
+        // cameras, which may not belong to any user.
+        _lobbies.DisconnectPlayer(Context.ConnectionId);
+
+        // Notify remaining lobby members
+        if (lobbyId != null)
+        {
+            var lobby = _lobbies.GetLobby(lobbyId);
+            if (lobby != null)
+                await Clients.Group(GroupOf(lobby)).SendAsync("LobbyUpdated", lobby);
+        }
+
         if (userId.HasValue)
         {
-            bool wentOffline = _presence.UserDisconnected(userId.Value, Context.ConnectionId);
-
-            // Mark as disconnected (does NOT remove from lobby). Local players
-            // controlled by this connection's player are marked too.
-            _lobbies.DisconnectPlayer(Context.ConnectionId);
-
-            // Notify remaining lobby members
-            if (lobbyId != null)
-            {
-                var lobby = _lobbies.GetLobby(lobbyId);
-                if (lobby != null)
-                    await Clients.Group(GroupOf(lobby)).SendAsync("LobbyUpdated", lobby);
-            }
-
             if (wentOffline)
             {
                 await Clients.All.SendAsync("UserOffline", userId.Value);

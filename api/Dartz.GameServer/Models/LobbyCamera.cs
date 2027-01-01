@@ -14,6 +14,7 @@ public class LobbyCamera
 
     /// <summary>Made up by the device, which keeps it to find back to its camera.</summary>
     public string Id { get; set; } = "";
+    /// <summary>0 for a device that isn't signed in.</summary>
     public int UserId { get; set; }
     public string Username { get; set; } = "";
     public bool Connected { get; set; } = true;

@@ -123,7 +123,7 @@ export default function RemoteStage({
       ? boardStatus("ready", darts.length, camera.dartsInBoard, autoConfirm)
       : ["good", "Camera is ready for your next turn"]
     : cameraStatus(camera);
-  const name = cameraName(camera, user?.id);
+  const name = cameraName(camera, user?.id, "Your camera");
 
   return (
     <div className={`${styles.stage} ${active ? "" : styles.stageCompact}`}>
