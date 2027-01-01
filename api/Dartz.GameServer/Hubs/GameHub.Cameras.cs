@@ -48,29 +48,38 @@ public partial class GameHub
     /// <param name="key">From <see cref="GetCameraKey"/> of the player to read for. One that is unknown (by now) is ignored.</param>
     public async Task<ServerLobby?> JoinAsCamera(string lobbyId, string cameraId, string? password, string? key)
     {
-        var userId = RequireAuth();
+        bool isGuest = CameraPass.IsGuest(Context.User);
+        var userId = isGuest ? CameraPass.NoUserId : RequireAuth();
         if (cameraId == null || !CameraIdPattern.IsMatch(cameraId))
             throw new HubException("Invalid camera id");
 
         var lobby = _lobbies.GetLobby(lobbyId);
         if (lobby == null) return null;
-        bool hasKey;
-        lock (lobby.SyncRoot) hasKey = SeatWithKey(lobby, key) != null;
-        var verifiedPassword = hasKey ? null : VerifyPassword(lobby, userId, password);
+        if (isGuest && !CameraPass.IsFor(Context.User, lobby.Id, cameraId))
+            throw new HubException("This device may not be a camera in this lobby");
+
+        // Without an account it is the pass that proves which camera this has been before.
+        bool MayEnter() => SeatWithKey(lobby, key) != null
+            || (isGuest && lobby.Cameras.Any(c => c.Id == cameraId && c.UserId == userId));
+        bool mayEnter;
+        lock (lobby.SyncRoot) mayEnter = MayEnter();
+        // Passes are easy to get, so all guests of a lobby share their guesses. Accounts have positive ids.
+        int? throttleId = isGuest ? StringComparer.OrdinalIgnoreCase.GetHashCode(lobby.Id) | int.MinValue : null;
+        var verifiedPassword = mayEnter ? null : VerifyPassword(lobby, userId, password, throttleId);
 
         lock (lobby.SyncRoot)
         {
             // The lobby may have been dropped between the lookup and taking the lock.
             if (!ReferenceEquals(_lobbies.GetLobby(lobby.Id), lobby)) return null;
             var keySeat = SeatWithKey(lobby, key);
-            if (keySeat == null) RequireAccess(lobby, userId, verifiedPassword);
+            if (!MayEnter()) RequireAccess(lobby, userId, verifiedPassword);
             if (lobby.Cameras.Any(c => c.Id == cameraId && c.UserId != userId))
                 throw new HubException("This camera belongs to somebody else");
 
             bool isNew = lobby.Cameras.All(c => c.Id != cameraId);
             var camera = LobbyManager.AddCamera(lobby, cameraId, userId, AuthUsername, Context.ConnectionId)
                 ?? throw new HubException("This lobby has too many cameras");
-            GiveUpSeat(lobby, userId);
+            if (!isGuest) GiveUpSeat(lobby, userId);
             // One that resumes stays with whoever uses it by now.
             if (isNew)
             {
@@ -107,7 +116,7 @@ public partial class GameHub
 
     public async Task LeaveAsCamera(string lobbyId, string cameraId)
     {
-        var userId = RequireAuth();
+        var userId = CameraPass.IsGuest(Context.User) ? CameraPass.NoUserId : RequireAuth();
         var lobby = _lobbies.GetLobby(lobbyId);
         if (lobby == null) return;
 
@@ -116,7 +125,10 @@ public partial class GameHub
         {
             var camera = lobby.Cameras.FirstOrDefault(c => c.Id == cameraId);
             if (camera == null) return;
-            if (camera.UserId != userId && lobby.OwnerUserId != userId)
+            bool isOwn = userId == CameraPass.NoUserId
+                ? CameraPass.IsFor(Context.User, lobby.Id, cameraId)
+                : camera.UserId == userId;
+            if (!isOwn && lobby.OwnerUserId != userId)
                 throw new HubException("Only the lobby owner can remove somebody else's camera");
             connectionId = camera.ConnectionId;
             LobbyManager.RemoveCamera(lobby, camera);

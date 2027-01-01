@@ -6,7 +6,7 @@ import {
 } from "@microsoft/signalr";
 import { getAuthToken } from "../authToken";
 
-const GAME_SERVER_URL =
+export const GAME_SERVER_URL =
   process.env.NEXT_PUBLIC_GAME_SERVER_URL || "http://localhost:5063";
 
 let connection: HubConnection | null = null;
@@ -16,6 +16,8 @@ let startPromise: Promise<void> | null = null;
 let wantedUser: { id: number; username: string } | null = null;
 // A new connection is unknown to the server until it registers again.
 let registeredUser: { id: number; username: string } | null = null;
+/** A device that is only a camera and not signed in. */
+let guest: { token: string; wasConnected: boolean } | null = null;
 const reconnectListeners = new Set<() => void>();
 
 /** Runs after a lost connection is back and registered. Returns an unsubscribe function. */
@@ -25,12 +27,16 @@ export function onReconnected(listener: () => void): () => void {
 }
 
 async function handleReconnected(conn: HubConnection): Promise<void> {
-  if (!registeredUser) return; // first connect, or logged out
-  try {
-    await conn.invoke("Register", registeredUser.id, registeredUser.username);
-  } catch (error) {
-    console.warn("Could not register after reconnecting", error);
-    return;
+  if (registeredUser) {
+    try {
+      await conn.invoke("Register", registeredUser.id, registeredUser.username);
+    } catch (error) {
+      console.warn("Could not register after reconnecting", error);
+      return;
+    }
+  } else if (!guest?.wasConnected) {
+    if (guest) guest.wasConnected = true;
+    return; // first connect, or logged out
   }
   reconnectListeners.forEach((listener) => listener());
 }
@@ -50,7 +56,7 @@ export function getConnection(): HubConnection {
   if (!connection) {
     connection = new HubConnectionBuilder()
       .withUrl(`${GAME_SERVER_URL}/gamehub`, {
-        accessTokenFactory: () => getAuthToken() ?? "",
+        accessTokenFactory: () => getAuthToken() ?? guest?.token ?? "",
       })
       .withAutomaticReconnect({
         // Don't give up while somebody is looking. Hidden tabs do, and reconnect on return.
@@ -106,7 +112,7 @@ export async function ensureConnected(): Promise<HubConnection> {
 
 /** Reconnects at once if the connection was given up or waits for its next attempt. */
 export async function reviveConnection(): Promise<void> {
-  if (!wantedUser || startPromise) return;
+  if ((!wantedUser && !guest) || startPromise) return;
   const conn = getConnection();
   if (conn.state === HubConnectionState.Reconnecting) {
     startPromise = conn
@@ -120,6 +126,23 @@ export async function reviveConnection(): Promise<void> {
   if (registeredUser || !wantedUser) return; // startWithRetry has registered again
   await registerUser(wantedUser.id, wantedUser.username);
   reconnectListeners.forEach((listener) => listener());
+}
+
+/** Long enough for the last message of a camera, that it leaves. */
+const GUEST_GOODBYE_MS = 300;
+
+/** Connects with a camera pass instead of an account. Returns the function that ends it. */
+export function startGuest(token: string): () => void {
+  const mine = { token, wasConnected: false };
+  guest = mine;
+  return () => {
+    setTimeout(() => {
+      if (guest !== mine) return;
+      guest = null;
+      // Whoever signs in next needs a connection of their own.
+      if (!wantedUser) void connection?.stop();
+    }, GUEST_GOODBYE_MS);
+  };
 }
 
 export const isConnected = (): boolean => connection?.state === HubConnectionState.Connected;

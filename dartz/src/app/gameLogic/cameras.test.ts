@@ -64,6 +64,7 @@ it("names players and cameras", () => {
   expect(listNames([])).toBe("");
   expect(cameraName(camera("x", 1), 1)).toBe("Your camera");
   expect(cameraName(camera("x", 2), 1)).toBe("user2's camera");
+  expect(cameraName(camera("x", 0, { username: "" }), 1)).toBe("A new camera");
 });
 
 describe("going on after a reload", () => {

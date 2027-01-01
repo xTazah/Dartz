@@ -1,4 +1,5 @@
 using Dartz.GameServer.Models;
+using Dartz.GameServer.Services;
 using Microsoft.AspNetCore.SignalR;
 
 namespace Dartz.GameServer.Hubs;
@@ -41,8 +42,9 @@ public partial class GameHub
     /// <summary>
     /// Checks a supplied password outside the lobby lock. Returns the hash it
     /// matched, for <see cref="RequireAccess"/> to compare under the lock.
+    /// Guesses are counted for the user, or for <paramref name="throttleId"/>.
     /// </summary>
-    private LobbyPassword? VerifyPassword(ServerLobby lobby, int userId, string? password)
+    private LobbyPassword? VerifyPassword(ServerLobby lobby, int userId, string? password, int? throttleId = null)
     {
         LobbyPassword? expected;
         lock (lobby.SyncRoot)
@@ -53,13 +55,13 @@ public partial class GameHub
 
         if (string.IsNullOrEmpty(password))
             throw new HubException(PasswordRequiredMessage);
-        if (!_lobbies.PasswordThrottle.TryAcquire(userId, DateTime.UtcNow, out var retryAfter))
+        if (!_lobbies.PasswordThrottle.TryAcquire(throttleId ?? userId, DateTime.UtcNow, out var retryAfter))
             throw new HubException(
                 $"Too many attempts. Try again in {Math.Max(1, (int)Math.Ceiling(retryAfter.TotalSeconds))} seconds");
         if (!expected.Verify(password))
             throw new HubException(IncorrectPasswordMessage);
 
-        _lobbies.PasswordThrottle.Refund(userId);
+        _lobbies.PasswordThrottle.Refund(throttleId ?? userId);
         return expected;
     }
 
@@ -75,7 +77,7 @@ public partial class GameHub
     private bool MayEnterWithoutPassword(ServerLobby lobby, int userId) =>
         lobby.OwnerUserId == userId
         || IsMember(lobby, userId)
-        || lobby.Cameras.Any(c => c.UserId == userId)
+        || (userId != CameraPass.NoUserId && lobby.Cameras.Any(c => c.UserId == userId))
         || lobby.Access.HasRecentInvite(userId, DateTime.UtcNow)
         || _invites.GetLobbyInvites(userId).Any(i => i.LobbyId == lobby.Id);
 

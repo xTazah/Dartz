@@ -1,9 +1,13 @@
 using System.Text;
+using System.Threading.RateLimiting;
 using Dartz.GameServer.Hubs;
 using Dartz.GameServer.Bots;
 using Dartz.GameServer.Services;
 using dotenv.net;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.IdentityModel.Tokens;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -20,6 +24,7 @@ builder.Services.AddSignalR(options =>
     options.ClientTimeoutInterval = TimeSpan.FromSeconds(30);
     // Default 32 KB; a camera's picture of the board has up to 60,000 characters.
     options.MaximumReceiveMessageSize = 96 * 1024;
+    options.AddFilter<CameraPassFilter>();
 });
 
 // ==================== Authentication ====================
@@ -45,7 +50,7 @@ builder.Services
             ValidateIssuer = true,
             ValidIssuer = jwtIssuer,
             ValidateAudience = true,
-            ValidAudience = jwtAudience,
+            ValidAudiences = new[] { jwtAudience, CameraPass.Audience },
             ValidateIssuerSigningKey = true,
             IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey)),
             ValidateLifetime = true,
@@ -68,6 +73,24 @@ builder.Services
     });
 
 builder.Services.AddAuthorization();
+builder.Services.AddSingleton(new CameraPass(jwtIssuer, jwtKey));
+
+// Passes are given to anybody who knows a lobby code, so codes must not be tried out
+// in bulk. Behind a proxy (Render) the client is in X-Forwarded-For, as in the REST API.
+const string CameraPassLimit = "camera-pass";
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor;
+    options.KnownNetworks.Clear();
+    options.KnownProxies.Clear();
+});
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy(CameraPassLimit, context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 20, Window = TimeSpan.FromMinutes(1) }));
+});
 
 builder.Services.AddCors(options =>
 {
@@ -134,10 +157,17 @@ builder.Services.AddHttpClient<LocalPlayerClient>(ConfigureApiClient);
 
 var app = builder.Build();
 
+app.UseForwardedHeaders();
+app.UseRouting();
 app.UseCors();
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapHub<GameHub>("/gamehub");
+// For a phone that is only the camera, which takes no account.
+app.MapPost("/camera-pass", (CameraPassRequest request, LobbyManager lobbies, CameraPass pass) =>
+        lobbies.GetLobby(request.LobbyId) is { } lobby ? Results.Ok(pass.Issue(lobby.Id)) : Results.NotFound())
+    .RequireRateLimiting(CameraPassLimit);
 // Lets the frontend wake a sleeping instance without needing a login.
 app.MapGet("/health", () => Results.Ok());
 

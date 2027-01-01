@@ -35,8 +35,9 @@ export const listNames = (players: Player[]): string => list(players.map(nameOf)
 export const whoseDarts = (players: Player[], meId?: number): string =>
   `${list(players.map((p) => (p.user?.id === meId ? "your" : `${nameOf(p)}'s`)))} darts`;
 
-export const cameraName = (camera: LobbyCamera, meId: number | undefined): string =>
-  camera.userId === meId ? "Your camera" : `${camera.username}'s camera`;
+/** `guest` is the name of one that isn't signed in. */
+export const cameraName = (camera: LobbyCamera, meId: number | undefined, guest = "A new camera"): string =>
+  camera.userId === meId ? "Your camera" : camera.username ? `${camera.username}'s camera` : guest;
 
 /** A connected camera that nobody uses yet, to offer it to somebody without one. */
 export function cameraOnOffer(lobby: Lobby, meId: number | undefined): LobbyCamera | undefined {

@@ -1,6 +1,6 @@
 const KEY = "dartz-return-path";
-/** Pages that are opened by a link or QR code from somebody else. */
-const SHARED_PAGES = ["/lobby", "/camera"];
+/** Pages that are opened by a link from somebody else. */
+const SHARED_PAGES = ["/lobby"];
 
 /** Called before the detour to the login page. */
 export function rememberReturnPath(): void {

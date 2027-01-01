@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowPathIcon, VideoCameraIcon } from "@heroicons/react/24/solid";
 import LobbyHandler from "@/app/handlers/lobbyHandler";
+import { becomeCamera } from "@/app/components/camera/device/becomeCamera";
 import { parseLobbyCode } from "@/app/utils/lobbyCode";
 import styles from "../../styles/dashboard.module.scss";
 
@@ -62,7 +63,9 @@ export default function JoinForm() {
     setChecking(true);
     try {
       if (await LobbyHandler.getLobbyExists(code)) {
-        startOpening(() => router.push(`/${page}?id=${encodeURIComponent(code)}`));
+        startOpening(() =>
+          page === "camera" ? becomeCamera(code, router.push) : router.push(`/lobby?id=${encodeURIComponent(code)}`)
+        );
       } else {
         refuse(`There is no lobby with the code ${code}.`);
       }

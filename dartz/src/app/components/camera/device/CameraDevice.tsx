@@ -1,12 +1,11 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import { ArrowPathIcon, VideoCameraIcon, XMarkIcon } from "@heroicons/react/24/outline";
 import { listNames, playersOf, whoseDarts } from "@/app/gameLogic/cameras";
 import { formatTargetLabel, isSequenceMode } from "@/app/gameLogic/sequenceLogic";
 import type { BoardView } from "@/app/vision/types";
-import { CameraStatus, GameStatus, Lobby, User } from "@/app/utils/types";
+import { CameraStatus, GameStatus, Lobby } from "@/app/utils/types";
 import { dartLabel, MAX_DARTS } from "@/app/components/lobby/game/turn";
 import LobbyPasswordPrompt from "@/app/components/lobby/LobbyPasswordPrompt";
 import stage from "@/app/styles/camera.module.scss";
@@ -38,13 +37,13 @@ interface CameraDeviceProps {
   lobbyId: string;
   /** From the QR code of the player this camera is for. */
   playerKey: string | null;
-  user: NonNullable<User>;
+  cameraId: string;
+  onStop: () => void;
 }
 
 /** The whole screen of a device that watches the board for the players of a lobby. */
-export default function CameraDevice({ lobbyId, playerKey, user }: CameraDeviceProps) {
-  const router = useRouter();
-  const device = useCameraSession(lobbyId, user, playerKey);
+export default function CameraDevice({ lobbyId, cameraId, playerKey, onStop }: CameraDeviceProps) {
+  const device = useCameraSession(lobbyId, cameraId, playerKey);
   const { session, join } = device;
 
   const standSetup = useCameraStore((s) => s.standSetup);
@@ -53,8 +52,6 @@ export default function CameraDevice({ lobbyId, playerKey, user }: CameraDeviceP
   // It finds the board again by itself, so a setup for playing on this device will do.
   const setup = standSetup ?? (ownSetup?.mode === "mounted" ? ownSetup : null);
   const [guide, setGuide] = useState<"mode" | "align" | null>(setup ? null : "mode");
-
-  const stop = () => router.push("/");
 
   // Somebody else in the lobby asks for this camera, and would get to see pictures of the board.
   const asking = session.lobby?.players.find((p) => p.user && device.requests.includes(p.user.id))?.user;
@@ -66,7 +63,7 @@ export default function CameraDevice({ lobbyId, playerKey, user }: CameraDeviceP
         <h1>
           Camera <span>{lobbyId.toUpperCase()}</span>
         </h1>
-        <button type="button" className={stage.smallButton} onClick={stop}>
+        <button type="button" className={stage.smallButton} onClick={onStop}>
           <XMarkIcon className="w-4 h-4" aria-hidden="true" />
           Stop
         </button>
@@ -74,15 +71,15 @@ export default function CameraDevice({ lobbyId, playerKey, user }: CameraDeviceP
 
       {session.status === "connecting" && <p className={styles.message}>Connecting to the lobby…</p>}
       {session.status === "locked" && (
-        <LobbyPasswordPrompt lobbyId={lobbyId.toUpperCase()} onSubmit={join} onCancel={stop} />
+        <LobbyPasswordPrompt lobbyId={lobbyId.toUpperCase()} onSubmit={join} onCancel={onStop} />
       )}
       {session.status === "closed" && (
         <div className={styles.message} role="alert">
           <h2>The camera is off</h2>
           <p>{session.reason}</p>
           <div className={stage.actions}>
-            <button type="button" className={stage.primaryButton} onClick={stop}>
-              Back to Dartz
+            <button type="button" className={stage.primaryButton} onClick={onStop}>
+              Close
             </button>
             <button type="button" className={stage.quietButton} onClick={() => void join()}>
               Connect again
