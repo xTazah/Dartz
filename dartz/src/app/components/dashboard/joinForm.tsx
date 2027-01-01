@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowPathIcon } from "@heroicons/react/24/solid";
+import { ArrowPathIcon, VideoCameraIcon } from "@heroicons/react/24/solid";
 import LobbyHandler from "@/app/handlers/lobbyHandler";
 import { parseLobbyCode } from "@/app/utils/lobbyCode";
 import styles from "../../styles/dashboard.module.scss";
@@ -51,8 +51,8 @@ export default function JoinForm() {
     submitRef.current?.focus();
   };
 
-  const join = async (e: React.FormEvent) => {
-    e.preventDefault();
+  /** As a player (or spectator), or only as the camera of somebody who plays on another device. */
+  const open = async (page: "lobby" | "camera") => {
     if (busy) return;
     if (code === "") {
       refuse("Enter the code of the lobby first.");
@@ -62,7 +62,7 @@ export default function JoinForm() {
     setChecking(true);
     try {
       if (await LobbyHandler.getLobbyExists(code)) {
-        startOpening(() => router.push(`/lobby?id=${encodeURIComponent(code)}`));
+        startOpening(() => router.push(`/${page}?id=${encodeURIComponent(code)}`));
       } else {
         refuse(`There is no lobby with the code ${code}.`);
       }
@@ -74,7 +74,14 @@ export default function JoinForm() {
   };
 
   return (
-    <form className={`${styles.card} ${styles.join}`} onSubmit={join} noValidate>
+    <form
+      className={`${styles.card} ${styles.join}`}
+      onSubmit={(e) => {
+        e.preventDefault();
+        void open("lobby");
+      }}
+      noValidate
+    >
       <div>
         <h2 className={styles.joinTitle}>
           <label htmlFor="lobby-code">Join with a code</label>
@@ -117,6 +124,13 @@ export default function JoinForm() {
       </div>
       <p id={MESSAGE_ID} role="alert" className={styles.joinMessage}>
         {message}
+      </p>
+      <p className={styles.asCamera}>
+        Phone on a stand?
+        <button type="button" onClick={() => void open("camera")} disabled={busy}>
+          <VideoCameraIcon aria-hidden="true" className="size-5" />
+          Use as camera
+        </button>
       </p>
     </form>
   );

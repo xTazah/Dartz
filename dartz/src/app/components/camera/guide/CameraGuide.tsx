@@ -1,11 +1,14 @@
 "use client";
 
-import React, { useCallback, useState } from "react";
+import React, { useCallback, useContext, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
-import { ArrowLeftIcon, CheckIcon, DevicePhoneMobileIcon, VideoCameraIcon, XMarkIcon } from "@heroicons/react/24/outline";
+import { ArrowLeftIcon, CheckIcon, XMarkIcon } from "@heroicons/react/24/outline";
+import { cameraFor, ownSeat } from "@/app/gameLogic/cameras";
+import { attachCamera } from "@/app/services/gameServer/cameraService";
 import type { BoardView, Homography } from "@/app/vision/types";
 import { usePreferences } from "@/app/utils/preferencesStore";
-import { Switch } from "@/app/components/settings/controls";
+import type { Lobby } from "@/app/utils/types";
+import { UserContext } from "@/app/components/userProvider/userProvider";
 import styles from "@/app/styles/camera.module.scss";
 import { boardViewToDataUrl } from "../boardImage";
 import { CameraMode, CameraSetup, useCameraStore } from "../cameraStore";
@@ -13,28 +16,18 @@ import { useCameraStream } from "../useCameraStream";
 import { useVision } from "../useVision";
 import AlignStep, { Alignment } from "./AlignStep";
 import CheckStep from "./CheckStep";
+import ConnectStep from "./ConnectStep";
+import HandsFreeOption from "./HandsFreeOption";
+import ModeStep from "./ModeStep";
 import PlacementArt from "./PlacementArt";
 import TestStep from "./TestStep";
 
 const STEPS = ["mode", "place", "align", "check", "test", "done"] as const;
-export type GuideStep = (typeof STEPS)[number];
-
-const MODES = [
-  {
-    mode: "mounted" as const,
-    Icon: VideoCameraIcon,
-    title: "It stays in place",
-    beta: false,
-    text: "A webcam or phone on a stand. Every dart is scored as it lands, hands-free.",
-  },
-  {
-    mode: "handheld" as const,
-    Icon: DevicePhoneMobileIcon,
-    title: "Phone in my hand",
-    beta: true,
-    text: "Throw all three, point your phone at the board and check what it read.",
-  },
-];
+/** The camera is another device, which has a guide of its own. */
+const CONNECT_STEPS = ["mode", "connect"] as const;
+/** On that other device there is nothing to choose. */
+const STAND_STEPS = ["place", "align", "check", "test"] as const;
+export type GuideStep = (typeof STEPS)[number] | "connect";
 
 const PLACE_TIPS: Record<CameraMode, string[]> = {
   mounted: [
@@ -61,19 +54,26 @@ const DONE_TIPS: Record<CameraMode, string[]> = {
 
 interface CameraGuideProps {
   onClose: () => void;
-  /** Skips the introduction, e.g. for another board. */
-  startAt?: "mode" | "align";
+  /** Skips the introduction: for another board, or to change the other device that is the camera. */
+  startAt?: "mode" | "align" | "connect";
+  /** Needed to use another device as the camera. */
+  lobby?: Lobby;
+  /** On the device that is the camera: gets the setup instead of the game on this device. */
+  onSave?: (setup: CameraSetup) => void;
 }
 
 /** Sets up camera scoring. Nothing is saved before the end, so it can be replayed and left at any time. */
-export default function CameraGuide({ onClose, startAt = "mode" }: CameraGuideProps) {
-  const saved = useCameraStore((s) => s.setup);
+export default function CameraGuide({ onClose, startAt = "mode", lobby, onSave }: CameraGuideProps) {
+  const meId = useContext(UserContext)?.user?.id;
+  const saved = useCameraStore((s) => (onSave ? s.standSetup : s.setup));
   const setSetup = useCameraStore((s) => s.setSetup);
-  const autoConfirm = usePreferences((s) => s.cameraAutoConfirm);
   const setPreference = usePreferences((s) => s.setPreference);
 
-  const [step, setStep] = useState<GuideStep>(startAt === "align" && saved ? "align" : "mode");
-  const [mode, setMode] = useState<CameraMode>(saved?.mode ?? "mounted");
+  const first: GuideStep = onSave ? "place" : "mode";
+  const [step, setStep] = useState<GuideStep>(
+    startAt === "connect" && lobby ? "connect" : startAt === "align" && saved ? "align" : first
+  );
+  const [mode, setMode] = useState<CameraMode>(onSave ? "mounted" : saved?.mode ?? "mounted");
   const [device, setDevice] = useState({ id: saved?.deviceId, label: saved?.deviceLabel });
   const [alignment, setAlignment] = useState<Alignment | null>(null);
   const [draft, setDraft] = useState<CameraSetup | null>(null);
@@ -105,14 +105,21 @@ export default function CameraGuide({ onClose, startAt = "mode" }: CameraGuidePr
 
   const finish = () => {
     if (!draft) return;
+    if (onSave) {
+      onSave(draft);
+      return onClose();
+    }
     setSetup(draft);
     setPreference("cameraEnabled", true);
     setPreference("inputMode", "camera");
+    // From now on it is the camera of this device.
+    if (lobby && cameraFor(lobby, ownSeat(lobby, meId))) void attachCamera(lobby.id, null);
     setStep("done");
   };
 
-  const index = STEPS.indexOf(step);
-  const back = () => setStep(step === "test" || step === "check" ? "align" : STEPS[index - 1]);
+  const steps: readonly GuideStep[] = onSave ? STAND_STEPS : step === "connect" ? CONNECT_STEPS : STEPS;
+  const index = steps.indexOf(step);
+  const back = () => setStep(step === "test" || step === "check" ? "align" : steps[index - 1]);
 
   return (
     <Dialog.Root open onOpenChange={(open) => !open && onClose()}>
@@ -136,8 +143,8 @@ export default function CameraGuide({ onClose, startAt = "mode" }: CameraGuidePr
             ) : (
               <span className={styles.iconButton} aria-hidden="true" />
             )}
-            <div className={styles.progress} role="img" aria-label={`Step ${index + 1} of ${STEPS.length}`}>
-              {STEPS.map((s, i) => (
+            <div className={styles.progress} role="img" aria-label={`Step ${index + 1} of ${steps.length}`}>
+              {steps.map((s, i) => (
                 <span key={s} data-done={i <= index} />
               ))}
             </div>
@@ -149,33 +156,18 @@ export default function CameraGuide({ onClose, startAt = "mode" }: CameraGuidePr
 
           <div className={styles.guideBody} key={step}>
             {step === "mode" && (
-              <div className={styles.intro}>
-                <h2>Let the camera keep score</h2>
-                <p>Your camera reads the darts off your real board. Where is it going to be?</p>
-                <div className={styles.modeCards}>
-                  {MODES.map(({ mode: value, Icon, title, text, beta }) => (
-                    <button
-                      key={value}
-                      type="button"
-                      className={styles.modeCard}
-                      data-selected={saved?.mode === value}
-                      onClick={() => {
-                        setMode(value);
-                        setStep("place");
-                      }}
-                    >
-                      <Icon className="w-8 h-8" aria-hidden="true" />
-                      <strong>
-                        {title}
-                        {beta && <span className={styles.beta}>Beta</span>}
-                      </strong>
-                      <span>{text}</span>
-                    </button>
-                  ))}
-                </div>
-                <p className={styles.privacy}>The picture never leaves this device.</p>
-              </div>
+              <ModeStep
+                selected={lobby && cameraFor(lobby, ownSeat(lobby, meId)) ? "other" : saved?.mode}
+                withOther={!!lobby && !!ownSeat(lobby, meId)}
+                onPick={(picked) => {
+                  if (picked === "other") return setStep("connect");
+                  setMode(picked);
+                  setStep("place");
+                }}
+              />
             )}
+
+            {step === "connect" && lobby && <ConnectStep lobby={lobby} onDone={onClose} />}
 
             {step === "place" && (
               <div className={styles.split}>
@@ -240,20 +232,7 @@ export default function CameraGuide({ onClose, startAt = "mode" }: CameraGuidePr
                     <li key={tip}>{tip}</li>
                   ))}
                 </ul>
-                {mode === "mounted" && (
-                  <div className={styles.option}>
-                    <div>
-                      <strong id="auto-confirm">Hands-free turns</strong>
-                      <p id="auto-confirm-hint">Pulling your three darts out confirms the turn.</p>
-                    </div>
-                    <Switch
-                      checked={autoConfirm}
-                      onChange={(v) => setPreference("cameraAutoConfirm", v)}
-                      labelledBy="auto-confirm"
-                      describedBy="auto-confirm-hint"
-                    />
-                  </div>
-                )}
+                {mode === "mounted" && <HandsFreeOption />}
                 <div className={styles.actions}>
                   <button type="button" className={styles.primaryButton} onClick={onClose}>
                     Done

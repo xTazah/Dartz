@@ -49,6 +49,8 @@ export function mapServerLobbyToLobby(serverLobby: any): Lobby {
       sets: p.sets,
       controlledByUserId: toUserId(p.controlledByUserId),
       botDifficulty: toBotDifficulty(p.botDifficulty),
+      cameraId: p.cameraId ?? null,
+      connectionId: p.connectionId ?? null,
     })),
     spectators: (serverLobby.spectators ?? []).map((s: any) => ({
       user: {
@@ -82,6 +84,7 @@ export function mapServerLobbyToLobby(serverLobby: any): Lobby {
     lastTurnUserId: toUserId(serverLobby.lastTurnUserId),
     winnerUserId: toUserId(serverLobby.winnerUserId),
     hasPassword: serverLobby.hasPassword === true,
+    cameras: serverLobby.cameras ?? [],
     customData: serverLobby.currentTurnDarts
       ? { currentTurnDarts: serverLobby.currentTurnDarts }
       : undefined,

@@ -1,0 +1,149 @@
+// A phone on a stand: covers the whole app, and is read from a few metres away.
+
+.screen {
+  position: fixed;
+  inset: 0;
+  z-index: 100; // above the navigation, below the guide
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
+    max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  background: var(--background);
+  color: var(--font-color);
+  overflow-y: auto;
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+
+  h1 {
+    flex: 1;
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 700;
+
+    span {
+      margin-left: 6px;
+      color: var(--font-color-muted);
+      font-weight: 600;
+      letter-spacing: 0.08em;
+    }
+  }
+}
+
+.message {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  margin: 0;
+  padding: 0 12px;
+  text-align: center;
+
+  h2 {
+    margin: 0;
+    font-size: 1.5rem;
+    font-weight: 700;
+  }
+
+  p {
+    max-width: 40ch;
+    margin: 0;
+  }
+}
+
+.watching {
+  flex: 1;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  gap: 16px;
+  min-height: 0;
+
+  @media (orientation: landscape) {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    align-items: center;
+    gap: 24px;
+  }
+}
+
+.view {
+  width: min(100%, 52svh);
+  margin: 0 auto;
+  container-type: inline-size;
+
+  @media (orientation: landscape) {
+    width: min(50vw, calc(100svh - 84px));
+  }
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  text-align: center;
+
+  h2 {
+    margin: 0;
+    color: rgb(var(--foreground-rgb));
+    font-size: clamp(1.6rem, 8vmin, 3.5rem);
+    font-weight: 800;
+    line-height: 1.1;
+    overflow-wrap: anywhere;
+  }
+
+  p {
+    margin: 0;
+  }
+
+  .score {
+    font-size: clamp(1.2rem, 6vmin, 2.4rem);
+    font-weight: 600;
+  }
+}
+
+.darts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: grid;
+    place-items: center;
+    min-height: clamp(56px, 14vmin, 110px);
+    border: 2px dashed var(--border-color);
+    border-radius: 14px;
+    color: var(--font-color-muted);
+    font-size: clamp(1.3rem, 7vmin, 3rem);
+    font-weight: 800;
+
+    &[data-thrown="true"] {
+      border: 2px solid var(--primary);
+      background: var(--component-background);
+      color: rgb(var(--foreground-rgb));
+    }
+  }
+}
+
+.status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px 16px;
+}
+
+.footnote {
+  margin-top: auto;
+  font-size: 0.8rem;
+  color: var(--font-color-muted);
+}

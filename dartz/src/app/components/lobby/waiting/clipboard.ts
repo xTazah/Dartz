@@ -17,3 +17,7 @@ export async function copyText(text: string, successMessage?: string): Promise<b
 
 export const lobbyLink = (lobbyId: string): string =>
   `${window.location.origin}/lobby?id=${lobbyId}`;
+
+/** Opens the lobby on another device that only reads the darts, for the player the key belongs to. */
+export const cameraLink = (lobbyId: string, key: string | null): string =>
+  `${window.location.origin}/camera?id=${lobbyId}${key ? `&key=${encodeURIComponent(key)}` : ""}`;

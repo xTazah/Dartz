@@ -16,6 +16,7 @@ import styles from "@/app/styles/lobby.module.scss";
 import LobbyShare from "./waiting/LobbyShare";
 import SortablePlayerGrid from "./waiting/SortablePlayerGrid";
 import AddPlayers from "./waiting/AddPlayers";
+import CameraCard from "./waiting/CameraCard";
 import BotNote from "./waiting/BotNote";
 import ModeSettings from "./waiting/ModeSettings";
 import MatchFormatSettings from "./waiting/MatchFormatSettings";
@@ -106,6 +107,8 @@ const WaitingLobby = ({ lobby }: WaitingLobbyProps) => {
           )}
         </section>
       </InviteDropZone>
+
+      <CameraCard lobby={lobby} meId={user?.id} />
 
       <section className={styles.section} aria-labelledby="lobby-settings-title">
         <div className={styles.sectionHeader}>

@@ -1,5 +1,6 @@
 import { hitAt, segmentCentre } from "@/app/vision/board";
 import type { BoardPoint, DetectedDart, Hit } from "@/app/vision/types";
+import type { CameraEvent } from "@/app/utils/types";
 
 /** A dart as the camera saw it, or as it was placed on the photo by hand. */
 export interface CameraDart {
@@ -27,6 +28,10 @@ export const fromDetection = ({ score, multiplier, position, alternatives, confi
   alternatives,
   confidence,
 });
+
+/** Seen by a camera on another device. */
+export const fromReport = ({ x, y, ...dart }: Omit<CameraEvent, "seq" | "turn" | "type">): CameraDart =>
+  fromDetection({ ...(dart as Omit<DetectedDart, "position">), position: { x, y } });
 
 /** Placed by hand, so there is no doubt about it. */
 export const placedAt = (position: BoardPoint): CameraDart => ({

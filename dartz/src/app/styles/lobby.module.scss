@@ -711,6 +711,53 @@ $fg: rgb(var(--foreground-rgb));
   overflow-wrap: anywhere;
 }
 
+.cameraCard {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 14px;
+
+  > div {
+    min-width: min(190px, calc(100% - 58px));
+  }
+
+  @media (max-width: 480px) {
+    .rowButton {
+      width: 100%;
+    }
+  }
+}
+
+.cameraIcon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--component-background-hover);
+  color: var(--font-color-muted);
+
+  &[data-on="true"] {
+    background: var(--primary);
+    color: var(--on-primary);
+  }
+}
+
+.cameraTitle {
+  margin: 0;
+  color: $fg;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.cameraText {
+  margin: 2px 0 0;
+  color: var(--font-color-muted);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
 .rowButton {
   flex: none;
   display: inline-flex;

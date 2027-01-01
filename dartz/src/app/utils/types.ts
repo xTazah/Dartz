@@ -43,6 +43,10 @@ export type Player = ConnectedPlayer & {
   controlledByUserId: number | null;
   /** Set for server-controlled bots; their user id is negative and has no account. */
   botDifficulty?: BotDifficulty | null;
+  /** Another device that reads the darts of this player and of the local players on their device. */
+  cameraId?: string | null;
+  /** The connection this player's device was last seen on. */
+  connectionId?: string | null;
 };
 
 export type BotDifficulty = "easy" | "medium" | "hard" | "pro";
@@ -88,7 +92,40 @@ export type Lobby = {
   winnerUserId: number | null;
   /** Joining needs a password (the password itself never reaches clients). */
   hasPassword?: boolean;
+  /** Devices that joined only to read the darts. */
+  cameras?: LobbyCamera[];
   customData?: Record<string, any>; // game-specific data
+};
+
+export type CameraStatus = "starting" | "ready" | "blocked" | "lost" | "paused";
+
+/** A dart or the emptied board, as reported by a camera in the lobby. */
+export type CameraEvent = {
+  /** Grows with every event of a camera. */
+  seq: number;
+  /** The turn it happened in, see turnKeyOf. */
+  turn: string;
+  type: "dart" | "cleared";
+  x: number;
+  y: number;
+  score: number;
+  multiplier: number;
+  confidence: number;
+  alternatives: { score: number; multiplier: number }[];
+};
+
+export type LobbyCamera = {
+  id: string;
+  /** The account the device is signed in with. May well be one of the players. */
+  userId: number;
+  username: string;
+  connected: boolean;
+  status: CameraStatus;
+  dartsInBoard: number;
+  /** Ids of players who would like to use it and wait for an answer on the camera. */
+  requests: number[];
+  /** Of the current turn only. */
+  events: CameraEvent[];
 };
 
 /** X01 finishing rule: double out, straight out, or master out (double or treble). */

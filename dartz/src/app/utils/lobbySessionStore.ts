@@ -9,7 +9,7 @@ import { disconnectFromLobby, leaveLobby } from "../services/gameServer/lobbySer
 import { isX01Key } from "./constants";
 import { getHubErrorMessage } from "./hubError";
 import { getPreferences } from "./preferencesStore";
-import { GameMode, Lobby, Multiplier, User } from "./types";
+import { GameMode, Lobby, LobbyCamera, Multiplier, User } from "./types";
 
 /**
  * - connecting: joining or creating; the lobby may already be there.
@@ -29,9 +29,21 @@ interface LobbySession {
   seenDarts: SeenDart[];
   /** Without a session: a running game the user still has a seat in. */
   rejoinable: ActiveLobby | null;
+  /** Last event taken over from another device that is the camera. */
+  cameraSeen: { cameraId: string; seq: number } | null;
+  /** The same account was already in this lobby on another device when this one joined. */
+  onOtherDevice: boolean;
 }
 
-const NO_SESSION = { lobbyId: null, lobby: null, darts: [], seenDarts: [], rejoinable: null };
+const NO_SESSION = {
+  lobbyId: null,
+  lobby: null,
+  darts: [],
+  seenDarts: [],
+  rejoinable: null,
+  cameraSeen: null,
+  onOtherDevice: false,
+};
 
 /**
  * The lobby the user is in. It outlives the lobby page, so looking something up
@@ -85,6 +97,20 @@ export function handleLobbyUpdate(serverLobby: any): void {
 export function handleDartPositions(playerId: number, darts: any[]): void {
   const { lobby } = get();
   if (lobby?.players[lobby.currentPlayerIndex]?.user?.id === playerId) set({ seenDarts: toSeenDarts(darts) });
+}
+
+export function handleCameraUpdate(camera: LobbyCamera): void {
+  set(({ lobby }) => {
+    const cameras = lobby?.cameras ?? [];
+    if (!lobby || !cameras.some((c) => c.id === camera.id)) return {};
+    return { lobby: { ...lobby, cameras: cameras.map((c) => (c.id === camera.id ? camera : c)) } };
+  });
+}
+
+/** Only counts while joining: after a lost connection the "other device" is this one. */
+export function handleSeatOnOtherDevice(lobbyId: string): void {
+  const { status, lobbyId: entering } = get();
+  if (status === "connecting" && sameLobby(lobbyId, entering)) set({ onOtherDevice: true });
 }
 
 export const setTurnDarts = (next: SetStateAction<TurnDart[]>): void =>
@@ -217,6 +243,11 @@ export async function rejoinLobby(user: User): Promise<void> {
 /** Leaves the lobby but keeps the seat, shown to the others as disconnected. */
 export function disconnectLobby(): void {
   detach();
+  close();
+}
+
+/** This device goes on in the lobby as its camera, and the server is told so by joining as one. */
+export function forgetLobby(): void {
   close();
 }
 

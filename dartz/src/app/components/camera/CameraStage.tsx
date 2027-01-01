@@ -2,11 +2,13 @@
 
 import React, { useEffect, useRef } from "react";
 import { dartLabel, dartSpokenLabel } from "@/app/components/lobby/game/turn";
+import type { LobbyCamera } from "@/app/utils/types";
 import styles from "@/app/styles/camera.module.scss";
 import { CameraDart, correctedTo, isDoubtful } from "./cameraDart";
 import { useCameraStore } from "./cameraStore";
 import HandheldStage from "./HandheldStage";
 import MountedStage from "./MountedStage";
+import RemoteStage from "./RemoteStage";
 
 export interface StageProps {
   darts: CameraDart[];
@@ -28,8 +30,16 @@ export interface StageProps {
   onHelp: () => void;
 }
 
-/** Camera input for a turn. Needs a finished setup. */
-export default function CameraStage(props: StageProps) {
+/** Height of the navigation at the bottom, in px. */
+const PHONE_NAVIGATION = 84;
+
+interface CameraStageProps extends StageProps {
+  /** Another device in the lobby that is the camera. Comes before a camera of this device. */
+  remote?: LobbyCamera;
+}
+
+/** Camera input for a turn. Needs a finished setup, here or on the other device. */
+export default function CameraStage({ remote, ...props }: CameraStageProps) {
   const setup = useCameraStore((s) => s.setup);
   const { darts, active, turnKey, onReplaceDart } = props;
   const root = useRef<HTMLDivElement>(null);
@@ -37,16 +47,24 @@ export default function CameraStage(props: StageProps) {
   // Below a tall scoreboard, e.g. on a phone: bring the camera and the confirm button into view.
   useEffect(() => {
     const box = root.current?.getBoundingClientRect();
-    if (!active || !box || (box.top >= 0 && box.bottom <= window.innerHeight)) return;
+    // On phones and tablets the navigation covers the end of the page.
+    const end = window.innerHeight - (window.innerWidth < 1024 ? PHONE_NAVIGATION : 0);
+    if (!active || !box || (box.top >= 0 && box.bottom <= end)) return;
     root.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }, [active, turnKey]);
 
-  if (!setup) return null;
+  if (!remote && !setup) return null;
   const doubtful = darts.map((dart, index) => ({ dart, index })).filter(({ dart }) => isDoubtful(dart));
 
   return (
     <div ref={root} className={`${styles.camera} ${active ? "" : styles.cameraCompact}`}>
-      {setup.mode === "mounted" ? <MountedStage setup={setup} {...props} /> : <HandheldStage setup={setup} {...props} />}
+      {remote ? (
+        <RemoteStage camera={remote} {...props} />
+      ) : setup!.mode === "mounted" ? (
+        <MountedStage setup={setup!} {...props} />
+      ) : (
+        <HandheldStage setup={setup!} {...props} />
+      )}
 
       {active &&
         doubtful.map(({ dart, index }) => (

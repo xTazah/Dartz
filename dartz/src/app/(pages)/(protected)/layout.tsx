@@ -24,6 +24,7 @@ import "@/app/styles/training.module.scss";
 import "@/app/styles/matchHistory.module.scss";
 import "@/app/styles/lobby.module.scss";
 import "@/app/styles/bots.module.scss";
+import "@/app/styles/camera.module.scss";
 import "@/app/styles/matchDetail.module.scss";
 import "@/app/styles/settings.module.scss";
 import "@/app/components/lobby/emotes/emotes.module.scss";

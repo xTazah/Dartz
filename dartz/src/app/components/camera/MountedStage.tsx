@@ -12,7 +12,8 @@ import { fromDetection, placedAt } from "./cameraDart";
 import { useCameraStore, type CameraSetup } from "./cameraStore";
 import type { StageProps } from "./CameraStage";
 import { useCameraStream } from "./useCameraStream";
-import { LivePhase, useLiveTracker } from "./useLiveTracker";
+import { boardStatus } from "./boardStatus";
+import { useLiveTracker } from "./useLiveTracker";
 import { useVision } from "./useVision";
 import BoardPhoto from "./BoardPhoto";
 import CameraErrorCard from "./CameraErrorCard";
@@ -21,18 +22,6 @@ import StageBar from "./StageBar";
 import StatusPill, { StatusTone } from "./StatusPill";
 
 const FLASH_MS = 1400;
-
-const plural = (n: number) => `${n} dart${n > 1 ? "s" : ""}`;
-
-function statusOf(phase: LivePhase, entered: number, inBoard: number, autoConfirm: boolean): [StatusTone, string] {
-  if (phase === "searching" || phase === "settling") return ["busy", "Looking at the board…"];
-  if (phase === "lost") return ["warn", "Can't see the board"];
-  // Before "blocked", because pulling the darts puts a hand in front of the board.
-  if (entered >= MAX_DARTS) return ["good", autoConfirm ? "Pull darts to confirm" : "Confirm your turn"];
-  if (phase === "blocked") return ["warn", "Something is in front of the board"];
-  if (entered === 0 && inBoard > 0) return ["warn", `Pull out the ${plural(inBoard)} from before`];
-  return ["good", `Throw dart ${entered + 1}`];
-}
 
 /** A fixed camera that watches every dart land. */
 export default function MountedStage({
@@ -99,7 +88,7 @@ export default function MountedStage({
   );
   const [tone, text]: [StatusTone, string] = waiting
     ? ["warn", "Check your last turn first"]
-    : statusOf(phase, darts.length, dartsInBoard, autoConfirm);
+    : boardStatus(phase, darts.length, dartsInBoard, autoConfirm);
 
   if (stream.error) {
     return active ? <CameraErrorCard error={stream.error} onRetry={stream.retry} /> : null;
