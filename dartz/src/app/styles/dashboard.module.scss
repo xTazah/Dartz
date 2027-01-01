@@ -390,6 +390,26 @@ $three-columns: 780px;
   }
 }
 
+.asCamera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 8px;
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--font-color-muted);
+
+  button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 44px;
+    color: var(--primary);
+    font-weight: 600;
+    touch-action: manipulation;
+  }
+}
+
 /* ---------- Statistics ---------- */
 
 .stats {

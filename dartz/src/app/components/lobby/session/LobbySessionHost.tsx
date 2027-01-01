@@ -5,12 +5,15 @@ import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import { toast } from "sonner";
 import { listenToDartPositions, listenToLobby } from "@/app/services/gameServer/lobbyService";
+import { listenToCamera, listenToSeatOnOtherDevice } from "@/app/services/gameServer/cameraService";
 import { isConnected, onReconnected } from "@/app/services/gameServer/signalRClient";
 import { useCurrentLobbyStore } from "@/app/utils/currentLobbyStore";
 import { playSound, vibrate } from "@/app/utils/feedback";
 import {
+  handleCameraUpdate,
   handleDartPositions,
   handleLobbyUpdate,
+  handleSeatOnOtherDevice,
   refreshRejoinable,
   rejoinLobby,
   resetLobbySession,
@@ -18,6 +21,7 @@ import {
 } from "@/app/utils/lobbySessionStore";
 import { onReturn } from "@/app/utils/onReturn";
 import { GameStatus, Lobby } from "@/app/utils/types";
+import { ownSeat } from "@/app/gameLogic/cameras";
 import { inviteTargetOf } from "../../DragDrop/inviteFriend";
 import { useGuardedNavigation } from "../../navigation/useGuardedNavigation";
 import { UserContext } from "../../userProvider/userProvider";
@@ -51,7 +55,12 @@ export default function LobbySessionHost() {
   }, [user]);
 
   useEffect(() => {
-    const unsubscribe = [listenToLobby(handleLobbyUpdate), listenToDartPositions(handleDartPositions)];
+    const unsubscribe = [
+      listenToLobby(handleLobbyUpdate),
+      listenToDartPositions(handleDartPositions),
+      listenToCamera(handleCameraUpdate),
+      listenToSeatOnOtherDevice(handleSeatOnOtherDevice),
+    ];
     return () => {
       unsubscribe.forEach((stop) => stop());
       resetLobbySession(isConnected());
@@ -82,6 +91,12 @@ export default function LobbySessionHost() {
     }, REJOINABLE_REFRESH_MS);
     return () => clearInterval(timer);
   }, [outside, offersRejoin]);
+
+  // Another device of this account had the seat last and is gone, but this one is still here.
+  const lostSeat = status === "joined" && lobby !== null && ownSeat(lobby, user?.id)?.connected === false;
+  useEffect(() => {
+    if (lostSeat && isConnected()) void rejoinLobby(userRef.current);
+  }, [lostSeat]);
 
   // The settings can be changed without leaving the lobby now.
   const dartDesign = `${user?.dartMaterial}:${user?.flightPicture}`;

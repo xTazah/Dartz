@@ -26,3 +26,28 @@ export async function boardViewFromDataUrl(url: string): Promise<BoardView> {
   context.drawImage(image, 0, 0);
   return { data: context.getImageData(0, 0, size, size).data, size };
 }
+
+/** Must not exceed the limit of SendCameraPicture on the game server. */
+const MAX_SENT_LENGTH = 60_000;
+const SENT_SIZES: [size: number, quality: number][] = [
+  [640, 0.7],
+  [640, 0.5],
+  [480, 0.55],
+  [400, 0.4],
+];
+
+/** Small enough to be sent to the device that is played on, as detailed as that allows. */
+export function boardViewToSend(view: BoardView): string | null {
+  const full = canvasOf(view);
+  for (const [size, quality] of SENT_SIZES) {
+    let canvas = full;
+    if (size < view.size) {
+      canvas = document.createElement("canvas");
+      canvas.width = canvas.height = size;
+      canvas.getContext("2d")?.drawImage(full, 0, 0, size, size);
+    }
+    const url = canvas.toDataURL("image/jpeg", quality);
+    if (url.length <= MAX_SENT_LENGTH) return url;
+  }
+  return null;
+}

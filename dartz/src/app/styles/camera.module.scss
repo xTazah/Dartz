@@ -78,7 +78,8 @@ $warn: #fbbf24;
     background: var(--component-background-hover);
   }
 
-  &[aria-pressed="true"] {
+  &[aria-pressed="true"],
+  &[data-primary] {
     border-color: var(--primary);
     background: var(--primary);
     color: var(--on-primary);
@@ -559,6 +560,12 @@ $warn: #fbbf24;
   animation: pulse 0.8s ease-in-out infinite;
 }
 
+.stageHint {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--font-color-muted);
+}
+
 .errorCard {
   display: flex;
   flex-direction: column;
@@ -602,6 +609,29 @@ $warn: #fbbf24;
     margin: 0;
     font-size: 0.875rem;
   }
+}
+
+// In the card of the waiting lobby it stands out from the card.
+section > .hint {
+  margin-top: 14px;
+  background: var(--component-background-hover);
+}
+
+@media (max-width: 480px) {
+  .hint:has(strong),
+  .otherDevice {
+    flex-wrap: wrap;
+    padding-bottom: 10px;
+
+    p {
+      flex-basis: calc(100% - 44px);
+    }
+  }
+}
+
+.otherDevice {
+  max-width: 800px;
+  margin: 0 auto 12px;
 }
 
 .setupThumb {
@@ -765,11 +795,26 @@ $warn: #fbbf24;
 
 .modeCards {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr));
   gap: 14px;
   width: 100%;
-  max-width: 620px;
+  max-width: 860px;
   margin-top: 8px;
+}
+
+.modeDevices {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--component-background-hover);
+  color: var(--font-color);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.modeIcons {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .modeCard {
@@ -795,6 +840,44 @@ $warn: #fbbf24;
   &:hover,
   &[data-selected="true"] {
     border-color: var(--primary);
+  }
+}
+
+// Three cards below each other have to fit on a phone: icons to the left.
+@media (max-width: 760px) {
+  .modeCard {
+    display: grid;
+    grid-template-columns: 92px minmax(0, 1fr);
+    align-items: center;
+    justify-items: start;
+    gap: 2px 14px;
+    padding: 14px;
+    text-align: left;
+
+    strong {
+      font-size: 1rem;
+    }
+  }
+
+  .modeIcons {
+    grid-row: 1 / span 3;
+    justify-self: center;
+  }
+
+  .modeDevices {
+    grid-column: 2;
+    padding: 0;
+    background: none;
+    color: var(--font-color-muted);
+  }
+
+  .modeCard strong,
+  .modeText {
+    grid-column: 2;
+  }
+
+  .modeText {
+    font-size: 0.875rem;
   }
 }
 
@@ -951,6 +1034,111 @@ $warn: #fbbf24;
   background: var(--primary);
   color: var(--on-primary);
   animation: pinIn 0.4s cubic-bezier(0.2, 1.6, 0.4, 1);
+
+  &[data-waiting] {
+    background: var(--component-background-hover);
+    color: var(--font-color-muted);
+  }
+}
+
+// ============ connecting another device ============
+
+.connect {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 4px 0;
+
+  > h2 {
+    text-align: center;
+  }
+}
+
+.connectBody {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 32px;
+
+  .side {
+    max-width: 440px;
+  }
+
+  @media (max-width: 760px) {
+    flex-direction: column;
+    gap: 16px;
+  }
+}
+
+// Scanners need dark on light, whatever the theme.
+.qr {
+  flex-shrink: 0;
+  width: 216px;
+  height: 216px;
+  padding: 8px;
+  border-radius: 16px;
+  background: #fff;
+
+  svg {
+    display: block;
+  }
+}
+
+.numbered {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding-left: 22px;
+  list-style: decimal;
+  line-height: 1.45;
+
+  li::marker {
+    color: var(--primary);
+    font-weight: 700;
+  }
+}
+
+.cameraList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 10px 10px 16px;
+    border-radius: 12px;
+    background: var(--component-background);
+
+    > span {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      overflow-wrap: anywhere;
+
+      > span {
+        font-size: 0.875rem;
+        color: var(--font-color-muted);
+      }
+    }
+  }
+}
+
+.insteadRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 12px;
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--font-color-muted);
 }
 
 .option {

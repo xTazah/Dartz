@@ -66,7 +66,8 @@ export default function TestStep({ draft, stream, vision, onMoved, onDone, onRea
   if (stream.error) return <CameraErrorCard error={stream.error} onRetry={stream.retry} />;
 
   const advice = boardAdvice(reader.detection);
-  const watching = live.phase !== "searching" && live.phase !== "lost";
+  // A dart thrown while it is settling would be taken for part of the board.
+  const watching = live.phase !== "searching" && live.phase !== "settling" && live.phase !== "lost";
   const status = mounted
     ? live.phase === "lost"
       ? "Can't see the board"

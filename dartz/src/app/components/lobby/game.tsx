@@ -17,6 +17,7 @@ import { setTurnDarts as setDarts, useLobbySession } from "@/app/utils/lobbySess
 import { InputModePreference, usePreferences } from "@/app/utils/preferencesStore";
 import { callTurnTotal, dartFeedback, playSound, speak, vibrate } from "@/app/utils/feedback";
 import { getCheckoutPath, MAX_CHECKOUT } from "@/app/gameLogic/checkout";
+import { cameraFor, cameraOnOffer, ownSeat } from "@/app/gameLogic/cameras";
 import { bestOrder } from "@/app/gameLogic/dartOrder";
 import { simulateX01Turn, throwTotal } from "@/app/gameLogic/x01";
 import { formatTargetLabel, isSequenceMode, simulateSequenceThrow } from "@/app/gameLogic/sequenceLogic";
@@ -29,6 +30,7 @@ import type { DartInstance } from "../dartboard/InteractiveDartboard";
 import { CameraDart, isTrusted } from "../camera/cameraDart";
 import { useCameraStore } from "../camera/cameraStore";
 import CameraHint from "../camera/CameraHint";
+import CameraOffer from "../camera/CameraOffer";
 
 import { fromCameraDart, makeDart, MAX_DARTS, SeenDart, toCameraDart, toThrow, TurnDart, turnKeyOf } from "./game/turn";
 import { useDartKeyboard } from "./game/useDartKeyboard";
@@ -63,10 +65,18 @@ const Game = ({ lobby }: { lobby: Lobby }) => {
   const cameraAutoConfirm = usePreferences((s) => s.cameraAutoConfirm);
   const hasCameraSetup = useCameraStore((s) => s.setup !== null);
 
-  const [selectedInputMode, setInputMode] = useState<InputModePreference>(preferredInputMode);
-  const cameraReady = cameraEnabled && hasCameraSetup;
+  // Another device that joined as the camera of this one. While there is one, it is the input.
+  const remoteCamera = cameraFor(lobby, ownSeat(lobby, meId));
+  const remoteCameraId = remoteCamera?.id;
+  // One that somebody else uses, maybe in another house, is no reason to show anything.
+  const offersCamera = !!cameraOnOffer(lobby, meId);
+
+  const [selectedInputMode, setInputMode] = useState<InputModePreference>(
+    remoteCamera ? "camera" : preferredInputMode
+  );
+  const cameraReady = !!remoteCamera || (cameraEnabled && hasCameraSetup);
   const inputMode = selectedInputMode === "camera" && !cameraReady ? "dartboard" : selectedInputMode;
-  const [cameraGuide, setCameraGuide] = useState<"mode" | "align" | null>(null);
+  const [cameraGuide, setCameraGuide] = useState<"mode" | "align" | "connect" | null>(null);
   /** The darts were pulled out, but the player has to look at the turn first. */
   const [pulled, setPulled] = useState<"early" | "unsure" | null>(null);
   // Kept with the session, so that they survive a look at another page.
@@ -363,13 +373,23 @@ const Game = ({ lobby }: { lobby: Lobby }) => {
 
   const switchInputMode = (mode: InputModePreference) => {
     setInputMode(mode);
-    setPreference("inputMode", mode);
+    // A camera that is only there for this lobby is no preference.
+    if (mode !== "camera" || !remoteCamera) setPreference("inputMode", mode);
+    // What it sees in the meantime is entered by hand.
+    if (mode !== "camera") useLobbySession.setState({ cameraSeen: null });
   };
+
+  const attachedCamera = useRef(remoteCameraId);
+  useEffect(() => {
+    if (attachedCamera.current === remoteCameraId) return;
+    attachedCamera.current = remoteCameraId;
+    setInputMode(remoteCameraId ? "camera" : usePreferences.getState().inputMode);
+  }, [remoteCameraId]);
 
   const closeCameraGuide = () => {
     setCameraGuide(null);
     // The guide selects the camera once it is finished.
-    setInputMode(usePreferences.getState().inputMode);
+    setInputMode(remoteCamera ? "camera" : usePreferences.getState().inputMode);
   };
 
   // ---------- undo ----------
@@ -481,12 +501,12 @@ const Game = ({ lobby }: { lobby: Lobby }) => {
               <Squares2X2Icon className="w-5 h-5" aria-hidden="true" />
               Number pad
             </button>
-            {cameraEnabled && (
+            {(cameraEnabled || offersCamera || remoteCamera) && (
               <button
                 type="button"
                 className={`${styles.modeButton} ${inputMode === "camera" ? styles.modeButtonActive : ""}`}
                 aria-pressed={inputMode === "camera"}
-                onClick={() => (cameraReady ? switchInputMode("camera") : setCameraGuide("mode"))}
+                onClick={() => (cameraReady ? switchInputMode("camera") : setCameraGuide(offersCamera ? "connect" : "mode"))}
               >
                 <CameraIcon className="w-5 h-5" aria-hidden="true" />
                 Camera
@@ -503,7 +523,8 @@ const Game = ({ lobby }: { lobby: Lobby }) => {
           </div>
         )}
 
-        {isMyTurn && <CameraHint onSetup={() => setCameraGuide("mode")} />}
+        <CameraOffer lobby={lobby} />
+        {isMyTurn && !offersCamera && !remoteCamera && <CameraHint onSetup={() => setCameraGuide("mode")} />}
 
         {/* One play area for the active player and spectators, with the board
             always as its first child: the R3F Canvas keeps its WebGL context
@@ -532,6 +553,7 @@ const Game = ({ lobby }: { lobby: Lobby }) => {
           {showCamera && (
             <Suspense fallback={isMyTurn ? <div className={styles.boardLoading}>Loading camera…</div> : null}>
               <CameraStage
+                remote={remoteCamera}
                 darts={cameraDarts}
                 active={isMyTurn}
                 waiting={pulled !== null}
@@ -542,7 +564,7 @@ const Game = ({ lobby }: { lobby: Lobby }) => {
                 onSetDarts={setCameraDarts}
                 onCleared={handleBoardCleared}
                 onSetup={() => setCameraGuide("align")}
-                onHelp={() => setCameraGuide("mode")}
+                onHelp={() => setCameraGuide(remoteCamera ? "connect" : "mode")}
               />
             </Suspense>
           )}
@@ -608,7 +630,7 @@ const Game = ({ lobby }: { lobby: Lobby }) => {
 
       {cameraGuide && (
         <Suspense fallback={null}>
-          <CameraGuide startAt={cameraGuide} onClose={closeCameraGuide} />
+          <CameraGuide startAt={cameraGuide} lobby={lobby} onClose={closeCameraGuide} />
         </Suspense>
       )}
 

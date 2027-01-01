@@ -5,6 +5,7 @@ import PlayerService, {
   getApiErrorMessage,
   getApiErrorStatus,
 } from "@/app/services/backend/playerService";
+import { takeReturnPath } from "@/app/utils/returnPath";
 import { toast } from "sonner";
 import React, { useContext, useEffect, useRef, useState } from "react";
 import { UserContext } from "@/app/components/userProvider/userProvider";
@@ -88,7 +89,7 @@ export const LoginPage = () => {
       if (response.status === 200) {
         const userData: User = response.data as unknown as User;
         context?.setUser(userData);
-        router.push("/");
+        router.push(takeReturnPath());
       }
     } catch (err) {
       const message = authErrorMessage(err, "Invalid username or password.");
@@ -128,7 +129,7 @@ export const LoginPage = () => {
         toast("Account created successfully!");
         const userData: User = response.data as unknown as User;
         context?.setUser(userData);
-        router.push("/");
+        router.push(takeReturnPath());
       }
     } catch (err) {
       const message = authErrorMessage(err, "Failed to create account.");

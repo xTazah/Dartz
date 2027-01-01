@@ -33,7 +33,7 @@ export default function CameraSettings() {
     <section className={styles.settingsSection} aria-labelledby="sec-camera">
       <h2 className={styles.sectionTitle} id="sec-camera">Camera scoring</h2>
       <p className={styles.sectionDescription}>
-        Reads the darts off your real board with a webcam or your phone. The picture never leaves this device.
+        Reads the darts off your real board with a webcam or your phone. The video never leaves the device with the camera.
       </p>
 
       <SettingRow

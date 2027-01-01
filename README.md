@@ -24,7 +24,17 @@ Test it live at [dartz.finn-koehler.com](https://dartz.finn-koehler.com).
   be replayed in Settings. Darts it is unsure
   about are pointed out, and wrong ones are fixed on a photo of the board. The
   phone mode is still in beta. All
-  image processing runs in a Web Worker on the device; no picture is uploaded.
+  image processing runs in a Web Worker on the device; no video is uploaded.
+- **A second device as the camera** (beta) — a phone on a stand joins the lobby
+  only to watch the board, while you play and correct darts on a tablet or
+  another phone. Scan the QR code in the lobby with it, or open Dartz there,
+  enter the code and tap "Use as camera". It can be signed in with any account,
+  also your own. It reads the darts of everybody who plays on your device and
+  of nobody else, so friends who joined from their home play as they like.
+  Several players can share a camera, and a lobby can have one per home. The
+  camera only reports darts, the turn still belongs to the device you play on.
+  That device gets still pictures of the board to correct darts on; nobody else
+  does, and another player has to be allowed on the camera first.
 - **Live checkout suggestions** appear under your score whenever a finish is
   possible. Routes are solved rather than looked up, so every suggestion adds
   up exactly and ends on a double, and the hint shrinks to what the darts you

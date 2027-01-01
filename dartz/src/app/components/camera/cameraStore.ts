@@ -22,8 +22,14 @@ export interface CameraSetup {
 
 interface CameraState {
   setup: CameraSetup | null;
+  /**
+   * For joining a lobby as its camera. Kept apart, because the same phone may also
+   * read darts from the hand when it is played on.
+   */
+  standSetup: CameraSetup | null;
   setSetup: (setup: CameraSetup | null) => void;
   updateSetup: (patch: Partial<CameraSetup>) => void;
+  setStandSetup: (setup: CameraSetup) => void;
 }
 
 /** Kept per device and apart from the preferences, so that resetting those does not lose the alignment. */
@@ -31,8 +37,10 @@ export const useCameraStore = create<CameraState>()(
   persist(
     (set) => ({
       setup: null,
+      standSetup: null,
       setSetup: (setup) => set({ setup }),
       updateSetup: (patch) => set((s) => (s.setup ? { setup: { ...s.setup, ...patch } } : s)),
+      setStandSetup: (standSetup) => set({ standSetup }),
     }),
     { name: "dartz-camera", version: 1 }
   )

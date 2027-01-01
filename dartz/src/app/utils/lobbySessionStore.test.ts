@@ -93,3 +93,30 @@ it("leaving for good gives up the seat instead of disconnecting", async () => {
   expect(hub.disconnectFromLobby).not.toHaveBeenCalled();
   expect(get()).toMatchObject({ status: "closed", lobby: null });
 });
+
+describe("another device as the camera", () => {
+  const camera = { id: "cam", userId: 1, username: "p1", connected: true, status: "ready" as const, dartsInBoard: 0, requests: [], events: [] };
+
+  it("takes over what the camera reports, but only for cameras of this lobby", async () => {
+    await session.enterLobby("A", anna);
+    session.handleLobbyUpdate(server("A", { cameras: [camera] }));
+    session.handleCameraUpdate({ ...camera, dartsInBoard: 2 });
+    session.handleCameraUpdate({ ...camera, id: "other" });
+    expect(get().lobby?.cameras).toEqual([{ ...camera, dartsInBoard: 2 }]);
+  });
+
+  it("notices the other device only while joining, not after a lost connection", async () => {
+    session.handleSeatOnOtherDevice("A");
+    expect(get().onOtherDevice).toBe(false);
+    hub.joinLobby.mockImplementationOnce(async () => {
+      session.handleSeatOnOtherDevice("A");
+      return server("A");
+    });
+    await session.enterLobby("a", anna);
+    expect(get().onOtherDevice).toBe(true);
+
+    await session.enterLobby("B", anna);
+    session.handleSeatOnOtherDevice("B");
+    expect(get().onOtherDevice).toBe(false);
+  });
+});

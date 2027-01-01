@@ -18,6 +18,7 @@ import {
   useLobbySession,
 } from "@/app/utils/lobbySessionStore";
 import LobbyCodeBadge from "@/app/components/lobby/waiting/LobbyCodeBadge";
+import OtherDeviceBanner from "@/app/components/lobby/session/OtherDeviceBanner";
 import LobbyPasswordPrompt from "@/app/components/lobby/LobbyPasswordPrompt";
 import SwitchLobbyPrompt from "@/app/components/lobby/session/SwitchLobbyPrompt";
 import { hasSeat } from "@/app/components/lobby/session/liveStatus";
@@ -160,6 +161,8 @@ function LobbyView() {
           )}
         </div>
       )}
+
+      {lobby && session.onOtherDevice && <OtherDeviceBanner lobbyId={lobby.id} />}
 
       {(() => {
         switch (lobby?.gameStatus) {
