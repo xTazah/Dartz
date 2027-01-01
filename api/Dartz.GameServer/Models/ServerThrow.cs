@@ -69,7 +69,7 @@ public class ServerThrow
             && IsValidDart(Score3, Multiplier3);
     }
 
-    private static bool IsValidDart(int score, int multiplier)
+    public static bool IsValidDart(int score, int multiplier)
     {
         if (multiplier < 1 || multiplier > 3) return false;
         if (score < 0 || score > 25) return false;

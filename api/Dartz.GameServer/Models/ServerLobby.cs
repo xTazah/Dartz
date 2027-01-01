@@ -9,6 +9,8 @@ public class ServerLobby
     public string Id { get; set; } = "";
     public List<ServerPlayer> Players { get; set; } = new();
     public List<ConnectedSpectator> Spectators { get; set; } = new();
+    /// <summary>Devices that only read darts. They are neither players nor spectators and never keep a lobby alive.</summary>
+    public List<LobbyCamera> Cameras { get; set; } = new();
     public int OwnerUserId { get; set; }
     public string OwnerUsername { get; set; } = "";
     public GameStatus GameStatus { get; set; } = GameStatus.Waiting;
@@ -63,11 +65,42 @@ public class ServerLobby
     /// <summary>Snapshots taken before each processed turn, newest last.</summary>
     [JsonIgnore] public List<TurnSnapshot> UndoHistory { get; } = new();
 
+    /// <summary>
+    /// Number of the last camera event. Counted here rather than per camera, so a
+    /// camera that left and came back doesn't start over with numbers clients know.
+    /// </summary>
+    [JsonIgnore] public int LastCameraSeq { get; set; }
+
     /// <summary>Details of the most recent leg win (set by the game logic).</summary>
     [JsonIgnore] public LegWonInfo? LastLegWon { get; set; }
 
     /// <summary>Guards game-state mutations against concurrent hub invocations.</summary>
     [JsonIgnore] public object SyncRoot { get; } = new();
+
+    /// <summary>The camera that reads for the player whose turn it is, or null.</summary>
+    [JsonIgnore]
+    public string? CurrentCameraId
+    {
+        get
+        {
+            if (GameStatus != GameStatus.Running || Players.Count == 0) return null;
+            var current = Players[CurrentPlayerIndex % Players.Count];
+            var seat = current.ControlledByUserId is { } controller
+                ? Players.FirstOrDefault(p => p.UserId == controller && p.ControlledByUserId == null)
+                : current;
+            return seat?.CameraId;
+        }
+    }
+
+    /// <summary>
+    /// Forgets the darts of the turn so far. Needed whenever a turn ends or is
+    /// undone: what a camera saw would otherwise be entered a second time.
+    /// </summary>
+    public void ClearTurn()
+    {
+        CurrentTurnDarts = null;
+        foreach (var camera in Cameras) camera.ClearEvents();
+    }
 }
 
 public class CurrentTurnDarts

@@ -3,7 +3,7 @@ using Dartz.GameServer.Models;
 
 namespace Dartz.GameServer.Services;
 
-public class LobbyManager
+public partial class LobbyManager
 {
     // Lobby codes are looked up case-insensitively; the id the lobby was created
     // with (ServerLobby.Id) is canonical and used for SignalR group names.
@@ -51,6 +51,7 @@ public class LobbyManager
         {
             // If this seat was a local player on someone else's device, the real
             // account joining from its own connection takes the seat over.
+            existing.TakenOverFromUserId = existing.ControlledByUserId ?? existing.TakenOverFromUserId;
             existing.ControlledByUserId = null;
             existing.Connected = true;
             existing.ConnectionId = connectionId;
@@ -122,13 +123,20 @@ public class LobbyManager
         }
     }
 
-    /// <summary>Marks a user (player and/or spectator) in a lobby as disconnected.</summary>
-    public static void MarkDisconnected(ServerLobby lobby, int userId)
+    /// <summary>
+    /// Marks a user (player and/or spectator) in a lobby as disconnected. With a
+    /// <paramref name="connectionId"/> only if they are not there through another
+    /// connection, i.e. on another device.
+    /// </summary>
+    public static void MarkDisconnected(ServerLobby lobby, int userId, string? connectionId = null)
     {
+        bool IsElsewhere(string? current) =>
+            connectionId != null && current != null && current != connectionId;
+
         lock (lobby.SyncRoot)
         {
             var player = lobby.Players.FirstOrDefault(p => p.UserId == userId);
-            if (player != null)
+            if (player != null && !IsElsewhere(player.ConnectionId))
             {
                 player.Connected = false;
                 player.ConnectionId = null;
@@ -136,7 +144,7 @@ public class LobbyManager
             }
 
             var spectator = lobby.Spectators.FirstOrDefault(s => s.UserId == userId);
-            if (spectator != null)
+            if (spectator != null && !IsElsewhere(spectator.ConnectionId))
             {
                 spectator.Connected = false;
                 spectator.ConnectionId = null;
@@ -162,10 +170,12 @@ public class LobbyManager
 
             lobby.Players.RemoveAll(p => !p.IsBot);
             lobby.Spectators.Clear();
+            lobby.Cameras = lobby.Cameras.Where(c => c.Connected).ToList();
+            foreach (var camera in lobby.Cameras) camera.Requests = new List<int>();
             GameModeLogic.Initialize(lobby);
             lobby.GameStatus = GameStatus.Waiting;
             lobby.SkipVotes.Clear();
-            lobby.CurrentTurnDarts = null;
+            lobby.ClearTurn();
             lobby.Chat.Clear();
         }
     }
@@ -210,6 +220,11 @@ public class LobbyManager
                     spectator.Connected = false;
                     spectator.ConnectionId = null;
                 }
+                foreach (var camera in lobby.Cameras.Where(c => c.ConnectionId == connectionId))
+                {
+                    camera.Connected = false; // kept, so the device can resume
+                    camera.ConnectionId = null;
+                }
                 if (changed) SyncLocalPlayers(lobby);
                 TrackAbandonment(lobby);
             }
@@ -224,6 +239,8 @@ public class LobbyManager
                 return (lobby.Id, false);
             if (lobby.Spectators.Any(s => s.ConnectionId == connectionId))
                 return (lobby.Id, true);
+            if (lobby.Cameras.Any(c => c.ConnectionId == connectionId))
+                return (lobby.Id, false);
         }
         return (null, false);
     }
@@ -252,16 +269,21 @@ public class LobbyManager
                 lobby.CurrentPlayerIndex = AdjustIndex(lobby.CurrentPlayerIndex, index, lobby.Players.Count);
                 lobby.LegStarterIndex = AdjustIndex(lobby.LegStarterIndex, index, lobby.Players.Count);
                 lobby.SkipVotes.Remove(player.UserId);
+                DropCameraRequests(lobby, player.UserId);
                 if (lobby.CurrentTurnDarts?.PlayerId == player.UserId)
-                    lobby.CurrentTurnDarts = null;
+                    lobby.ClearTurn();
             }
 
             // Votes were cast against the previous current player; they must not
-            // count toward skipping whoever now has the turn.
+            // count toward skipping whoever now has the turn. The same goes for
+            // the darts a camera saw.
             int? currentAfter = lobby.Players.Count > 0
                 ? lobby.Players[lobby.CurrentPlayerIndex].UserId : null;
             if (currentAfter != currentBefore)
+            {
                 lobby.SkipVotes.Clear();
+                lobby.ClearTurn();
+            }
 
             lobby.UndoHistory.Clear();
             TrackAbandonment(lobby);

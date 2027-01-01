@@ -79,7 +79,8 @@ public partial class GameHub : Hub
         lobby.Players.Any(p => p.UserId == userId) || lobby.Spectators.Any(s => s.UserId == userId);
 
     /// <summary>SignalR group of a lobby; always built from the canonical lobby id.</summary>
-    internal static string GroupOf(ServerLobby lobby) => $"lobby_{lobby.Id}";
+    internal static string GroupOf(ServerLobby lobby) => GroupOf(lobby.Id);
+    internal static string GroupOf(string canonicalLobbyId) => $"lobby_{canonicalLobbyId}";
 
     /// <summary>
     /// The authenticated player id, taken from the validated JWT on the connection.
@@ -234,6 +235,7 @@ public partial class GameHub : Hub
         var verifiedPassword = VerifyPassword(lobby, userId, password);
 
         ServerPlayer? player = null;
+        bool seatOnOtherDevice;
         lock (lobby.SyncRoot)
         {
             // The last member may have left (and the lobby been dropped) between
@@ -247,6 +249,11 @@ public partial class GameHub : Hub
             if (!alreadyMember && !canJoinAsPlayer && lobby.Spectators.Count >= MaxSpectatorsPerLobby)
                 throw new HubException("Lobby is full");
 
+            var ownSeat = OwnSeat(lobby, userId);
+            var seatConnection = ownSeat?.ConnectionId;
+            seatOnOtherDevice = seatConnection != null && seatConnection != Context.ConnectionId
+                && _presence.GetConnectionIds(userId).Contains(seatConnection);
+
             // An existing seat (including a local-player seat for this account,
             // which the real account then takes over) is always reclaimed.
             if (lobby.Players.Any(p => p.UserId == userId) || canJoinAsPlayer)
@@ -254,6 +261,9 @@ public partial class GameHub : Hub
                 player = _lobbies.AddPlayer(lobby, userId, username, initial,
                     profilePicture, dartColor, Context.ConnectionId);
             }
+            // Not when returning: the player may have changed the camera since.
+            if (player != null && ownSeat == null)
+                LobbyManager.AttachOwnCamera(lobby, player);
 
             if (player == null)
             {
@@ -264,6 +274,9 @@ public partial class GameHub : Hub
 
         await Groups.AddToGroupAsync(Context.ConnectionId, GroupOf(lobby));
         await Clients.Group(GroupOf(lobby)).SendAsync("LobbyUpdated", lobby);
+        // Lets the client ask whether this device was meant to be a camera.
+        if (seatOnOtherDevice)
+            await Clients.Caller.SendAsync("SeatOnOtherDevice", lobby.Id);
         _bots.Kick(lobby); // bots pause while no human is connected
         return lobby;
     }
@@ -282,11 +295,13 @@ public partial class GameHub : Hub
         // The emptiness check and lobby removal happen under the lobby lock.
         bool lobbyRemoved = _lobbies.LeaveLobby(lobby, userId);
 
-        await Groups.RemoveFromGroupAsync(Context.ConnectionId, GroupOf(lobby));
+        await LeaveGroupAsync(lobby, Context.ConnectionId);
         await Clients.Group(GroupOf(lobby)).SendAsync("LobbyUpdated", lobby);
 
         if (lobbyRemoved)
         {
+            // A camera may still be there; it doesn't keep a lobby alive.
+            await Clients.Group(GroupOf(lobby)).SendAsync("LobbyClosed", lobby.Id);
             await PurgeInvitesForLobby(lobby.Id);
         }
         _bots.Kick(lobby);
@@ -436,6 +451,7 @@ public partial class GameHub : Hub
                 Connected = controller.Connected,
                 ConnectionId = null,
             });
+            LobbyManager.AttachOwnCamera(lobby, controller);
         }
 
         await Clients.Group(GroupOf(lobby)).SendAsync("LobbyUpdated", lobby);
@@ -482,7 +498,7 @@ public partial class GameHub : Hub
 
             GameModeLogic.Initialize(lobby);
             lobby.SkipVotes.Clear();
-            lobby.CurrentTurnDarts = null;
+            lobby.ClearTurn();
         }
         await Clients.Group(GroupOf(lobby)).SendAsync("LobbyUpdated", lobby);
         _bots.Kick(lobby);
@@ -515,7 +531,7 @@ public partial class GameHub : Hub
                 throw new HubException("You cannot throw for this player");
 
             (result, _) = GameModeLogic.ProcessTurn(lobby, dartThrow.DartsOnly());
-            lobby.CurrentTurnDarts = null;
+            lobby.ClearTurn();
             lobby.SkipVotes.Clear();
         }
 
@@ -562,7 +578,7 @@ public partial class GameHub : Hub
 
             GameModeLogic.UndoLastHumanTurn(lobby);
             lobby.SkipVotes.Clear();
-            lobby.CurrentTurnDarts = null;
+            lobby.ClearTurn();
         }
 
         await Clients.Group(GroupOf(lobby)).SendAsync("LobbyUpdated", lobby);
@@ -606,10 +622,11 @@ public partial class GameHub : Hub
         var lobby = _lobbies.GetLobby(lobbyId);
         if (lobby == null) return;
 
-        LobbyManager.MarkDisconnected(lobby, userId);
+        // Not when the user plays on another device and only this one leaves.
+        LobbyManager.MarkDisconnected(lobby, userId, Context.ConnectionId);
         LobbyManager.ReopenIfDeserted(lobby);
 
-        await Groups.RemoveFromGroupAsync(Context.ConnectionId, GroupOf(lobby));
+        await LeaveGroupAsync(lobby, Context.ConnectionId);
         await Clients.Group(GroupOf(lobby)).SendAsync("LobbyUpdated", lobby);
     }
 
@@ -653,7 +670,7 @@ public partial class GameHub : Hub
                 (var r, _) = GameModeLogic.ProcessTurn(lobby, new ServerThrow());
                 result = r;
                 lobby.SkipVotes.Clear();
-                lobby.CurrentTurnDarts = null;
+                lobby.ClearTurn();
             }
         }
 

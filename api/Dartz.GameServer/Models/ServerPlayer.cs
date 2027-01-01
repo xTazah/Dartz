@@ -28,6 +28,28 @@ public class ServerPlayer
     public int? ControlledByUserId { get; set; }
 
     /// <summary>
+    /// Whose local player this was before the account joined with a device of its own.
+    /// The seat goes back there if that device turns out to be meant as a camera.
+    /// </summary>
+    [JsonIgnore] public int? TakenOverFromUserId { get; set; }
+
+    /// <summary>
+    /// The <see cref="LobbyCamera"/> that reads the darts thrown on this player's
+    /// device, so also those of the local players they control. Never set for a
+    /// local player themselves.
+    /// </summary>
+    public string? CameraId { get; set; }
+
+    /// <summary>
+    /// Secret in the code this player's device shows: whoever scans it becomes this
+    /// player's camera. Null until it is asked for. Must never reach other clients.
+    /// </summary>
+    [JsonIgnore] public string? CameraKey { get; set; }
+
+    /// <summary>The player chose to use no camera, so none is attached automatically.</summary>
+    [JsonIgnore] public bool CameraDeclined { get; set; }
+
+    /// <summary>
     /// Set for a server-controlled bot ("easy", "medium", "hard", "pro"); null for
     /// humans. Bots have a negative <see cref="UserId"/>, no account and no connection.
     /// </summary>

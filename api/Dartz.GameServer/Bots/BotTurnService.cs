@@ -146,7 +146,7 @@ public class BotTurnService
             if (step.EndsTurn)
             {
                 (result, _) = GameModeLogic.ProcessTurn(lobby, BotBrain.ToThrow(step.Turn.Darts));
-                lobby.CurrentTurnDarts = null;
+                lobby.ClearTurn();
                 lobby.SkipVotes.Clear();
             }
             else
